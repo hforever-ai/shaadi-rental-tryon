@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F8F7F4" />
+  <title>All Wedding Dresses — ShaadiVastra Catalog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/shaadi_theme.css" />
+  <style>
+    .catalog-toolbar {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 16px 20px;
+      margin-bottom: 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-subtle);
+    }
+    .filter-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .filter-chip {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-btn);
+      color: var(--text-secondary);
+      padding: 10px 18px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-chip:hover,
+    .filter-chip.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #FFFFFF;
+    }
+  </style>
+</head>
+<body>
+  <div id="svGlobalHeader"></div>
+
+  <main class="container">
+    <div class="section-header">
+      <div>
+        <h1 class="section-title">All Available Wedding Dresses</h1>
+        <p class="section-subtitle">
+          Select any dress to test it in the Virtual Try-On room, or click <strong>Details &amp; Rent</strong> for fabric specs and booking.
+        </p>
+      </div>
+      <button type="button" class="btn-primary" onclick="openGlobalAddDesignModal()">+ Add New Dress</button>
+    </div>
+
+    <section class="catalog-toolbar">
+      <div class="filter-pills" id="catFilterPills">
+        <button type="button" class="filter-chip active" data-filter="ALL" onclick="setFilter('ALL', this)">
+          All (<span id="totalDesignsCount">12</span>)
+        </button>
+        <button type="button" class="filter-chip" data-filter="Groom" onclick="setFilter('Groom', this)">
+          Groom Sherwanis
+        </button>
+        <button type="button" class="filter-chip" data-filter="Bride" onclick="setFilter('Bride', this)">
+          Bridal Outfits
+        </button>
+        <button type="button" class="filter-chip" data-filter="Bridal & Sangeet Lehengas" onclick="setFilter('Bridal & Sangeet Lehengas', this)">
+          Lehengas
+        </button>
+        <button type="button" class="filter-chip" data-filter="Gowns & Indo-Western" onclick="setFilter('Gowns & Indo-Western', this)">
+          Reception Gowns
+        </button>
+        <button type="button" class="filter-chip" data-filter="Haldi & Mehendi Festive" onclick="setFilter('Haldi & Mehendi Festive', this)">
+          Haldi &amp; Mehendi
+        </button>
+        <button type="button" class="filter-chip" data-filter="WISHLIST" onclick="setFilter('WISHLIST', this)">
+          Saved Only
+        </button>
+      </div>
+
+      <div style="min-width:260px; flex:1; max-width:340px;">
+        <input
+          type="search"
+          id="searchBox"
+          class="text-input"
+          placeholder="Search Sabyasachi, Lehenga, Sherwani..."
+          oninput="renderCatalogPage()"
+        />
+      </div>
+    </section>
+
+    <div class="catalog-grid" id="catalogPageGrid"></div>
+  </main>
+
+  <div id="svGlobalFooter"></div>
+
+  <script src="/static/shaadi_common.js"></script>
+  <script>
+    renderTopNavbar('catalog');
+    renderGlobalFooter();
+
+    let activeCategory = 'ALL';
+
+    function setFilter(val, btnEl) {
+      activeCategory = val;
+      document.querySelectorAll('#catFilterPills .filter-chip').forEach((b) => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      renderCatalogPage();
+    }
+
+    function renderCatalogPage() {
+      const grid = document.getElementById('catalogPageGrid');
+      const query = (document.getElementById('searchBox').value || '').trim().toLowerCase();
+
+      const list = (window.SVState.catalog || []).filter((d) => {
+        const matchCat =
+          activeCategory === 'ALL' ||
+          (activeCategory === 'WISHLIST' && window.SVState.wishlistIds.includes(d.id)) ||
+          d.gender === activeCategory ||
+          d.collection === activeCategory;
+        const matchQuery =
+          !query ||
+          d.title.toLowerCase().includes(query) ||
+          d.designer.toLowerCase().includes(query) ||
+          d.occasion.toLowerCase().includes(query);
+        return matchCat && matchQuery;
+      });
+
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div style="grid-column: 1 / -1; text-align:center; padding:56px; background:var(--bg-surface); border-radius:12px; border:1px solid var(--border-hairline);">
+            <h3 style="font-size:1.35rem; margin-bottom:8px;">No dresses match your filter</h3>
+            <button type="button" class="btn-primary" style="margin-top:12px;" onclick="document.getElementById('searchBox').value=''; setFilter('ALL', document.querySelector('#catFilterPills .filter-chip'))">Show All 12 Dresses</button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = list.map((d) => renderDressCardHTML(d)).join('');
+    }
+
+    async function initCatalogPage() {
+      const state = await refreshGlobalStateSummary();
+      document.getElementById('totalDesignsCount').textContent = (state.catalog || []).length;
+
+      const params = new URLSearchParams(window.location.search);
+      const urlFilter = params.get('filter');
+      if (urlFilter) {
+        const chip = Array.from(document.querySelectorAll('#catFilterPills .filter-chip'))
+          .find((el) => el.dataset.filter === urlFilter);
+        setFilter(urlFilter, chip);
+      } else {
+        renderCatalogPage();
+      }
+    }
+
+    window.onCatalogUpdated = initCatalogPage;
+    window.onWishlistUpdated = renderCatalogPage;
+    window.addEventListener('DOMContentLoaded', initCatalogPage);
+  </script>
+</body>
+</html>

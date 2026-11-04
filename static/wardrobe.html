@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F8F7F4" />
+  <title>Saved &amp; Bookings — ShaadiVastra</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/shaadi_theme.css" />
+  <style>
+    .wardrobe-tabs {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 40px;
+      background: var(--bg-surface);
+      padding: 14px 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+    }
+    .tab-btn {
+      background: var(--bg-page);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      color: var(--ink);
+      padding: 10px 18px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .tab-btn:hover,
+    .tab-btn.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #FFFFFF;
+    }
+
+    .lookbook-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+      gap: 28px;
+      margin-bottom: 64px;
+    }
+    .look-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .look-images {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .look-images img {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+    }
+
+    .bookings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      margin-bottom: 56px;
+    }
+    .booking-row {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 110px 1.4fr 1fr 0.8fr;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 860px) {
+      .booking-row { grid-template-columns: 1fr; }
+    }
+    .booking-row img {
+      width: 110px;
+      height: 145px;
+      object-fit: cover;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+    }
+  </style>
+</head>
+<body>
+  <div id="svGlobalHeader"></div>
+
+  <main class="container">
+    <div class="section-header" style="margin-top: 12px;">
+      <div>
+        <span class="eyebrow-label">YOUR PERSONAL WARDROBE</span>
+        <h1 class="section-title">Saved &amp; Bookings</h1>
+        <p class="section-subtitle">
+          View your saved virtual try-on looks, shortlisted outfits, and confirmed 3-day rentals.
+        </p>
+      </div>
+      <div style="display:flex; gap:12px; flex-wrap:wrap;">
+        <a href="/catalog" class="btn-secondary">Browse Collection</a>
+        <a href="/studio" class="btn-primary">New Virtual Try-On</a>
+      </div>
+    </div>
+
+    <div class="wardrobe-tabs">
+      <button type="button" class="tab-btn active" onclick="document.getElementById('secLookbook').scrollIntoView({behavior:'smooth'})">
+        Saved Try-On Looks (<span id="countLookbook">0</span>)
+      </button>
+      <button type="button" class="tab-btn" onclick="document.getElementById('secWishlist').scrollIntoView({behavior:'smooth'})">
+        Saved Outfits (<span id="countWishlist">0</span>)
+      </button>
+      <button type="button" class="tab-btn" onclick="document.getElementById('secBookings').scrollIntoView({behavior:'smooth'})">
+        Confirmed Bookings (<span id="countBookings">0</span>)
+      </button>
+    </div>
+
+    <!-- SECTION 1: SAVED VIRTUAL FITTINGS -->
+    <section id="secLookbook" style="margin-bottom:64px;">
+      <div class="section-header">
+        <div>
+          <span class="eyebrow-label">VIRTUAL TRY-ON RESULTS</span>
+          <h2 class="section-title" style="font-size:1.75rem;">Saved Try-On Looks</h2>
+        </div>
+      </div>
+
+      <div class="lookbook-grid" id="savedLooksGrid"></div>
+    </section>
+
+    <!-- SECTION 2: SHORTLISTED PIECES -->
+    <section id="secWishlist" style="margin-bottom:64px;">
+      <div class="section-header">
+        <div>
+          <span class="eyebrow-label">SHORTLISTED COLLECTION</span>
+          <h2 class="section-title" style="font-size:1.75rem;">Saved Outfits</h2>
+        </div>
+      </div>
+
+      <div class="catalog-grid" id="wishlistGrid"></div>
+    </section>
+
+    <!-- SECTION 3: CONFIRMED RENTAL RESERVATIONS -->
+    <section id="secBookings">
+      <div class="section-header">
+        <div>
+          <span class="eyebrow-label">RENTAL ORDERS</span>
+          <h2 class="section-title" style="font-size:1.75rem;">Confirmed 3-Day Rentals</h2>
+        </div>
+      </div>
+
+      <div class="bookings-list" id="bookingsList"></div>
+    </section>
+  </main>
+
+  <div id="svGlobalFooter"></div>
+
+  <script src="/static/shaadi_common.js"></script>
+  <script>
+    renderTopNavbar('wardrobe');
+    renderGlobalFooter();
+
+    async function loadWardrobePage() {
+      await refreshGlobalStateSummary();
+
+      const [looksRes, wishRes, bookRes] = await Promise.all([
+        fetch('/api/v1/saved-looks'),
+        fetch('/api/v1/wishlist'),
+        fetch('/api/v1/bookings'),
+      ]);
+      const looksData = await looksRes.json();
+      const wishData = await wishRes.json();
+      const bookData = await bookRes.json();
+
+      const looks = looksData.looks || [];
+      const wishDesigns = wishData.designs || [];
+      const bookings = bookData.bookings || [];
+
+      document.getElementById('countLookbook').textContent = looks.length;
+      document.getElementById('countWishlist').textContent = wishDesigns.length;
+      document.getElementById('countBookings').textContent = bookings.length;
+
+      const looksGrid = document.getElementById('savedLooksGrid');
+      if (looks.length === 0) {
+        looksGrid.innerHTML = `
+          <div style="grid-column:1/-1; padding:44px; text-align:center; background:var(--bg-surface); border:1px solid var(--border-color); border-radius:var(--radius-md);">
+            <h3 style="font-family:var(--font-serif); font-size:1.5rem; font-weight:500; margin-bottom:8px;">No Saved Try-On Looks Yet</h3>
+            <p style="color:var(--text-secondary); font-size:0.95rem; margin-bottom:18px;">Generate a look in the Virtual Try-On Room and click "Save Look".</p>
+            <a href="/studio" class="btn-primary">Open Try-On Room</a>
+          </div>
+        `;
+      } else {
+        looksGrid.innerHTML = looks.map((l) => `
+          <div class="look-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="status-pill gold">${l.id}</span>
+              <span style="font-size:0.82rem; color:var(--text-muted);">${l.created_at}</span>
+            </div>
+            <div>
+              <div class="dress-designer">${l.designer}</div>
+              <h3 class="dress-title" style="font-size:1.3rem;">${l.design_title}</h3>
+            </div>
+            <div class="look-images">
+              <div>
+                <img src="${l.model_image || '/static/models/model_female_2.jpg'}" alt="Studio Model" />
+                <div style="font-size:0.78rem; font-weight:700; color:var(--text-secondary); margin-top:6px;">1. Model</div>
+              </div>
+              <div>
+                <img src="${l.result_image}" alt="Saved Fitting Look" />
+                <div style="font-size:0.78rem; font-weight:700; color:var(--ink); margin-top:6px;">2. Try-On Result</div>
+              </div>
+            </div>
+            <div style="display:flex; gap:10px; margin-top:auto; flex-wrap:wrap;">
+              <button type="button" class="btn-primary" style="flex:1;" onclick="openGlobalInspectModal('${l.design_id}')">
+                Rent Dress (₹${(l.rent_price || 3999).toLocaleString('en-IN')})
+              </button>
+              <a href="${l.result_image}" download="${l.id}.png" class="btn-secondary">Download</a>
+              <button type="button" class="btn-secondary" style="color:#991B1B;" onclick="deleteSavedLook('${l.id}')">Remove</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const wishGrid = document.getElementById('wishlistGrid');
+      if (wishDesigns.length === 0) {
+        wishGrid.innerHTML = `
+          <div style="grid-column:1/-1; padding:44px; text-align:center; background:var(--bg-surface); border:1px solid var(--border-color); border-radius:var(--radius-md);">
+            <h3 style="font-family:var(--font-serif); font-size:1.5rem; font-weight:500; margin-bottom:8px;">No Saved Outfits Yet</h3>
+            <p style="color:var(--text-secondary); font-size:0.95rem; margin-bottom:18px;">Click "Save" on any outfit in the Collection to bookmark it here.</p>
+            <a href="/catalog" class="btn-primary">Browse Collection</a>
+          </div>
+        `;
+      } else {
+        wishGrid.innerHTML = wishDesigns.map((d) => renderDressCardHTML(d)).join('');
+      }
+
+      const bookList = document.getElementById('bookingsList');
+      if (bookings.length === 0) {
+        bookList.innerHTML = `
+          <div style="padding:44px; text-align:center; background:var(--bg-surface); border:1px solid var(--border-color); border-radius:var(--radius-md);">
+            <h3 style="font-family:var(--font-serif); font-size:1.5rem; font-weight:500; margin-bottom:8px;">No Active Bookings</h3>
+            <p style="color:var(--text-secondary); font-size:0.95rem;">Click "Details &amp; Rent" on any outfit to reserve it for your event dates.</p>
+          </div>
+        `;
+      } else {
+        bookList.innerHTML = bookings.map((b) => `
+          <div class="booking-row">
+            <img src="${b.image_url}" alt="${b.design_title}" />
+            <div>
+              <span class="status-pill">${b.booking_id} · ${b.status}</span>
+              <h3 class="dress-title" style="font-size:1.35rem; margin-top:8px;">${b.design_title}</h3>
+              <p style="font-size:0.9rem; color:var(--text-secondary); margin-top:4px;">${b.designer} · Size: <strong>${b.size}</strong></p>
+              <p style="font-size:0.86rem; color:var(--text-muted); margin-top:4px;">
+                Client: <strong>${b.customer_name}</strong> (${b.phone})
+              </p>
+            </div>
+            <div style="font-size:0.9rem; color:var(--text-secondary);">
+              <div><strong>Delivery:</strong> ${b.event_date}</div>
+              <div style="margin-top:6px;"><strong>Return:</strong> ${b.return_date}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="rent-price" style="font-size:1.35rem;">₹${(b.rent_price || 0).toLocaleString('en-IN')} <small>/ 3 Days</small></div>
+              <div style="font-size:0.82rem; color:var(--accent-gold); font-weight:600; margin-top:4px;">+ ₹${(b.deposit || 0).toLocaleString('en-IN')} Deposit</div>
+              <a href="/studio?design=${encodeURIComponent(b.design_id)}" class="btn-secondary" style="margin-top:12px;">
+                Try On Again
+              </a>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    async function deleteSavedLook(lookId) {
+      await fetch(`/api/v1/saved-looks/${lookId}`, { method: 'DELETE' });
+      showSVToast(`Removed ${lookId}`);
+      loadWardrobePage();
+    }
+
+    window.onWishlistUpdated = loadWardrobePage;
+    window.onBookingCreated = loadWardrobePage;
+    window.onCatalogUpdated = loadWardrobePage;
+    window.addEventListener('DOMContentLoaded', loadWardrobePage);
+  </script>
+</body>
+</html>

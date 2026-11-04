@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F8F7F4" />
+  <title>Virtual Try-On Room — ShaadiVastra</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/shaadi_theme.css" />
+  <style>
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+    .studio-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 28px;
+      box-shadow: var(--shadow-subtle);
+    }
+    .step-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .step-label {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    /* 4 Studio Model Presets */
+    .model-preset-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .model-preset-btn {
+      background: var(--bg-page);
+      border: 2px solid transparent;
+      border-radius: 8px;
+      padding: 4px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+    .model-preset-btn:hover,
+    .model-preset-btn.active {
+      border-color: var(--ink);
+      background: var(--bg-ivory);
+    }
+    .model-preset-btn img {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      border-radius: 6px;
+      display: block;
+    }
+    .model-preset-btn span {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 5px;
+    }
+
+    .upload-zone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-btn);
+      padding: 14px;
+      text-align: center;
+      cursor: pointer;
+      background: var(--bg-page);
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .upload-zone:hover {
+      border-color: var(--ink);
+      background: var(--bg-ivory);
+    }
+    .upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .guardrail-box {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
+    .selected-design-bar {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      background: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-btn);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .selected-design-bar img {
+      width: 64px;
+      height: 84px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--border-hairline);
+    }
+
+    .quick-outfit-strip {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 4px 0 12px;
+      margin-bottom: 8px;
+    }
+    .quick-outfit-thumb {
+      width: 60px;
+      height: 78px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .quick-outfit-thumb.active,
+    .quick-outfit-thumb:hover {
+      border-color: var(--ink);
+    }
+
+    /* Progressive Disclosure Drawer for Advanced Settings */
+    details.advanced-drawer {
+      margin-top: 18px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-btn);
+      background: var(--bg-page);
+      padding: 12px 16px;
+    }
+    details.advanced-drawer summary {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    details.advanced-drawer[open] summary {
+      margin-bottom: 12px;
+      color: var(--ink);
+    }
+
+    /* Large Side-by-Side Comparison Mirror */
+    .comparison-stage {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-top: 14px;
+    }
+    @media (max-width: 720px) {
+      .comparison-stage { grid-template-columns: 1fr; }
+    }
+    .stage-frame {
+      background: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      min-height: 500px;
+    }
+    .stage-frame.result-highlight {
+      background: var(--bg-ivory);
+      border-color: var(--border-strong);
+    }
+    .stage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .stage-viewport {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      position: relative;
+      min-height: 420px;
+    }
+    .stage-viewport img {
+      width: 100%;
+      height: 100%;
+      max-height: 540px;
+      object-fit: cover;
+      display: block;
+    }
+    .empty-stage-msg {
+      text-align: center;
+      padding: 32px;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--border-hairline);
+      border-top-color: var(--ink);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 12px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div id="svGlobalHeader"></div>
+
+  <main class="container">
+    <div class="section-header">
+      <div>
+        <h1 class="section-title">Virtual Try-On Room</h1>
+        <p class="section-subtitle">
+          1. Pick a model (or upload your photo) &rarr; 2. Pick a dress &rarr; 3. Click <strong>Generate Virtual Try-On</strong>.
+        </p>
+      </div>
+      <a href="/catalog" class="btn-secondary">Browse All 12 Dresses</a>
+    </div>
+
+    <div class="studio-grid">
+      <!-- Clean, Uncluttered 3-Step Left Sidebar -->
+      <div class="studio-panel">
+        <!-- Step 1: Person -->
+        <div class="step-heading">
+          <span class="step-label">1. Select Model or Upload Photo</span>
+        </div>
+
+        <div class="model-preset-grid" id="modelPresetGrid">
+          <button type="button" class="model-preset-btn active" onclick="selectPresetModel('/static/models/model_female_2.jpg', 'Bride Model 1', this)">
+            <img src="/static/models/model_female_2.jpg" alt="Bride Model 1" />
+            <span>Model 1</span>
+          </button>
+          <button type="button" class="model-preset-btn" onclick="selectPresetModel('/static/models/model_female_1.jpg', 'Bride Model 2', this)">
+            <img src="/static/models/model_female_1.jpg" alt="Bride Model 2" />
+            <span>Model 2</span>
+          </button>
+          <button type="button" class="model-preset-btn" onclick="selectPresetModel('/static/models/model_male_1.jpg', 'Groom Model 1', this)">
+            <img src="/static/models/model_male_1.jpg" alt="Groom Model 1" />
+            <span>Model 3</span>
+          </button>
+          <button type="button" class="model-preset-btn" onclick="selectPresetModel('/static/models/model_male_2.jpg', 'Groom Model 2', this)">
+            <img src="/static/models/model_male_2.jpg" alt="Groom Model 2" />
+            <span>Model 4</span>
+          </button>
+        </div>
+
+        <div class="upload-zone">
+          <input type="file" id="personInput" accept="image/*" onchange="handleCustomerUpload(event)" />
+          <div style="font-weight:700; font-size:0.9rem; color:var(--ink);">
+            + Or Upload Your Own Photo / Selfie
+          </div>
+        </div>
+
+        <div id="personGuardrailStatus" class="guardrail-box"></div>
+
+        <!-- Step 2: Dress -->
+        <div class="step-heading" style="margin-top:24px;">
+          <span class="step-label">2. Select Wedding Dress</span>
+          <a href="/catalog" style="font-size:0.84rem; font-weight:700; color:var(--ink);">See All 12 &rarr;</a>
+        </div>
+
+        <div class="quick-outfit-strip" id="quickOutfitStrip"></div>
+
+        <div class="selected-design-bar">
+          <img id="selectedDesignThumb" src="https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=600&q=80" alt="Selected Garment" />
+          <div style="flex:1; min-width:0;">
+            <h4 id="selectedDesignTitle" style="font-size:1.05rem; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Crimson Bridal Banarasi Lehenga</h4>
+            <p id="selectedDesignMeta" style="font-size:0.88rem; font-weight:600; color:var(--text-secondary); margin-top:2px;">₹5,999 Rent (MRP ₹95,000)</p>
+          </div>
+          <button type="button" class="btn-wishlist-heart" id="studioWishlistBtn" onclick="toggleWishlistDesign(selectedDesignId, this)"></button>
+        </div>
+
+        <!-- Primary Action Button -->
+        <button
+          type="button"
+          id="generateBtn"
+          class="btn-primary"
+          style="width:100%; margin-top:16px; padding:16px; font-size:1rem;"
+          onclick="runVirtualTryOn()"
+        >
+          Generate Virtual Try-On
+        </button>
+
+        <!-- Collapsible Drawer for Advanced Options (Zero Clutter by Default!) -->
+        <details class="advanced-drawer">
+          <summary>Advanced AI Engine, Custom Dress &amp; Stylist Options</summary>
+
+          <div class="control-group">
+            <label class="control-label">Upload Custom Dress Photo</label>
+            <input type="file" id="garmentInput" accept="image/*" class="text-input" onchange="handleCustomGarmentUpload(event)" />
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="providerSelect">AI Try-On Model</label>
+            <select id="providerSelect" class="select-input">
+              <option value="antigravity-nano-banana" selected>Antigravity Agent + Nano Banana (Auto Free VTON 1.5 Fallback)</option>
+              <option value="fashn-vton-1.5-hf">FASHN VTON v1.5 (Free Cloud — No Key Needed)</option>
+              <option value="fashn-vton-1.5-local">FASHN VTON v1.5 Local GPU Weights</option>
+              <option value="nano-banana">Google Gemini 2.5 Flash Image</option>
+              <option value="nano-banana-pro">Google Gemini 3 Pro Image (2K/4K)</option>
+              <option value="flux-2-pro">Black Forest Labs FLUX.2 Pro</option>
+            </select>
+          </div>
+
+          <div class="two-col control-group">
+            <div>
+              <label class="control-label" for="categorySelect">Fit Mode</label>
+              <select id="categorySelect" class="select-input">
+                <option value="tops">Upper Wear (Sherwani / Blouse)</option>
+                <option value="one-pieces" selected>Full Outfit (Lehenga / Gown)</option>
+                <option value="bottoms">Lower Wear</option>
+              </select>
+            </div>
+            <div>
+              <label class="control-label" for="garmentPhotoType">Dress Photo Type</label>
+              <select id="garmentPhotoType" class="select-input">
+                <option value="model">Model Photo</option>
+                <option value="flat-lay">Flat-Lay</option>
+              </select>
+            </div>
+          </div>
+
+          <input type="hidden" id="drapeSelect" value="Classic Royal Wedding Drape" />
+          <input type="hidden" id="backdropSelect" value="Keep Original Photo Background" />
+
+          <div class="control-group">
+            <label class="control-label" for="apiKeyInput">Optional API Key</label>
+            <input type="password" id="apiKeyInput" class="text-input" placeholder="Leave blank for free mode" />
+          </div>
+
+          <div class="control-group" style="padding-top:12px; border-top:1px solid var(--border-hairline);">
+            <label class="control-label">Local AI Wedding Stylist (Ollama LLaVA-7B)</label>
+            <div style="display:flex; gap:8px;">
+              <select id="stylistModelSelect" class="select-input">
+                <option value="ollama:llava:7b">Local: llava:7b</option>
+                <option value="ollama:gemma4-q2:latest">Local: gemma4-q2</option>
+              </select>
+              <button type="button" class="btn-secondary" id="stylistBtn" onclick="askShaadiStylist()">Ask</button>
+            </div>
+            <div id="stylistOutput" style="display:none; margin-top:10px; padding:12px; background:var(--bg-surface); border:1px solid var(--border-hairline); border-radius:6px; font-size:0.85rem; white-space:pre-wrap;"></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Right Column: Large, Clear Before & After Comparison -->
+      <div class="studio-panel">
+        <div class="step-heading" style="flex-wrap:wrap; gap:12px;">
+          <span class="step-label">Before &amp; After Preview</span>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button
+              type="button"
+              id="saveLookBtn"
+              class="btn-primary"
+              style="display:none; padding:10px 18px;"
+              onclick="saveCurrentLookToWardrobe()"
+            >
+              Save Look
+            </button>
+            <button type="button" class="btn-secondary" style="padding:10px 18px;" onclick="openGlobalInspectModal(selectedDesignId)">
+              Book This Dress
+            </button>
+            <a id="downloadResultBtn" class="btn-secondary" style="display:none; padding:10px 18px;" download="shaadivastra_tryon.png">
+              Download HD
+            </a>
+          </div>
+        </div>
+
+        <div class="comparison-stage">
+          <div class="stage-frame">
+            <div class="stage-header">
+              <span>1. Selected Person / Model</span>
+              <span id="framingBadge" style="color:var(--text-muted);">Model 1</span>
+            </div>
+            <div class="stage-viewport">
+              <img id="beforeStageImg" src="/static/models/model_female_2.jpg" alt="Selected Model" />
+            </div>
+          </div>
+
+          <div class="stage-frame result-highlight">
+            <div class="stage-header">
+              <span>2. Virtual Try-On Result</span>
+              <span id="providerBadge" style="color:var(--text-muted);">Ready</span>
+            </div>
+            <div class="stage-viewport">
+              <div class="empty-stage-msg" id="afterEmptyMsg">
+                <p style="font-size:1.25rem; font-weight:700; color:var(--ink); margin-bottom:8px;">Ready to Try On</p>
+                <p style="max-width:280px; margin:0 auto;">Click <strong>Generate Virtual Try-On</strong> on the left to see this dress fitted on the model.</p>
+              </div>
+
+              <div id="loadingOverlay" style="display:none; text-align:center; padding:24px;">
+                <div class="spinner"></div>
+                <div style="font-weight:700; font-size:1rem; color:var(--ink);">Fitting Dress on Model...</div>
+                <div style="font-size:0.88rem; color:var(--text-secondary); margin-top:4px;">
+                  Takes ~15–25 seconds on Free Cloud GPU
+                </div>
+              </div>
+
+              <img id="resultImage" fetchpriority="high" style="display:none;" alt="Virtual Try-On Result" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="svGlobalFooter"></div>
+
+  <script src="/static/shaadi_common.js"></script>
+  <script>
+    renderTopNavbar('studio');
+    renderGlobalFooter();
+
+    let selectedDesignId = 'SV-102';
+    let activePresetModelUrl = '/static/models/model_female_2.jpg';
+    let customerFile = null;
+    let customGarmentFile = null;
+    let customerPhotoValidated = true;
+    let lastGeneratedResult = null;
+
+    function selectPresetModel(modelUrl, label, btnEl) {
+      activePresetModelUrl = modelUrl;
+      customerFile = null;
+      customerPhotoValidated = true;
+      document.querySelectorAll('#modelPresetGrid .model-preset-btn').forEach((b) => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+
+      document.getElementById('beforeStageImg').src = modelUrl;
+      document.getElementById('framingBadge').textContent = label;
+      document.getElementById('personGuardrailStatus').style.display = 'none';
+      document.getElementById('generateBtn').disabled = false;
+    }
+
+    function renderQuickOutfitStrip() {
+      const strip = document.getElementById('quickOutfitStrip');
+      const list = window.SVState.catalog || [];
+      strip.innerHTML = list.map((d) => `
+        <img
+          src="${d.image_url}"
+          title="${d.title} (₹${d.rent_price})"
+          class="quick-outfit-thumb ${d.id === selectedDesignId ? 'active' : ''}"
+          onclick="selectStudioDesign('${d.id}')"
+        />
+      `).join('');
+    }
+
+    function selectStudioDesign(designId) {
+      const d = (window.SVState.catalog || []).find((x) => x.id === designId) || window.SVState.catalog[0];
+      if (!d) return;
+      selectedDesignId = d.id;
+      customGarmentFile = null;
+
+      document.getElementById('selectedDesignThumb').src = d.image_url;
+      document.getElementById('selectedDesignTitle').textContent = d.title;
+      document.getElementById('selectedDesignMeta').textContent =
+        `₹${d.rent_price.toLocaleString('en-IN')} Rent (MRP ₹${d.mrp.toLocaleString('en-IN')})`;
+      document.getElementById('categorySelect').value = d.vton_category;
+
+      if (!customerFile) {
+        const presetBtns = document.querySelectorAll('#modelPresetGrid .model-preset-btn');
+        if (d.gender === 'Groom' && activePresetModelUrl.includes('female')) {
+          selectPresetModel('/static/models/model_male_1.jpg', 'Groom Model 1', presetBtns[2]);
+        } else if (d.gender === 'Bride' && activePresetModelUrl.includes('male')) {
+          selectPresetModel('/static/models/model_female_2.jpg', 'Bride Model 1', presetBtns[0]);
+        }
+      }
+
+      const heartBtn = document.getElementById('studioWishlistBtn');
+      const isSaved = window.SVState.wishlistIds.includes(d.id);
+      heartBtn.classList.toggle('saved', isSaved);
+      heartBtn.innerHTML = isSaved ? SVG_BOOKMARK_SOLID : SVG_BOOKMARK_OUTLINE;
+
+      renderQuickOutfitStrip();
+    }
+
+    async function handleCustomerUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      customerFile = file;
+      document.querySelectorAll('#modelPresetGrid .model-preset-btn').forEach((b) => b.classList.remove('active'));
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('beforeStageImg').src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+
+      const statusBox = document.getElementById('personGuardrailStatus');
+      const generateBtn = document.getElementById('generateBtn');
+      statusBox.style.display = 'block';
+      statusBox.style.background = '#F3F1EC';
+      statusBox.style.border = '1px solid var(--border-strong)';
+      statusBox.style.color = 'var(--ink)';
+      statusBox.innerHTML = '<strong>Checking photo quality...</strong>';
+
+      try {
+        const fd = new FormData();
+        fd.append('photo_type', 'customer');
+        fd.append('image', file);
+        const res = await fetch('/api/v1/validate-photo', { method: 'POST', body: fd });
+        const check = await res.json();
+
+        if (!check.valid) {
+          customerPhotoValidated = false;
+          statusBox.style.background = '#FEE2E2';
+          statusBox.style.border = '1px solid #FCA5A5';
+          statusBox.style.color = '#7F1D1D';
+          statusBox.innerHTML = `<strong>Invalid Photo Blocked</strong><br/>${check.reason}`;
+          document.getElementById('framingBadge').textContent = 'Blocked Photo';
+          generateBtn.disabled = true;
+        } else {
+          customerPhotoValidated = true;
+          statusBox.style.background = '#DCFCE7';
+          statusBox.style.border = '1px solid #86EFAC';
+          statusBox.style.color = '#14532D';
+          statusBox.innerHTML = `<strong>Photo Verified (${check.framing || 'Human'})</strong>`;
+          document.getElementById('framingBadge').textContent = 'Verified Photo';
+          generateBtn.disabled = false;
+
+          if (check.framing === 'CLOSEUP_SELFIE') {
+            document.getElementById('categorySelect').value = 'tops';
+          }
+        }
+      } catch (err) {
+        customerPhotoValidated = true;
+        generateBtn.disabled = false;
+      }
+    }
+
+    function handleCustomGarmentUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      customGarmentFile = file;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('selectedDesignThumb').src = e.target.result;
+        document.getElementById('selectedDesignTitle').textContent = `Custom Dress (${file.name})`;
+        document.getElementById('selectedDesignMeta').textContent = 'Uploaded Dress';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function urlToFile(url, filename) {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      return new File([blob], filename, { type: blob.type || 'image/jpeg' });
+    }
+
+    async function runVirtualTryOn() {
+      if (!customerPhotoValidated) {
+        alert('Please select a studio model or upload a valid human photo.');
+        return;
+      }
+
+      const generateBtn = document.getElementById('generateBtn');
+      const loadingOverlay = document.getElementById('loadingOverlay');
+      const afterEmptyMsg = document.getElementById('afterEmptyMsg');
+      const resultImage = document.getElementById('resultImage');
+
+      generateBtn.disabled = true;
+      afterEmptyMsg.style.display = 'none';
+      resultImage.style.display = 'none';
+      loadingOverlay.style.display = 'block';
+
+      try {
+        const subjectFileToUse = customerFile || await urlToFile(activePresetModelUrl, 'studio_model.jpg');
+        let garmentFileToUse = customGarmentFile;
+        const activeDesign = (window.SVState.catalog || []).find((d) => d.id === selectedDesignId) || window.SVState.catalog[0];
+        if (!garmentFileToUse && activeDesign) {
+          garmentFileToUse = await urlToFile(activeDesign.image_url, `${activeDesign.id}.jpg`);
+        }
+
+        const fd = new FormData();
+        fd.append('model_image', subjectFileToUse);
+        fd.append('garment_images', garmentFileToUse);
+        fd.append('provider', document.getElementById('providerSelect').value);
+        fd.append('category', document.getElementById('categorySelect').value);
+        fd.append('garment_photo_type', document.getElementById('garmentPhotoType').value);
+        fd.append('drape_style', document.getElementById('drapeSelect').value);
+        fd.append('backdrop', document.getElementById('backdropSelect').value);
+
+        const apiKey = document.getElementById('apiKeyInput').value.trim();
+        if (apiKey) fd.append('api_key', apiKey);
+
+        const res = await fetch('/api/v1/virtual-tryon', { method: 'POST', body: fd });
+        const data = await res.json();
+
+        if (!res.ok) {
+          const detail = data.detail;
+          if (detail && typeof detail === 'object') {
+            throw new Error(`${detail.title || 'Blocked'}\n${detail.reason || ''}`);
+          }
+          throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+        }
+
+        resultImage.src = data.image;
+        resultImage.style.display = 'block';
+        document.getElementById('providerBadge').textContent = `${data.provider}`;
+
+        const dlBtn = document.getElementById('downloadResultBtn');
+        dlBtn.href = data.image;
+        dlBtn.style.display = 'inline-flex';
+
+        const saveBtn = document.getElementById('saveLookBtn');
+        saveBtn.style.display = 'inline-flex';
+
+        lastGeneratedResult = {
+          design_id: activeDesign ? activeDesign.id : 'SV-CUSTOM',
+          design_title: activeDesign ? activeDesign.title : 'Custom Dress',
+          designer: activeDesign ? activeDesign.designer : 'Custom',
+          rent_price: activeDesign ? activeDesign.rent_price : 3999,
+          mrp: activeDesign ? activeDesign.mrp : 65000,
+          provider: data.provider,
+          framing: `${data.detected_framing || 'STUDIO_MODEL'}`,
+          result_image: data.saved_path ? '/' + data.saved_path : data.image,
+          garment_image: activeDesign ? activeDesign.image_url : '',
+        };
+      } catch (err) {
+        afterEmptyMsg.style.display = 'block';
+        afterEmptyMsg.innerHTML = `<div style="color:#7F1D1D;"><strong>Error</strong><br/>${err.message}</div>`;
+      } finally {
+        loadingOverlay.style.display = 'none';
+        generateBtn.disabled = false;
+      }
+    }
+
+    async function saveCurrentLookToWardrobe() {
+      if (!lastGeneratedResult) return;
+      const btn = document.getElementById('saveLookBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      try {
+        const res = await fetch('/api/v1/saved-looks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(lastGeneratedResult),
+        });
+        const data = await res.json();
+        if (data.success) {
+          showSVToast(`Saved Look ${data.look.id} to Saved &amp; Bookings`);
+          refreshGlobalStateSummary();
+        }
+      } catch (err) {
+        alert('Error saving look: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Saved';
+      }
+    }
+
+    async function askShaadiStylist() {
+      const btn = document.getElementById('stylistBtn');
+      const out = document.getElementById('stylistOutput');
+      btn.disabled = true;
+      btn.textContent = '...';
+      out.style.display = 'block';
+      out.textContent = 'Getting styling advice...';
+
+      try {
+        const fd = new FormData();
+        fd.append('llm_model', document.getElementById('stylistModelSelect').value);
+        if (customerFile) fd.append('person_image', customerFile);
+        const res = await fetch('/api/v1/shaadi-stylist', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Stylist error');
+        out.textContent = data.advice;
+      } catch (err) {
+        out.textContent = 'Error: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ask';
+      }
+    }
+
+    async function initStudioPage() {
+      await refreshGlobalStateSummary();
+      renderQuickOutfitStrip();
+      const params = new URLSearchParams(window.location.search);
+      const urlDesign = params.get('design');
+      if (urlDesign) {
+        selectStudioDesign(urlDesign);
+      } else if (window.SVState.catalog.length > 0) {
+        selectStudioDesign('SV-102');
+      }
+    }
+
+    window.onCatalogUpdated = initStudioPage;
+    window.onWishlistUpdated = () => selectStudioDesign(selectedDesignId);
+    window.addEventListener('DOMContentLoaded', initStudioPage);
+  </script>
+</body>
+</html>

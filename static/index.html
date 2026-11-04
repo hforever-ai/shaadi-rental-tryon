@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F8F7F4" />
+  <title>ShaadiVastra — Designer Wedding Clothing Rental & Virtual Try-On</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/shaadi_theme.css" />
+  <style>
+    .editorial-hero {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      margin-bottom: 56px;
+      overflow: hidden;
+      box-shadow: var(--shadow-subtle);
+    }
+    @media (max-width: 980px) {
+      .editorial-hero { grid-template-columns: 1fr; }
+    }
+    .hero-copy {
+      padding: 52px 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    @media (max-width: 640px) {
+      .hero-copy { padding: 32px 24px; }
+    }
+    .hero-headline {
+      font-family: var(--font-serif);
+      font-size: clamp(2.5rem, 4vw, 3.6rem);
+      font-weight: 500;
+      line-height: 1.08;
+      color: var(--ink);
+      margin: 10px 0 18px;
+    }
+    .hero-lead {
+      font-size: 1.08rem;
+      color: var(--text-secondary);
+      max-width: 520px;
+      line-height: 1.6;
+      margin-bottom: 32px;
+    }
+    .hero-actions {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .hero-visual {
+      background: var(--bg-ivory);
+      border-left: 1px solid var(--border-hairline);
+      padding: 28px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .diptych-frame {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-btn);
+      padding: 10px;
+    }
+    .diptych-frame img {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      border-radius: 6px;
+      display: block;
+    }
+    .diptych-caption {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ink);
+      padding-top: 10px;
+      text-align: center;
+    }
+
+    .ceremony-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 24px;
+      margin-bottom: 64px;
+    }
+    @media (max-width: 980px) {
+      .ceremony-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 560px) {
+      .ceremony-grid { grid-template-columns: 1fr; }
+    }
+    .ceremony-tile {
+      text-decoration: none;
+      color: var(--ink);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .ceremony-tile:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-subtle);
+      border-color: var(--border-strong);
+    }
+    .ceremony-tile img {
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      object-fit: cover;
+      display: block;
+    }
+    .ceremony-meta {
+      padding: 16px 20px;
+    }
+    .ceremony-meta h3 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .ceremony-meta p {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div id="svGlobalHeader"></div>
+
+  <main class="container">
+    <!-- Clean, Uncluttered Split Hero -->
+    <section class="editorial-hero">
+      <div class="hero-copy">
+        <span class="eyebrow-label">Luxury Wedding Clothing Rental</span>
+        <h1 class="hero-headline">
+          Rent ₹85,000 Designer Outfits for ₹3,499.
+        </h1>
+        <p class="hero-lead">
+          Select any Bridal Lehenga, Groom Sherwani, or Sangeet Gown. Test how it looks on studio models or your own photo in seconds before booking a 3-day rental.
+        </p>
+        <div class="hero-actions">
+          <a href="/studio" class="btn-primary">Try On a Dress Now</a>
+          <a href="/catalog" class="btn-secondary">Browse All 12 Dresses</a>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="diptych-frame">
+          <img src="/static/models/model_female_2.jpg" alt="Studio Model" />
+          <div class="diptych-caption">1. Select Model or Photo</div>
+        </div>
+        <div class="diptych-frame">
+          <img src="https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=600&q=80" fetchpriority="high" alt="Crimson Banarasi Lehenga" />
+          <div class="diptych-caption">2. Try On Any Dress</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: 4 Big Visual Category Tiles -->
+    <section>
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Shop by Wedding Ceremony</h2>
+        </div>
+        <a href="/catalog" class="btn-secondary">View All 12 Dresses</a>
+      </div>
+
+      <div class="ceremony-grid">
+        <a href="/catalog?filter=Groom" class="ceremony-tile">
+          <img src="https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=600&q=80" alt="Groom Sherwanis" loading="lazy" />
+          <div class="ceremony-meta">
+            <h3>Groom Sherwanis</h3>
+            <p>From ₹2,499 / 3 Days</p>
+          </div>
+        </a>
+
+        <a href="/catalog?filter=Bridal%20%26%20Sangeet%20Lehengas" class="ceremony-tile">
+          <img src="https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=600&q=80" alt="Bridal Lehengas" loading="lazy" />
+          <div class="ceremony-meta">
+            <h3>Bridal Lehengas</h3>
+            <p>From ₹5,499 / 3 Days</p>
+          </div>
+        </a>
+
+        <a href="/catalog?filter=Gowns%20%26%20Indo-Western" class="ceremony-tile">
+          <img src="https://images.unsplash.com/photo-1566174053879-31528523f8ae?w=600&q=80" alt="Sangeet & Cocktail Gowns" loading="lazy" />
+          <div class="ceremony-meta">
+            <h3>Sangeet &amp; Cocktail</h3>
+            <p>From ₹3,999 / 3 Days</p>
+          </div>
+        </a>
+
+        <a href="/catalog?filter=Haldi%20%26%20Mehendi%20Festive" class="ceremony-tile">
+          <img src="https://images.unsplash.com/photo-1585487000160-6ebcfceb0d03?w=600&q=80" alt="Haldi & Mehendi" loading="lazy" />
+          <div class="ceremony-meta">
+            <h3>Haldi &amp; Mehendi</h3>
+            <p>From ₹2,299 / 3 Days</p>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- Section 2: Featured Bestsellers (3-Column Spacious Grid) -->
+    <section>
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Popular Wedding Outfits</h2>
+          <p class="section-subtitle">Click <strong>Try On Dress</strong> to test on a model or your photo, or <strong>Details &amp; Rent</strong> for full fabric specs.</p>
+        </div>
+        <a href="/catalog" class="btn-primary">See All 12 Dresses</a>
+      </div>
+
+      <div class="catalog-grid" id="homeFeaturedGrid"></div>
+    </section>
+  </main>
+
+  <div id="svGlobalFooter"></div>
+
+  <script src="/static/shaadi_common.js"></script>
+  <script>
+    renderTopNavbar('home');
+    renderGlobalFooter();
+
+    async function initHomePage() {
+      const state = await refreshGlobalStateSummary();
+      const grid = document.getElementById('homeFeaturedGrid');
+      const featured = (state.catalog || []).slice(0, 6);
+      grid.innerHTML = featured.map((d) => renderDressCardHTML(d)).join('');
+    }
+
+    window.onCatalogUpdated = initHomePage;
+    window.addEventListener('DOMContentLoaded', initHomePage);
+  </script>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F8F7F4" />
+  <title>Lookbook &amp; Photo Verification — ShaadiVastra</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/shaadi_theme.css" />
+  <style>
+    .demo-showcase-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 32px;
+      margin-bottom: 64px;
+    }
+    @media (max-width: 860px) {
+      .demo-showcase-grid { grid-template-columns: 1fr; }
+    }
+    .demo-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .demo-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .demo-pair img {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-muted);
+    }
+
+    .lab-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 32px;
+      margin-bottom: 56px;
+    }
+    .lab-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 32px;
+      margin-top: 24px;
+      align-items: start;
+    }
+    @media (max-width: 920px) {
+      .lab-grid { grid-template-columns: 1fr; }
+    }
+    .test-case-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--bg-page);
+      border: 1.5px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 18px 20px;
+      color: var(--ink);
+      cursor: pointer;
+      margin-bottom: 12px;
+      transition: all 0.16s ease;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    .test-case-btn:hover,
+    .test-case-btn.active {
+      border-color: var(--ink);
+      background: #FFFFFF;
+      box-shadow: var(--shadow-card);
+    }
+    .result-terminal {
+      background: var(--bg-page);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 640px) {
+      .result-terminal { grid-template-columns: 1fr; }
+    }
+    .result-terminal img {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+    }
+    .json-dump {
+      margin-top: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="svGlobalHeader"></div>
+
+  <main class="container">
+    <div class="section-header" style="margin-top: 12px;">
+      <div>
+        <span class="eyebrow-label">STUDIO PAIRINGS &amp; PHOTO GUARDRAIL</span>
+        <h1 class="section-title">Studio Lookbook</h1>
+        <p class="section-subtitle">
+          Preview ready-to-run model pairings or test how our automatic photo guardrail blocks invalid uploads.
+        </p>
+      </div>
+      <a href="/studio" class="btn-primary">Open Try-On Room</a>
+    </div>
+
+    <!-- Section 1: Studio Model Lookbook Pairings -->
+    <div class="demo-showcase-grid">
+      <!-- Pairing 1: Bridal Studio Model -->
+      <div class="demo-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="dress-designer" style="margin:0;">BRIDAL COUTURE · SV-102</span>
+          <span class="status-pill gold">Rent ₹5,999 / 3 Days</span>
+        </div>
+        <h2 class="dress-title" style="font-size:1.35rem; margin:0;">Crimson Bridal Banarasi Lehenga</h2>
+        <div class="demo-pair">
+          <div>
+            <img src="/static/models/model_female_2.jpg" alt="Bride Model I" fetchpriority="high" />
+            <div style="font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-top:8px;">1. Bride Model I</div>
+          </div>
+          <div>
+            <img src="https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=600&q=80" alt="Crimson Bridal Banarasi Lehenga" />
+            <div style="font-size:0.82rem; font-weight:700; color:var(--ink); margin-top:8px;">2. Outfit SV-102</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:12px; margin-top:auto;">
+          <a href="/studio?design=SV-102" class="btn-primary" style="flex:1;">Try On This Pairing</a>
+          <button type="button" class="btn-secondary" onclick="openGlobalInspectModal('SV-102')">Details &amp; Rent</button>
+        </div>
+      </div>
+
+      <!-- Pairing 2: Groom Studio Model -->
+      <div class="demo-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="dress-designer" style="margin:0;">GROOM COUTURE · SV-101</span>
+          <span class="status-pill gold">Rent ₹4,499 / 3 Days</span>
+        </div>
+        <h2 class="dress-title" style="font-size:1.35rem; margin:0;">Royal Ivory Zardosi Sherwani</h2>
+        <div class="demo-pair">
+          <div>
+            <img src="/static/models/model_male_1.jpg" alt="Groom Model I" />
+            <div style="font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-top:8px;">1. Groom Model I</div>
+          </div>
+          <div>
+            <img src="https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=600&q=80" alt="Royal Ivory Zardosi Sherwani" />
+            <div style="font-size:0.82rem; font-weight:700; color:var(--ink); margin-top:8px;">2. Outfit SV-101</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:12px; margin-top:auto;">
+          <a href="/studio?design=SV-101" class="btn-primary" style="flex:1;">Try On This Pairing</a>
+          <button type="button" class="btn-secondary" onclick="openGlobalInspectModal('SV-101')">Details &amp; Rent</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 2: Interactive Vision Guardrail Verification Lab -->
+    <section class="lab-panel">
+      <div>
+        <span class="eyebrow-label">AUTOMATIC PHOTO QUALITY CHECK</span>
+        <h2 class="section-title" style="font-size:1.65rem;">Photo Verification Test</h2>
+        <p class="section-subtitle">
+          Click any test case below to see how our system approves real portraits and blocks documents or flat-lay photos before running AI Try-On.
+        </p>
+      </div>
+
+      <div class="lab-grid">
+        <div>
+          <button type="button" class="test-case-btn active" onclick="runGuardrailDemo('real_selfie', this)">
+            <div>
+              <strong style="font-size:0.98rem; display:block; margin-bottom:4px;">Test 1 — Valid Studio Model Photo</strong>
+              <span style="font-size:0.86rem; color:var(--text-secondary);">Detects real human face &amp; approves for Try-On</span>
+            </div>
+            <span class="status-pill">Test</span>
+          </button>
+
+          <button type="button" class="test-case-btn" onclick="runGuardrailDemo('doc', this)">
+            <div>
+              <strong style="font-size:0.98rem; display:block; margin-bottom:4px;">Test 2 — Document / Invoice Screenshot</strong>
+              <span style="font-size:0.86rem; color:var(--text-secondary);">Automatically blocks text documents &amp; screenshots</span>
+            </div>
+            <span class="status-pill danger">Test</span>
+          </button>
+
+          <button type="button" class="test-case-btn" onclick="runGuardrailDemo('headless', this)">
+            <div>
+              <strong style="font-size:0.98rem; display:block; margin-bottom:4px;">Test 3 — Headless Mannequin / Cloth Photo</strong>
+              <span style="font-size:0.86rem; color:var(--text-secondary);">Blocks photos without a visible person</span>
+            </div>
+            <span class="status-pill danger">Test</span>
+          </button>
+        </div>
+
+        <div class="result-terminal" id="guardrailDemoResult">
+          <img id="demoPreviewImg" src="/static/models/model_female_2.jpg" alt="Guardrail test preview" />
+          <div>
+            <div id="demoVerdictBadge" class="status-pill" style="margin-bottom:12px;">Checking...</div>
+            <h3 id="demoVerdictTitle" style="font-family:var(--font-serif); font-size:1.5rem; font-weight:500; color:var(--ink); margin-bottom:8px;">Select a test case</h3>
+            <p id="demoVerdictReason" style="font-size:0.95rem; color:var(--text-secondary); line-height:1.6;"></p>
+
+            <details style="margin-top:16px;">
+              <summary style="font-size:0.84rem; font-weight:700; cursor:pointer; color:var(--ink);">View Technical Diagnostics (JSON)</summary>
+              <pre class="json-dump" id="demoMetricsJson"></pre>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="svGlobalFooter"></div>
+
+  <script src="/static/shaadi_common.js"></script>
+  <script>
+    renderTopNavbar('demos');
+    renderGlobalFooter();
+    refreshGlobalStateSummary();
+
+    async function runGuardrailDemo(caseId, btnEl) {
+      if (btnEl) {
+        document.querySelectorAll('.test-case-btn').forEach((b) => b.classList.remove('active'));
+        btnEl.classList.add('active');
+      }
+      const badge = document.getElementById('demoVerdictBadge');
+      const title = document.getElementById('demoVerdictTitle');
+      const reason = document.getElementById('demoVerdictReason');
+      const dump = document.getElementById('demoMetricsJson');
+
+      badge.className = 'status-pill gold';
+      badge.textContent = 'Checking Photo...';
+      try {
+        const res = await fetch(`/api/v1/demo-guardrail/${caseId}`, { method: 'POST' });
+        const data = await res.json();
+        const rep = data.report || {};
+        document.getElementById('demoPreviewImg').src = data.preview;
+
+        if (rep.valid) {
+          badge.className = 'status-pill';
+          badge.textContent = `APPROVED · ${rep.framing}`;
+          title.textContent = 'Valid Portrait Approved';
+        } else {
+          badge.className = 'status-pill danger';
+          badge.textContent = 'BLOCKED BY GUARDRAIL';
+          title.textContent = `Blocked: ${rep.detected_type || 'Invalid Upload'}`;
+        }
+        reason.textContent = rep.reason || '';
+        dump.textContent = JSON.stringify(rep.metrics || rep, null, 2);
+      } catch (err) {
+        title.textContent = 'Error checking photo';
+        reason.textContent = err.message;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => runGuardrailDemo('real_selfie'));
+  </script>
+</body>
+</html>
