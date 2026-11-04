@@ -41,17 +41,21 @@ from shaadi_guardrail_agent import (
     _image_fingerprint,
 )
 
-# Singleton HuggingFace Gradio Client & VTON result cache for fast repeat lookups
-_HF_CLIENT_SINGLETON = None
+# Singleton HuggingFace Gradio Client Pool & VTON result cache for fast repeat lookups
+_HF_CLIENTS = {}
+_POOL_COUNTER = 0
 _VTON_CACHE_FILE = Path("outputs/vton_cache.json")
 
 
-def _get_hf_client():
-    global _HF_CLIENT_SINGLETON
-    if _HF_CLIENT_SINGLETON is None:
+def _get_hf_space_client(space_id: str = "fashn-ai/fashn-vton-1.5"):
+    if space_id not in _HF_CLIENTS:
         from gradio_client import Client
-        _HF_CLIENT_SINGLETON = Client("fashn-ai/fashn-vton-1.5")
-    return _HF_CLIENT_SINGLETON
+        _HF_CLIENTS[space_id] = Client(space_id)
+    return _HF_CLIENTS[space_id]
+
+
+def _get_hf_client():
+    return _get_hf_space_client("fashn-ai/fashn-vton-1.5")
 
 # Create output directory for generated images
 STATIC_DIR = Path(__file__).parent / "static"
@@ -287,6 +291,9 @@ async def virtual_tryon(
         # Validate provider
         valid_providers = [
             "antigravity-nano-banana",
+            "free-gpu-pool",
+            "sdxl-idm-vton",
+            "leffa-vton",
             "nano-banana",
             "nano-banana-pro",
             "flux-2-pro",
@@ -455,9 +462,9 @@ async def virtual_tryon(
 
         user_gemini_key = (api_key or "").strip()
         resolved_gemini_key = (user_gemini_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+        engine_used_label = provider
 
-        def _run_hf_vton() -> List[Image.Image]:
-            from gradio_client import handle_file
+        def _prepare_temp_pair():
             p_img = images_list[0].convert("RGB")
             g_img = images_list[1].convert("RGB")
             if max(p_img.size) > 768:
@@ -466,29 +473,124 @@ async def virtual_tryon(
             if max(g_img.size) > 768:
                 g_img = g_img.copy()
                 g_img.thumbnail((768, 768), Image.Resampling.BILINEAR)
-            with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as pf, \
-                 tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as gf:
-                p_img.save(pf.name, format="JPEG", quality=84, optimize=True)
-                g_img.save(gf.name, format="JPEG", quality=84, optimize=True)
-                hf_client = _get_hf_client()
-                hf_res = hf_client.predict(
-                    person_image=handle_file(pf.name),
-                    garment_image=handle_file(gf.name),
-                    category=effective_category,
-                    garment_photo_type=garment_photo_type or "model",
-                    num_timesteps=steps or 16,
-                    guidance_scale=guidance or 1.5,
-                    seed=seed or 42,
-                    api_name="/try_on"
-                )
-                out_path = hf_res[0] if isinstance(hf_res, (list, tuple)) else hf_res
-                if isinstance(out_path, dict) and "path" in out_path:
-                    out_path = out_path["path"]
-                return [Image.open(out_path).convert("RGB")]
+            pf = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
+            gf = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
+            p_img.save(pf.name, format="JPEG", quality=84, optimize=True)
+            g_img.save(gf.name, format="JPEG", quality=84, optimize=True)
+            pf.close()
+            gf.close()
+            return pf.name, gf.name
+
+        def _extract_gradio_image(res_obj) -> Image.Image:
+            out_path = res_obj[0] if isinstance(res_obj, (list, tuple)) else res_obj
+            if isinstance(out_path, dict) and "path" in out_path:
+                out_path = out_path["path"]
+            return Image.open(out_path).convert("RGB")
+
+        def _run_hf_vton() -> List[Image.Image]:
+            nonlocal engine_used_label
+            from gradio_client import handle_file
+            pf_name, gf_name = _prepare_temp_pair()
+            hf_client = _get_hf_space_client("fashn-ai/fashn-vton-1.5")
+            hf_res = hf_client.predict(
+                person_image=handle_file(pf_name),
+                garment_image=handle_file(gf_name),
+                category=effective_category,
+                garment_photo_type=garment_photo_type or "model",
+                num_timesteps=steps or 16,
+                guidance_scale=guidance or 1.5,
+                seed=seed or 42,
+                api_name="/try_on"
+            )
+            engine_used_label = "FASHN VTON v1.5 (ZeroGPU)"
+            return [_extract_gradio_image(hf_res)]
+
+        def _run_sdxl_idm_vton(space_id: str = "yisol/IDM-VTON") -> List[Image.Image]:
+            nonlocal engine_used_label
+            from gradio_client import handle_file
+            pf_name, gf_name = _prepare_temp_pair()
+            idm_client = _get_hf_space_client(space_id)
+            garment_desc = "Royal Indian wedding couture garment with intricate embroidery"
+            idm_res = idm_client.predict(
+                dict={"background": handle_file(pf_name), "layers": [], "composite": None},
+                garm_img=handle_file(gf_name),
+                garment_des=garment_desc,
+                is_checked=True,
+                is_checked_crop=False,
+                denoise_steps=steps or 20,
+                seed=seed or 42,
+                api_name="/tryon"
+            )
+            engine_used_label = f"SDXL IDM-VTON ({space_id})"
+            return [_extract_gradio_image(idm_res)]
+
+        def _run_leffa_vton() -> List[Image.Image]:
+            nonlocal engine_used_label
+            from gradio_client import handle_file
+            pf_name, gf_name = _prepare_temp_pair()
+            leffa_client = _get_hf_space_client("franciszzj/Leffa")
+            vt_cat = "dresses" if effective_category == "one-pieces" else ("lower_body" if effective_category == "bottoms" else "upper_body")
+            vt_model = "dress_code" if vt_cat == "dresses" else "viton_hd"
+            leffa_res = leffa_client.predict(
+                src_image_path=handle_file(pf_name),
+                ref_image_path=handle_file(gf_name),
+                ref_acceleration="True",
+                step=steps or 20,
+                scale=2.5,
+                seed=seed or 42,
+                vt_model_type=vt_model,
+                vt_garment_type=vt_cat,
+                vt_repaint="False",
+                api_name="/leffa_predict_vt"
+            )
+            engine_used_label = "Leffa Flow-Field VTON (ZeroGPU)"
+            return [_extract_gradio_image(leffa_res)]
+
+        def _run_free_gpu_pool(prefer_sdxl: bool = False) -> List[Image.Image]:
+            global _POOL_COUNTER
+            _POOL_COUNTER += 1
+            if prefer_sdxl:
+                runners = [
+                    lambda: _run_sdxl_idm_vton("yisol/IDM-VTON"),
+                    lambda: _run_sdxl_idm_vton("Nymbo/Virtual-Try-On"),
+                    _run_hf_vton,
+                    _run_leffa_vton,
+                ]
+            else:
+                # Round-robin across Free ZeroGPU Spaces with instant failover if any space hits quota
+                primary_runners = [
+                    _run_hf_vton,
+                    lambda: _run_sdxl_idm_vton("yisol/IDM-VTON"),
+                    lambda: _run_sdxl_idm_vton("Nymbo/Virtual-Try-On"),
+                    _run_leffa_vton,
+                ]
+                start_idx = (_POOL_COUNTER - 1) % 2  # Alternate between FASHN VTON v1.5 and SDXL IDM-VTON
+                runners = primary_runners[start_idx:] + primary_runners[:start_idx]
+
+            last_err = None
+            for fn in runners:
+                try:
+                    return fn()
+                except Exception as e:
+                    last_err = e
+                    continue
+            raise RuntimeError(f"All Free Cloud GPU Spaces busy: {last_err}")
 
         # Initialize adapter and generate
         if provider == "fashn-vton-1.5-hf":
-            result_images = _run_hf_vton()
+            try:
+                result_images = _run_hf_vton()
+            except Exception:
+                result_images = _run_free_gpu_pool()
+        elif provider == "sdxl-idm-vton":
+            result_images = _run_free_gpu_pool(prefer_sdxl=True)
+        elif provider == "leffa-vton":
+            try:
+                result_images = _run_leffa_vton()
+            except Exception:
+                result_images = _run_free_gpu_pool()
+        elif provider == "free-gpu-pool":
+            result_images = _run_free_gpu_pool()
         elif provider == "fashn-vton-1.5-local":
             # Local Open-Weight FASHN VTON v1.5 (Apache-2.0, ~2GB auto-download)
             if FashnVTONLocalAdapter is not None:
@@ -503,7 +605,7 @@ async def virtual_tryon(
                     seed=seed or 42,
                 )
             else:
-                result_images = _run_hf_vton()
+                result_images = _run_free_gpu_pool()
         elif provider == "fashn-tryon-max":
             fashn_adapter = FashnVTONAdapter(api_key=api_key or os.getenv("FASHN_API_KEY"))
             result_images = fashn_adapter.generate_and_decode(
@@ -524,11 +626,12 @@ async def virtual_tryon(
                         prompt=prompt,
                         aspect_ratio=final_aspect_ratio
                     )
+                    engine_used_label = "Gemini 2.5 Flash Image"
                 except Exception:
-                    result_images = _run_hf_vton()
+                    result_images = _run_free_gpu_pool()
             else:
-                # Keyless Antigravity Agent Mode: Guardrail + Auto-Framing + Open-Source VTON
-                result_images = _run_hf_vton()
+                # Keyless Antigravity Agent Mode: Guardrail + Auto-Framing + Free Cloud GPU Pool
+                result_images = _run_free_gpu_pool()
         elif provider == "nano-banana-pro":
             if resolved_gemini_key:
                 try:
@@ -652,6 +755,7 @@ async def virtual_tryon(
             "image": f"data:image/jpeg;base64,{img_base64}",
             "image_url": f"/outputs/virtual_tryon/{filename}",
             "provider": provider,
+            "engine_used": engine_used_label,
             "effective_category": effective_category,
             "detected_framing": detected_framing,
             "guardrail_report": customer_check.get("reason", ""),

@@ -325,11 +325,13 @@
           <div class="control-group">
             <label class="control-label" for="providerSelect">AI Try-On Model</label>
             <select id="providerSelect" class="select-input">
-              <option value="antigravity-nano-banana" selected>Antigravity Agent + Nano Banana (Auto Free VTON 1.5 Fallback)</option>
-              <option value="fashn-vton-1.5-hf">FASHN VTON v1.5 (Free Cloud — No Key Needed)</option>
+              <option value="antigravity-nano-banana" selected>Free Cloud GPU Pool (FASHN VTON v1.5 + SDXL IDM-VTON Auto-Failover — ₹0)</option>
+              <option value="sdxl-idm-vton">SDXL IDM-VTON (Free Cloud GPU — Best for Heavy Embroidery — ₹0)</option>
+              <option value="fashn-vton-1.5-hf">FASHN VTON v1.5 (Free Cloud GPU — Maskless — ₹0)</option>
+              <option value="leffa-vton">Leffa Flow-Field VTON (Free Cloud GPU — ₹0)</option>
               <option value="fashn-vton-1.5-local">FASHN VTON v1.5 Local GPU Weights</option>
-              <option value="nano-banana">Google Gemini 2.5 Flash Image</option>
-              <option value="nano-banana-pro">Google Gemini 3 Pro Image (2K/4K)</option>
+              <option value="nano-banana">Google Gemini 2.5 Flash Image (Requires API Key)</option>
+              <option value="nano-banana-pro">Google Gemini 3 Pro Image 2K/4K (Requires API Key)</option>
               <option value="flux-2-pro">Black Forest Labs FLUX.2 Pro</option>
             </select>
           </div>
@@ -633,7 +635,8 @@
         const fastImgUrl = data.image_url || data.image;
         resultImage.src = fastImgUrl;
         resultImage.style.display = 'block';
-        document.getElementById('providerBadge').textContent = data.cached ? `${data.provider} · Instant` : `${data.provider}`;
+        const engineLabel = data.engine_used || data.provider;
+        document.getElementById('providerBadge').textContent = data.cached ? `${engineLabel} · Instant` : `${engineLabel}`;
 
         const dlBtn = document.getElementById('downloadResultBtn');
         dlBtn.href = fastImgUrl;
