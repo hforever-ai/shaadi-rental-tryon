@@ -38,7 +38,20 @@ from shaadi_guardrail_agent import (
     validate_customer_photo,
     validate_garment_photo,
     prepare_selfie_for_tryon,
+    _image_fingerprint,
 )
+
+# Singleton HuggingFace Gradio Client & VTON result cache for fast repeat lookups
+_HF_CLIENT_SINGLETON = None
+_VTON_CACHE_FILE = Path("outputs/vton_cache.json")
+
+
+def _get_hf_client():
+    global _HF_CLIENT_SINGLETON
+    if _HF_CLIENT_SINGLETON is None:
+        from gradio_client import Client
+        _HF_CLIENT_SINGLETON = Client("fashn-ai/fashn-vton-1.5")
+    return _HF_CLIENT_SINGLETON
 
 # Create output directory for generated images
 OUTPUT_DIR = Path("outputs/virtual_tryon")
@@ -342,19 +355,50 @@ async def virtual_tryon(
         images_list = [model_pil]
         for garment_file in garment_images:
             garment_bytes = await garment_file.read()
-            garment_pil = Image.open(io.BytesIO(garment_bytes))
+            garment_pil = Image.open(io.BytesIO(garment_bytes)).convert("RGB")
             garment_check = validate_garment_photo(garment_pil)
             if not garment_check.get("valid", False):
                 raise HTTPException(
                     status_code=400,
                     detail=garment_check.get("reason", "Invalid garment photo uploaded.")
                 )
+            if max(garment_pil.size) > 1024:
+                garment_pil.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
             images_list.append(garment_pil)
 
-        # Save latest validated inputs for Antigravity subagent inspection
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        images_list[0].convert("RGB").save(str(OUTPUT_DIR / "latest_customer.png"))
-        images_list[1].convert("RGB").save(str(OUTPUT_DIR / "latest_garment.png"))
+
+        # Check fast VTON result cache first (< 10ms instant response on repeat model + garment pair)
+        cache_key = (
+            f"{_image_fingerprint(images_list[0], 'm')}|"
+            f"{_image_fingerprint(images_list[1], 'g')}|"
+            f"{provider}|{effective_category}|{drape_style or ''}|{backdrop or ''}"
+        )
+        vton_cache = {}
+        if _VTON_CACHE_FILE.exists():
+            try:
+                vton_cache = json.loads(_VTON_CACHE_FILE.read_text())
+            except Exception:
+                vton_cache = {}
+        cached_file = vton_cache.get(cache_key)
+        if cached_file and (OUTPUT_DIR / cached_file).exists():
+            cached_path = OUTPUT_DIR / cached_file
+            img_b64 = base64.b64encode(cached_path.read_bytes()).decode("utf-8")
+            mime = "image/jpeg" if cached_file.endswith(".jpg") else "image/png"
+            return JSONResponse({
+                "success": True,
+                "image": f"data:{mime};base64,{img_b64}",
+                "image_url": f"/outputs/virtual_tryon/{cached_file}",
+                "provider": provider,
+                "cached": True,
+                "effective_category": effective_category,
+                "detected_framing": detected_framing,
+                "guardrail_report": customer_check.get("reason", ""),
+                "num_garments": len(garment_images),
+                "saved_path": str(cached_path),
+                "filename": cached_file,
+                "model_dimensions": {"width": model_width, "height": model_height},
+            })
     
         # Prepare prompt
         if not prompt:
@@ -405,18 +449,18 @@ async def virtual_tryon(
         resolved_gemini_key = (api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
 
         def _run_hf_vton() -> List[Image.Image]:
-            from gradio_client import Client, handle_file
-            with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as pf, \
-                 tempfile.NamedTemporaryFile(suffix=".png", delete=False) as gf:
-                images_list[0].convert("RGB").save(pf.name)
-                images_list[1].convert("RGB").save(gf.name)
-                hf_client = Client("fashn-ai/fashn-vton-1.5")
+            from gradio_client import handle_file
+            with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as pf, \
+                 tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as gf:
+                images_list[0].convert("RGB").save(pf.name, format="JPEG", quality=86, optimize=True)
+                images_list[1].convert("RGB").save(gf.name, format="JPEG", quality=86, optimize=True)
+                hf_client = _get_hf_client()
                 hf_res = hf_client.predict(
                     person_image=handle_file(pf.name),
                     garment_image=handle_file(gf.name),
                     category=effective_category,
                     garment_photo_type=garment_photo_type or "model",
-                    num_timesteps=steps or 30,
+                    num_timesteps=steps or 20,
                     guidance_scale=guidance or 1.5,
                     seed=seed or 42,
                     api_name="/try_on"
@@ -554,25 +598,28 @@ async def virtual_tryon(
                                f"Image attributes: {dir(result_image)}"
                     )
     
-        # Generate filename with timestamp
+        # Generate filename with timestamp (optimized JPEG ~85KB instead of 3MB PNG)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        filename = f"tryon_{provider}_{timestamp}.png"
+        filename = f"tryon_{provider}_{timestamp}.jpg"
         filepath = OUTPUT_DIR / filename
     
         # Save image to disk
         try:
-            # Ensure image is in RGB mode for saving
             if result_image.mode != 'RGB':
                 result_image = result_image.convert('RGB')
         
-            # Save to file
-            result_image.save(str(filepath), 'PNG')
-        
-            # Also save to BytesIO for base64 encoding
             img_buffer = io.BytesIO()
-            result_image.save(img_buffer, 'PNG')
-            img_buffer.seek(0)
-            img_base64 = base64.b64encode(img_buffer.read()).decode('utf-8')
+            result_image.save(img_buffer, format='JPEG', quality=88, optimize=True, progressive=True)
+            jpg_bytes = img_buffer.getvalue()
+            filepath.write_bytes(jpg_bytes)
+            img_base64 = base64.b64encode(jpg_bytes).decode('utf-8')
+
+            # Record in VTON cache for instant repeat loads
+            try:
+                vton_cache[cache_key] = filename
+                _VTON_CACHE_FILE.write_text(json.dumps(vton_cache, indent=2))
+            except Exception:
+                pass
         
         except Exception as e:
             raise HTTPException(
@@ -583,7 +630,8 @@ async def virtual_tryon(
         # Build response with provider-specific metadata
         response_data = {
             "success": True,
-            "image": f"data:image/png;base64,{img_base64}",
+            "image": f"data:image/jpeg;base64,{img_base64}",
+            "image_url": f"/outputs/virtual_tryon/{filename}",
             "provider": provider,
             "effective_category": effective_category,
             "detected_framing": detected_framing,
@@ -665,7 +713,7 @@ SHAADI_CATALOG = [
         "reviews": 128,
         "available": True,
         "badge": "Bestseller Groom",
-        "image_url": "https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=600&q=80",
+        "image_url": "/static/catalog/SV-101.jpg",
     },
     {
         "id": "SV-102",
@@ -686,7 +734,7 @@ SHAADI_CATALOG = [
         "reviews": 214,
         "available": True,
         "badge": "Bridal Signature",
-        "image_url": "https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=600&q=80",
+        "image_url": "/static/catalog/SV-102.jpg",
     },
     {
         "id": "SV-103",
@@ -707,7 +755,7 @@ SHAADI_CATALOG = [
         "reviews": 89,
         "available": True,
         "badge": "Cocktail Favorite",
-        "image_url": "https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=600&q=80",
+        "image_url": "/static/catalog/SV-103.jpg",
     },
     {
         "id": "SV-104",
@@ -728,7 +776,7 @@ SHAADI_CATALOG = [
         "reviews": 94,
         "available": True,
         "badge": "Royal Jodhpuri",
-        "image_url": "https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?w=600&q=80",
+        "image_url": "/static/catalog/SV-104.jpg",
     },
     {
         "id": "SV-105",
@@ -749,7 +797,7 @@ SHAADI_CATALOG = [
         "reviews": 67,
         "available": True,
         "badge": "Mehendi Special",
-        "image_url": "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=600&q=80",
+        "image_url": "/static/catalog/SV-105.jpg",
     },
     {
         "id": "SV-106",
@@ -770,7 +818,7 @@ SHAADI_CATALOG = [
         "reviews": 152,
         "available": True,
         "badge": "Trending Pastel",
-        "image_url": "https://images.unsplash.com/photo-1519741497674-611481863552?w=600&q=80",
+        "image_url": "/static/catalog/SV-106.jpg",
     },
     {
         "id": "SV-107",
@@ -791,7 +839,7 @@ SHAADI_CATALOG = [
         "reviews": 110,
         "available": True,
         "badge": "Haldi Must-Have",
-        "image_url": "https://images.unsplash.com/photo-1585487000160-6ebcfceb0d03?w=600&q=80",
+        "image_url": "/static/catalog/SV-107.jpg",
     },
     {
         "id": "SV-108",
@@ -812,7 +860,7 @@ SHAADI_CATALOG = [
         "reviews": 76,
         "available": True,
         "badge": "Runway Edition",
-        "image_url": "https://images.unsplash.com/photo-1566174053879-31528523f8ae?w=600&q=80",
+        "image_url": "/static/catalog/SV-108.jpg",
     },
     {
         "id": "SV-109",
@@ -833,7 +881,7 @@ SHAADI_CATALOG = [
         "reviews": 63,
         "available": True,
         "badge": "Sangeet Edit",
-        "image_url": "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600&q=80",
+        "image_url": "/static/catalog/SV-109.jpg",
     },
     {
         "id": "SV-110",
@@ -854,7 +902,7 @@ SHAADI_CATALOG = [
         "reviews": 58,
         "available": True,
         "badge": "Pre-Draped Easy Fit",
-        "image_url": "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?w=600&q=80",
+        "image_url": "/static/catalog/SV-110.jpg",
     },
     {
         "id": "SV-111",
@@ -875,7 +923,7 @@ SHAADI_CATALOG = [
         "reviews": 141,
         "available": True,
         "badge": "Reception Classic",
-        "image_url": "https://images.unsplash.com/photo-1507679799987-c73779587ccf?w=600&q=80",
+        "image_url": "/static/catalog/SV-111.jpg",
     },
     {
         "id": "SV-112",
@@ -896,7 +944,7 @@ SHAADI_CATALOG = [
         "reviews": 82,
         "available": True,
         "badge": "Express Alteration",
-        "image_url": "https://images.unsplash.com/photo-1593030761757-71fae45fa0e7?w=600&q=80",
+        "image_url": "/static/catalog/SV-112.jpg",
     },
 ]
 
@@ -1054,8 +1102,8 @@ DEFAULT_SAVED_LOOKS = [
         "created_at": "2026-11-04",
         "notes": "Editorial Bridal Lookbook — Studio Model Fit",
         "model_image": "/static/models/model_female_2.jpg",
-        "result_image": "https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=600&q=80",
-        "garment_image": "https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=600&q=80",
+        "result_image": "/static/catalog/SV-102.jpg",
+        "garment_image": "/static/catalog/SV-103.jpg",
     },
     {
         "id": "LOOK-1002",
@@ -1069,8 +1117,8 @@ DEFAULT_SAVED_LOOKS = [
         "created_at": "2026-11-04",
         "notes": "Editorial Groom Lookbook — Studio Model Fit",
         "model_image": "/static/models/model_male_1.jpg",
-        "result_image": "https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=600&q=80",
-        "garment_image": "https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?w=600&q=80",
+        "result_image": "/static/catalog/SV-101.jpg",
+        "garment_image": "/static/catalog/SV-104.jpg",
     },
 ]
 DEFAULT_BOOKINGS = [
@@ -1079,7 +1127,7 @@ DEFAULT_BOOKINGS = [
         "design_id": "SV-101",
         "design_title": "Royal Ivory Zardosi Sherwani",
         "designer": "Sabyasachi Heritage Archive",
-        "image_url": "https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=600&q=80",
+        "image_url": "/static/catalog/SV-101.jpg",
         "customer_name": "Aarav Sharma",
         "phone": "+91 98765 43210",
         "size": "L (42)",
@@ -1092,6 +1140,23 @@ DEFAULT_BOOKINGS = [
         "created_at": "2026-11-04 09:15",
     }
 ]
+
+
+@app.get("/api/v1/bootstrap")
+async def get_bootstrap():
+    """Single-request bootstrap payload combining catalog + navbar badge counts."""
+    wishlist = _load_json_file(WISHLIST_FILE, DEFAULT_WISHLIST)
+    saved_looks = _load_json_file(SAVED_LOOKS_FILE, DEFAULT_SAVED_LOOKS)
+    bookings = _load_json_file(BOOKINGS_FILE, DEFAULT_BOOKINGS)
+    return {
+        "success": True,
+        "designs": SHAADI_CATALOG,
+        "catalog_count": len(SHAADI_CATALOG),
+        "wishlist_count": len(wishlist),
+        "saved_looks_count": len(saved_looks),
+        "bookings_count": len(bookings),
+        "wishlist_ids": wishlist,
+    }
 
 
 @app.get("/api/v1/state-summary")

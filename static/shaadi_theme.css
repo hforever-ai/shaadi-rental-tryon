@@ -149,6 +149,11 @@ body {
 }
 
 /* High-Visibility Buttons */
+.below-fold-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 560px;
+}
+
 .btn-primary {
   background: var(--ink);
   color: #FFFFFF;

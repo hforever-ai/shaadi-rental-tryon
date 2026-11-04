@@ -204,31 +204,51 @@ function showSVToast(message) {
   }, 3400);
 }
 
-async function refreshGlobalStateSummary() {
+function _applyBootstrapData(data) {
+  if (!data || !data.success) return;
+  window.SVState.catalog = data.designs || window.SVState.catalog;
+  window.SVState.wishlistIds = data.wishlist_ids || [];
+  window.SVState.savedLooksCount = data.saved_looks_count || 0;
+  window.SVState.bookingsCount = data.bookings_count || 0;
+
+  const catBadge = document.getElementById('navBadgeCatalog');
+  if (catBadge) catBadge.textContent = data.catalog_count || window.SVState.catalog.length;
+
+  const wardBadge = document.getElementById('navBadgeWardrobe');
+  if (wardBadge) {
+    const totalSaved = (data.wishlist_count || 0) + (data.saved_looks_count || 0) + (data.bookings_count || 0);
+    wardBadge.textContent = totalSaved;
+  }
+}
+
+async function refreshGlobalStateSummary(forceNetwork = false) {
   try {
-    const [catRes, sumRes] = await Promise.all([
-      fetch('/api/v1/catalog'),
-      fetch('/api/v1/state-summary'),
-    ]);
-    const catData = await catRes.json();
-    const sumData = await sumRes.json();
-
-    if (catData.success) {
-      window.SVState.catalog = catData.designs || [];
-    }
-    if (sumData.success) {
-      window.SVState.wishlistIds = sumData.wishlist_ids || [];
-      window.SVState.savedLooksCount = sumData.saved_looks_count || 0;
-      window.SVState.bookingsCount = sumData.bookings_count || 0;
-
-      const catBadge = document.getElementById('navBadgeCatalog');
-      if (catBadge) catBadge.textContent = sumData.catalog_count;
-
-      const wardBadge = document.getElementById('navBadgeWardrobe');
-      if (wardBadge) {
-        const totalSaved = (sumData.wishlist_count || 0) + (sumData.saved_looks_count || 0) + (sumData.bookings_count || 0);
-        wardBadge.textContent = totalSaved;
+    if (!forceNetwork) {
+      const cached = sessionStorage.getItem('sv_bootstrap_v2');
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          _applyBootstrapData(parsed);
+          // Revalidate silently in background (Stale-While-Revalidate)
+          fetch('/api/v1/bootstrap')
+            .then((r) => r.json())
+            .then((fresh) => {
+              if (fresh && fresh.success) {
+                sessionStorage.setItem('sv_bootstrap_v2', JSON.stringify(fresh));
+                _applyBootstrapData(fresh);
+              }
+            })
+            .catch(() => {});
+          return window.SVState;
+        } catch (_) {}
       }
+    }
+
+    const res = await fetch('/api/v1/bootstrap');
+    const data = await res.json();
+    if (data && data.success) {
+      sessionStorage.setItem('sv_bootstrap_v2', JSON.stringify(data));
+      _applyBootstrapData(data);
     }
     return window.SVState;
   } catch (err) {
@@ -258,7 +278,7 @@ async function toggleWishlistDesign(designId, btnEl) {
           ? `Saved <strong>${name}</strong> to <a href="/wardrobe" style="color:#fff; text-decoration:underline; margin-left:4px;">Saved &amp; Bookings</a>`
           : `Removed ${name} from Saved`
       );
-      refreshGlobalStateSummary();
+      refreshGlobalStateSummary(true);
       if (typeof window.onWishlistUpdated === 'function') {
         window.onWishlistUpdated();
       }
@@ -278,7 +298,7 @@ function renderDressCardHTML(d, options = {}) {
 
   return `
     <article class="dress-card ${isSelected ? 'selected-for-tryon' : ''}" data-id="${d.id}">
-      <img src="${d.image_url}" alt="${d.title}" loading="lazy" />
+      <img src="${d.image_url}" alt="${d.title}" width="600" height="800" loading="lazy" decoding="async" />
       <div class="card-floating-badges">
         <span class="badge-tag">${d.occasion}</span>
         <button
@@ -443,7 +463,7 @@ async function submitGlobalBooking(event, designId) {
       msg.style.display = 'block';
       msg.innerHTML = `Booking <strong>${data.booking.booking_id}</strong> confirmed! View in <a href="/wardrobe" style="color:#14532D; font-weight:700; text-decoration:underline;">Saved &amp; Bookings</a>.`;
       showSVToast(`Booking ${data.booking.booking_id} confirmed!`);
-      refreshGlobalStateSummary();
+      refreshGlobalStateSummary(true);
       if (typeof window.onBookingCreated === 'function') {
         window.onBookingCreated(data.booking);
       }
