@@ -595,16 +595,21 @@
       loadingOverlay.style.display = 'block';
 
       try {
-        const subjectFileToUse = customerFile || await urlToFile(activePresetModelUrl, 'studio_model.jpg');
-        let garmentFileToUse = customGarmentFile;
         const activeDesign = (window.SVState.catalog || []).find((d) => d.id === selectedDesignId) || window.SVState.catalog[0];
-        if (!garmentFileToUse && activeDesign) {
-          garmentFileToUse = await urlToFile(activeDesign.image_url, `${activeDesign.id}.jpg`);
+        const fd = new FormData();
+
+        if (customerFile) {
+          fd.append('model_image', customerFile);
+        } else {
+          fd.append('preset_model_path', activePresetModelUrl);
         }
 
-        const fd = new FormData();
-        fd.append('model_image', subjectFileToUse);
-        fd.append('garment_images', garmentFileToUse);
+        if (customGarmentFile) {
+          fd.append('garment_images', customGarmentFile);
+        } else if (activeDesign) {
+          fd.append('preset_design_id', activeDesign.id);
+        }
+
         fd.append('provider', document.getElementById('providerSelect').value);
         fd.append('category', document.getElementById('categorySelect').value);
         fd.append('garment_photo_type', document.getElementById('garmentPhotoType').value);
@@ -625,12 +630,13 @@
           throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
         }
 
-        resultImage.src = data.image;
+        const fastImgUrl = data.image_url || data.image;
+        resultImage.src = fastImgUrl;
         resultImage.style.display = 'block';
-        document.getElementById('providerBadge').textContent = `${data.provider}`;
+        document.getElementById('providerBadge').textContent = data.cached ? `${data.provider} · Instant` : `${data.provider}`;
 
         const dlBtn = document.getElementById('downloadResultBtn');
-        dlBtn.href = data.image;
+        dlBtn.href = fastImgUrl;
         dlBtn.style.display = 'inline-flex';
 
         const saveBtn = document.getElementById('saveLookBtn');

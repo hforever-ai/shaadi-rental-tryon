@@ -54,6 +54,7 @@ def _get_hf_client():
     return _HF_CLIENT_SINGLETON
 
 # Create output directory for generated images
+STATIC_DIR = Path(__file__).parent / "static"
 OUTPUT_DIR = Path("outputs/virtual_tryon")
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -232,8 +233,10 @@ async def health():
 
 @app.post("/api/v1/virtual-tryon")
 async def virtual_tryon(
-    model_image: UploadFile = File(..., description="Model/person image"),
-    garment_images: List[UploadFile] = File(..., description="Garment images"),
+    model_image: Optional[UploadFile] = File(default=None, description="Model/person image"),
+    garment_images: Optional[List[UploadFile]] = File(default=None, description="Garment images"),
+    preset_model_path: Optional[str] = Form(default=None, description="Server-side studio model path e.g. /static/models/model_female_1.jpg"),
+    preset_design_id: Optional[str] = Form(default=None, description="Server-side catalog design ID e.g. SV-102"),
     provider: str = Form(default="nano-banana", description="Provider: 'fashn-vton-1.5-hf', 'fashn-vton-1.5-local', 'fashn-tryon-max', 'nano-banana', 'nano-banana-pro', 'flux-2-pro', or 'flux-2-flex'"),
     prompt: Optional[str] = Form(default=None, description="Optional custom prompt"),
     category: Optional[str] = Form(default="one-pieces", description="Garment category: 'tops', 'bottoms', or 'one-pieces'"),
@@ -298,16 +301,18 @@ async def virtual_tryon(
                 detail=f"Invalid provider '{provider}'. Must be one of: {', '.join(valid_providers)}"
             )
     
-        # Validate inputs
-        if not model_image:
-            raise HTTPException(status_code=400, detail="Model image is required")
-    
-        if not garment_images or len(garment_images) == 0:
-            raise HTTPException(status_code=400, detail="At least one garment image is required")
-    
-        # Read model image
-        model_image_bytes = await model_image.read()
-        model_pil = Image.open(io.BytesIO(model_image_bytes))
+        # Resolve model image (either uploaded file or local studio model path)
+        if model_image and getattr(model_image, "filename", ""):
+            model_image_bytes = await model_image.read()
+            model_pil = Image.open(io.BytesIO(model_image_bytes))
+        elif preset_model_path:
+            safe_rel = preset_model_path.lstrip("/")
+            local_model_file = (Path(__file__).parent / safe_rel).resolve()
+            if not local_model_file.exists() or not str(local_model_file).startswith(str(STATIC_DIR.resolve())):
+                raise HTTPException(status_code=400, detail="Invalid preset studio model path")
+            model_pil = Image.open(local_model_file)
+        else:
+            raise HTTPException(status_code=400, detail="Model image or studio preset is required")
 
         # 1. PRE-FLIGHT GUARDRAIL: Reject bogus, document, screenshot, or non-human photos
         customer_check = validate_customer_photo(model_pil)
@@ -329,42 +334,44 @@ async def virtual_tryon(
         # Use calculated aspect ratio if not provided, otherwise use the provided one
         final_aspect_ratio = aspect_ratio if aspect_ratio else calculated_aspect_ratio
     
-        # Map resolution to appropriate format based on provider
-        # For nano-banana-pro, use "1K", "2K", or "4K" format
-        # For nano-banana, resolution is not used (only aspect ratio)
-        # For FLUX 2 models, use width/height parameters instead
         if provider == "nano-banana-pro":
-            # Use provided resolution if valid, otherwise map from image dimensions
             if resolution and resolution in ["1K", "2K", "4K"]:
                 final_resolution = resolution
             else:
                 final_resolution = map_resolution_to_pro_format(model_pil)
         elif provider in ["flux-2-pro", "flux-2-flex"]:
-            # For FLUX 2, use model dimensions as default width/height if not provided
             if width is None:
                 width = model_width
             if height is None:
                 height = model_height
             final_resolution = f"{width}x{height}"
         else:
-            # For nano-banana, resolution is not used, but keep calculated for reference
             final_resolution = calculated_resolution
     
-        # Read garment images and combine with model image
-        # First image should be model, followed by garments
+        # Read garment images (either uploaded files or server-side catalog design ID)
         images_list = [model_pil]
-        for garment_file in garment_images:
-            garment_bytes = await garment_file.read()
-            garment_pil = Image.open(io.BytesIO(garment_bytes)).convert("RGB")
-            garment_check = validate_garment_photo(garment_pil)
-            if not garment_check.get("valid", False):
-                raise HTTPException(
-                    status_code=400,
-                    detail=garment_check.get("reason", "Invalid garment photo uploaded.")
-                )
-            if max(garment_pil.size) > 1024:
-                garment_pil.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+        if garment_images and len(garment_images) > 0 and getattr(garment_images[0], "filename", ""):
+            for garment_file in garment_images:
+                garment_bytes = await garment_file.read()
+                garment_pil = Image.open(io.BytesIO(garment_bytes)).convert("RGB")
+                garment_check = validate_garment_photo(garment_pil)
+                if not garment_check.get("valid", False):
+                    raise HTTPException(
+                        status_code=400,
+                        detail=garment_check.get("reason", "Invalid garment photo uploaded.")
+                    )
+                if max(garment_pil.size) > 1024:
+                    garment_pil.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+                images_list.append(garment_pil)
+        elif preset_design_id:
+            clean_id = Path(preset_design_id.strip()).name
+            local_garment_file = STATIC_DIR / "catalog" / f"{clean_id}.jpg"
+            if not local_garment_file.exists():
+                raise HTTPException(status_code=400, detail=f"Catalog design '{clean_id}' not found on server")
+            garment_pil = Image.open(local_garment_file).convert("RGB")
             images_list.append(garment_pil)
+        else:
+            raise HTTPException(status_code=400, detail="At least one garment image or catalog design is required")
 
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -394,7 +401,7 @@ async def virtual_tryon(
                 "effective_category": effective_category,
                 "detected_framing": detected_framing,
                 "guardrail_report": customer_check.get("reason", ""),
-                "num_garments": len(garment_images),
+                "num_garments": len(images_list) - 1,
                 "saved_path": str(cached_path),
                 "filename": cached_file,
                 "model_dimensions": {"width": model_width, "height": model_height},
@@ -446,21 +453,30 @@ async def virtual_tryon(
         if shaadi_extras:
             prompt = f"{prompt}\n\nSHAADI RENTAL CUSTOMIZATIONS:\n" + "\n".join(shaadi_extras)
 
-        resolved_gemini_key = (api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+        user_gemini_key = (api_key or "").strip()
+        resolved_gemini_key = (user_gemini_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
 
         def _run_hf_vton() -> List[Image.Image]:
             from gradio_client import handle_file
+            p_img = images_list[0].convert("RGB")
+            g_img = images_list[1].convert("RGB")
+            if max(p_img.size) > 768:
+                p_img = p_img.copy()
+                p_img.thumbnail((768, 768), Image.Resampling.BILINEAR)
+            if max(g_img.size) > 768:
+                g_img = g_img.copy()
+                g_img.thumbnail((768, 768), Image.Resampling.BILINEAR)
             with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as pf, \
                  tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as gf:
-                images_list[0].convert("RGB").save(pf.name, format="JPEG", quality=86, optimize=True)
-                images_list[1].convert("RGB").save(gf.name, format="JPEG", quality=86, optimize=True)
+                p_img.save(pf.name, format="JPEG", quality=84, optimize=True)
+                g_img.save(gf.name, format="JPEG", quality=84, optimize=True)
                 hf_client = _get_hf_client()
                 hf_res = hf_client.predict(
                     person_image=handle_file(pf.name),
                     garment_image=handle_file(gf.name),
                     category=effective_category,
                     garment_photo_type=garment_photo_type or "model",
-                    num_timesteps=steps or 20,
+                    num_timesteps=steps or 16,
                     guidance_scale=guidance or 1.5,
                     seed=seed or 42,
                     api_name="/try_on"
@@ -497,9 +513,12 @@ async def virtual_tryon(
                 model_name="tryon-max",
             )
         elif provider in ("antigravity-nano-banana", "nano-banana"):
-            if resolved_gemini_key:
+            # Only attempt paid Gemini image API if user explicitly passed a runtime API key
+            # or explicitly selected 'nano-banana' (avoids 3.5s free-tier quota timeout on default mode)
+            key_to_try = user_gemini_key if provider == "antigravity-nano-banana" else resolved_gemini_key
+            if key_to_try:
                 try:
-                    adapter = NanoBananaAdapter(api_key=resolved_gemini_key)
+                    adapter = NanoBananaAdapter(api_key=key_to_try)
                     result_images = adapter.generate_multi_image(
                         images=images_list,
                         prompt=prompt,
@@ -636,7 +655,7 @@ async def virtual_tryon(
             "effective_category": effective_category,
             "detected_framing": detected_framing,
             "guardrail_report": customer_check.get("reason", ""),
-            "num_garments": len(garment_images),
+            "num_garments": len(images_list) - 1,
             "saved_path": str(filepath),
             "filename": filename,
             "model_dimensions": {"width": model_width, "height": model_height},
