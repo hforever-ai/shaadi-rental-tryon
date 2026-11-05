@@ -37,9 +37,20 @@ from .steps.step1_guardrail import (
 from .steps.step2_saree_reconstruction import (
     extract_folded_saree_components,
     unfold_saree_to_draped_reference,
+    unfold_any_folded_garment,
 )
 from .steps.step3_vton_engines import dispatch_vton_engine
 from .steps.step4_identity_lock import preserve_person_identity
+
+FOLDED_GARMENT_TYPES = {
+    "folded-saree",
+    "folded-salwar",
+    "folded-lehenga",
+    "folded-kurta",
+    "folded-sherwani",
+    "folded-shirting",
+    "folded-suiting",
+}
 
 
 def compute_tryon_cache_key(
@@ -88,15 +99,17 @@ def run_step2_if_folded_saree(
     clean_id = (preset_design_id or "").strip()
     is_explicit_sv117 = clean_id == "SV-117"
     is_other_catalog_outfit = bool(clean_id and clean_id != "SV-117")
+    gtype = (garment_photo_type or "model").strip().lower()
 
-    if len(images_list) > 1 and (garment_photo_type == "folded-saree" or is_explicit_sv117):
+    if len(images_list) > 1 and (gtype in FOLDED_GARMENT_TYPES or is_explicit_sv117):
         if is_other_catalog_outfit:
             return images_list, "model", effective_category, None
-        # For custom uploads with `folded-saree`, ensure it is not a photo of a person wearing a dress
+        # For custom uploads with a folded-* type, ensure it is not a photo of a person wearing a dress
         if not is_explicit_sv117 and has_human_face_in_upper_zone(images_list[1]):
             return images_list, "model", effective_category, None
 
-        unfolded_pil, saree_comp = unfold_saree_to_draped_reference(images_list[1])
+        target_folded_type = "folded-saree" if is_explicit_sv117 and gtype == "model" else gtype
+        unfolded_pil, saree_comp = unfold_any_folded_garment(images_list[1], target_folded_type)
         images_list[1] = unfolded_pil
         garment_photo_type = "model"
         effective_category = "one-pieces"

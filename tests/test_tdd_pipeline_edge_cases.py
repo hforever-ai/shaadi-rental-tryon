@@ -359,3 +359,52 @@ def test_13_contrast_border_matched_blouse_and_sleeve_zari_kinari():
     unfolded_pil, meta = unfold_saree_to_draped_reference(folded)
     assert meta.get("blouse_styled") is True, "Contrast border-matched blouse + sleeve kinari was not applied!"
     assert meta.get("blouse_pixels", 0) > 1500, "Blouse mask pixel count too low!"
+
+
+def test_14_folded_salwar_suit_material_unfolder():
+    """
+    MULTI-CATEGORY TEST (Women's Unstitched Salwar Kameez / Anarkali Dress Material Packet):
+    Maps `body_swatch` onto Kameez/Anarkali body and `border_strip` onto Embroidered Gala (Neckline)
+    and Daman Hem (`SV-107` base).
+    """
+    from core.steps.step2_saree_reconstruction import unfold_any_folded_garment
+
+    folded = Image.open("static/catalog/SV-117.jpg").convert("RGB")
+    unfolded, meta = unfold_any_folded_garment(folded, "folded-salwar")
+    assert unfolded.size == (768, 1024)
+    assert meta.get("garment_archetype") == "salwar-kameez"
+    assert meta.get("mapped_pixels", 0) > 15000
+
+
+def test_15_folded_lehenga_packet_unfolder():
+    """
+    MULTI-CATEGORY TEST (Women's Folded Bridal Lehenga-Choli Packet):
+    Maps `body_swatch` onto Choli + Kalidar Lehenga Skirt and `border_strip` onto Bottom Ghera Border (`SV-102`).
+    """
+    from core.steps.step2_saree_reconstruction import unfold_any_folded_garment
+
+    folded = Image.open("static/catalog/SV-117.jpg").convert("RGB")
+    unfolded, meta = unfold_any_folded_garment(folded, "folded-lehenga")
+    assert unfolded.size == (768, 1024)
+    assert meta.get("garment_archetype") == "lehenga-choli"
+    assert meta.get("mapped_pixels", 0) > 20000
+
+
+def test_16_folded_mens_kurta_and_shirting_suiting_unfolders():
+    """
+    MULTI-CATEGORY TEST (Men's Folded Kurta/Sherwani Packet & Men's 2-Piece Shirting+Suiting Box):
+    1) `folded-kurta`: Maps silk body onto Kurta (`SV-105`), border onto Mandarin placket/cuffs, preserves Churidar.
+    2) `folded-shirting`: Maps upper shirting swatch onto Formal Shirt and lower suiting swatch onto Trousers (`SV-115`).
+    """
+    from core.steps.step2_saree_reconstruction import unfold_any_folded_garment
+
+    folded = Image.open("static/catalog/SV-117.jpg").convert("RGB")
+    kurta_pil, k_meta = unfold_any_folded_garment(folded, "folded-kurta")
+    assert kurta_pil.size == (768, 1024)
+    assert k_meta.get("garment_archetype") == "mens-kurta"
+    assert k_meta.get("mapped_pixels", 0) > 15000
+
+    shirt_pant_pil, sp_meta = unfold_any_folded_garment(folded, "folded-shirting")
+    assert shirt_pant_pil.size == (768, 1024)
+    assert sp_meta.get("garment_archetype") == "mens-shirting-suiting"
+    assert sp_meta.get("mapped_pixels", 0) > 15000
