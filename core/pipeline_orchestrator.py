@@ -52,6 +52,13 @@ FOLDED_GARMENT_TYPES = {
     "folded-suiting",
 }
 
+PRESET_FOLDED_MAP = {
+    "SV-117": "folded-saree",
+    "SV-118": "folded-salwar",
+    "SV-119": "folded-shirting",
+    "SV-120": "folded-kurta",
+}
+
 
 def compute_tryon_cache_key(
     person_img: Image.Image,
@@ -97,18 +104,18 @@ def run_step2_if_folded_saree(
     """
     saree_comp = None
     clean_id = (preset_design_id or "").strip()
-    is_explicit_sv117 = clean_id == "SV-117"
-    is_other_catalog_outfit = bool(clean_id and clean_id != "SV-117")
+    preset_folded_type = PRESET_FOLDED_MAP.get(clean_id)
+    is_other_catalog_outfit = bool(clean_id and clean_id not in PRESET_FOLDED_MAP)
     gtype = (garment_photo_type or "model").strip().lower()
 
-    if len(images_list) > 1 and (gtype in FOLDED_GARMENT_TYPES or is_explicit_sv117):
+    if len(images_list) > 1 and (gtype in FOLDED_GARMENT_TYPES or preset_folded_type):
         if is_other_catalog_outfit:
             return images_list, "model", effective_category, None
         # For custom uploads with a folded-* type, ensure it is not a photo of a person wearing a dress
-        if not is_explicit_sv117 and has_human_face_in_upper_zone(images_list[1]):
+        if not preset_folded_type and has_human_face_in_upper_zone(images_list[1]):
             return images_list, "model", effective_category, None
 
-        target_folded_type = "folded-saree" if is_explicit_sv117 and gtype == "model" else gtype
+        target_folded_type = preset_folded_type if (preset_folded_type and gtype == "model") else gtype
         unfolded_pil, saree_comp = unfold_any_folded_garment(images_list[1], target_folded_type)
         images_list[1] = unfolded_pil
         garment_photo_type = "model"

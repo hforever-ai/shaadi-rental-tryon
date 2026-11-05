@@ -619,24 +619,38 @@
           </label>
         </div>
 
+        <!-- 5-Category Unstitched / Folded Counter Packet Selector (Women & Men) -->
+        <div style="margin-bottom:8px; background:#FAF8F5; border:1px solid var(--border-hairline); border-radius:8px; padding:7px 8px;">
+          <div style="font-size:0.68rem; font-weight:800; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:5px;">
+            📦 Unstitched / Counter Packet Mode (Select Anatomy Before Scan/Upload):
+          </div>
+          <div id="foldedTypePills" style="display:flex; flex-wrap:wrap; gap:4px;">
+            <button type="button" class="filter-pill active" style="padding:4px 8px; font-size:0.70rem;" onclick="selectFoldedPacketMode('folded-saree', 'SV-117', this)">🧣 Saree Packet</button>
+            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;" onclick="selectFoldedPacketMode('folded-salwar', 'SV-118', this)">👘 Salwar Suit</button>
+            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;" onclick="selectFoldedPacketMode('folded-lehenga', 'SV-117', this)">💃 Lehenga Packet</button>
+            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;" onclick="selectFoldedPacketMode('folded-kurta', 'SV-120', this)">🤵 Men Kurta Cloth</button>
+            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;" onclick="selectFoldedPacketMode('folded-shirting', 'SV-119', this)">👔 Shirt+Pant Box</button>
+          </div>
+        </div>
+
         <!-- Direct Camera & Upload Bar for Folded / Unopened Saree or Any Dress -->
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
           <button type="button" class="btn-secondary"
             style="padding:9px 8px; font-size:0.78rem; font-weight:800; border-color:#7F1D1D; color:#7F1D1D; background:#FEF2F2;"
             onclick="openFoldedSareeCamera()">
-            📷 Scan Folded Saree (Camera)
+            📷 Scan Counter Packet (Camera)
           </button>
           <div class="upload-zone" style="padding:8px;">
             <input type="file" id="foldedSareeInput" accept="image/*" onchange="handleFoldedSareeUpload(event)" />
             <div style="font-weight:700; font-size:0.78rem; color:var(--ink);">
-              + Upload Folded Saree / Dress
+              + Upload Packet / Dress
             </div>
           </div>
         </div>
 
         <div id="garmentCameraBox"
           style="display:none; margin-bottom:12px; background:#0F172A; border-radius:10px; padding:12px; text-align:center; color:#fff; position:relative;">
-          <div style="font-size:0.76rem; font-weight:700; color:#FDE68A; margin-bottom:6px;">
+          <div id="scannerHeaderTitle" style="font-size:0.76rem; font-weight:700; color:#FDE68A; margin-bottom:6px;">
             📷 3-Zone Saree Scanner: Keep Body, Pallu Flap &amp; Zari Border Inside Frame
           </div>
           <div style="position:relative;">
@@ -647,19 +661,19 @@
               <div
                 style="display:grid; grid-template-columns:1.2fr 1fr; border-bottom:1.5px dashed rgba(253,230,138,0.75);">
                 <div style="display:flex; align-items:flex-start; justify-content:flex-start; padding:6px;">
-                  <span
+                  <span id="zoneLabel1"
                     style="background:rgba(15,23,42,0.8); color:#fff; font-size:0.66rem; font-weight:700; padding:2px 6px; border-radius:4px;">1.
                     Main Body + Buti</span>
                 </div>
                 <div
                   style="border-left:1.5px dashed rgba(253,230,138,0.75); display:flex; align-items:flex-start; justify-content:flex-end; padding:6px;">
-                  <span
+                  <span id="zoneLabel2"
                     style="background:rgba(15,23,42,0.8); color:#FDE68A; font-size:0.66rem; font-weight:700; padding:2px 6px; border-radius:4px;">2.
                     Pallu Corner (Optional)</span>
                 </div>
               </div>
               <div style="display:flex; align-items:center; justify-content:center; background:rgba(217,119,6,0.18);">
-                <span
+                <span id="zoneLabel3"
                   style="background:rgba(15,23,42,0.85); color:#FDE68A; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:4px;">3.
                   Zari Border Strip Here</span>
               </div>
@@ -1327,6 +1341,62 @@
       openFoldedSareeCamera();
     }
 
+    let activeFoldedPacketType = 'folded-saree';
+    const FOLDED_ZONE_GUIDES = {
+      'folded-saree': {
+        header: '📷 3-Zone Saree Scanner: Keep Body, Pallu Flap & Zari Border Inside Frame',
+        z1: '1. Main Saree Body + Buti',
+        z2: '2. Pallu Flap (Aanchal)',
+        z3: '3. Zari Border Strip Here',
+        badge: 'Folded Saree',
+      },
+      'folded-salwar': {
+        header: '📷 3-Zone Salwar Material Scanner: Keep Kameez Body, Dupatta & Gala/Daman Border Inside Frame',
+        z1: '1. Kameez / Suit Fabric',
+        z2: '2. Dupatta / Chunni Flap',
+        z3: '3. Gala / Daman Zari Border',
+        badge: 'Unstitched Salwar',
+      },
+      'folded-lehenga': {
+        header: '📷 3-Zone Lehenga Packet Scanner: Keep Lehenga Body, Choli/Dupatta & Bottom Ghera Border Inside',
+        z1: '1. Kalidar Skirt Fabric',
+        z2: '2. Dupatta / Choli Brocade',
+        z3: '3. Heavy Ghera Border Strip',
+        badge: 'Folded Lehenga',
+      },
+      'folded-kurta': {
+        header: '📷 Men\'s Kurta/Sherwani Packet Scanner: Keep Silk Body & Collar/Placket Zari Strip Inside Frame',
+        z1: '1. Main Kurta / Sherwani Silk',
+        z2: '2. Jacquard Weave / Stole',
+        z3: '3. Mandarin Placket & Cuff Strip',
+        badge: 'Folded Kurta',
+      },
+      'folded-shirting': {
+        header: '📷 Men\'s 2-Piece Shirting + Suiting Scanner: Keep Shirt Fabric on Top & Trouser Suiting at Bottom',
+        z1: '1. Top: Formal Shirting Cloth',
+        z2: '2. Self-Check / Pinstripe',
+        z3: '3. Bottom: Dark Trouser Suiting',
+        badge: 'Shirt+Pant Box',
+      },
+    };
+
+    function selectFoldedPacketMode(packetType, sampleDesignId, btnEl) {
+      activeFoldedPacketType = packetType;
+      document.querySelectorAll('#foldedTypePills .filter-pill').forEach((b) => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      const g = FOLDED_ZONE_GUIDES[packetType] || FOLDED_ZONE_GUIDES['folded-saree'];
+      document.getElementById('scannerHeaderTitle').textContent = g.header;
+      document.getElementById('zoneLabel1').textContent = g.z1;
+      document.getElementById('zoneLabel2').textContent = g.z2;
+      document.getElementById('zoneLabel3').textContent = g.z3;
+      if (sampleDesignId) {
+        selectStudioDesign(sampleDesignId);
+      }
+      document.getElementById('garmentPhotoType').value = packetType;
+      document.getElementById('outfitStageBadge').textContent = g.badge;
+      updateActivePairBanner();
+    }
+
     function closeFoldedSareeCamera() {
       if (garmentMediaStream) {
         garmentMediaStream.getTracks().forEach((t) => t.stop());
@@ -1343,15 +1413,16 @@
       const ctx = canvas.getContext('2d');
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      const g = FOLDED_ZONE_GUIDES[activeFoldedPacketType] || FOLDED_ZONE_GUIDES['folded-saree'];
       document.getElementById('selectedDesignThumb').src = dataUrl;
-      document.getElementById('selectedDesignTitle').textContent = 'Camera Folded Saree (Auto-Unfold)';
-      document.getElementById('selectedDesignMeta').textContent = '3-Stage Swatch + Border + Pleat Unfold';
-      document.getElementById('outfitStageBadge').textContent = 'Folded Saree';
-      document.getElementById('garmentPhotoType').value = 'folded-saree';
+      document.getElementById('selectedDesignTitle').textContent = `Camera ${g.badge} (Auto-Unfold)`;
+      document.getElementById('selectedDesignMeta').textContent = '3-Stage Multi-Category Unfold & Drape';
+      document.getElementById('outfitStageBadge').textContent = g.badge;
+      document.getElementById('garmentPhotoType').value = activeFoldedPacketType;
       document.getElementById('categorySelect').value = 'one-pieces';
       switchStudioMode('catalog');
       canvas.toBlob((blob) => {
-        customGarmentFile = new File([blob], 'folded_saree_camera.jpg', { type: 'image/jpeg' });
+        customGarmentFile = new File([blob], `${activeFoldedPacketType}_camera.jpg`, { type: 'image/jpeg' });
         updateActivePairBanner();
         closeFoldedSareeCamera();
       }, 'image/jpeg', 0.92);
@@ -1361,15 +1432,16 @@
       const file = event.target.files[0];
       if (!file) return;
       customGarmentFile = file;
-      document.getElementById('garmentPhotoType').value = 'folded-saree';
+      const g = FOLDED_ZONE_GUIDES[activeFoldedPacketType] || FOLDED_ZONE_GUIDES['folded-saree'];
+      document.getElementById('garmentPhotoType').value = activeFoldedPacketType;
       document.getElementById('categorySelect').value = 'one-pieces';
       switchStudioMode('catalog');
       const reader = new FileReader();
       reader.onload = (e) => {
         document.getElementById('selectedDesignThumb').src = e.target.result;
-        document.getElementById('selectedDesignTitle').textContent = `Folded Saree / Outfit (${file.name})`;
+        document.getElementById('selectedDesignTitle').textContent = `${g.badge} (${file.name})`;
         document.getElementById('selectedDesignMeta').textContent = '3-Stage Auto-Unfold & Full Drape';
-        document.getElementById('outfitStageBadge').textContent = 'Folded Saree';
+        document.getElementById('outfitStageBadge').textContent = g.badge;
         updateActivePairBanner();
       };
       reader.readAsDataURL(file);
