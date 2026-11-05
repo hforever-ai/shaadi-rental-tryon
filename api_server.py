@@ -1387,24 +1387,30 @@ async def add_catalog_design(
 async def shaadi_stylist(
     llm_model: str = Form(default="ollama:llava:7b"),
     person_image: Optional[UploadFile] = File(default=None),
+    preset_model_path: Optional[str] = Form(default=None),
     api_key: Optional[str] = Form(default=None),
 ):
     """
-    AI Wedding Stylist powered by local downloaded Ollama LLM (llava:7b / gemma4-q2:latest)
-    or Google Gemini. Analyzes customer photo/skin tone and recommends Shaadi rental outfits,
+    AI Wedding Stylist powered by local Ollama LLM or Multi-Key Gemini 2.5 Flash Pool.
+    Analyzes customer photo/skin tone and recommends Shaadi rental outfits,
     colors, jewellery, and drape style in Hinglish.
     """
     stylist_prompt = (
         "You are an expert Indian Wedding Fashion Stylist for a luxury Shaadi Clothing Rental store. "
         "Reply in concise, friendly Hinglish (4 bullet points): "
-        "1. Best Shaadi Outfit Colors (Lehenga/Sherwani) for this customer's skin tone & look. "
+        "1. Best Shaadi Outfit Colors (Lehenga/Sherwani/Anarkali/Saree) for this customer's skin tone & look. "
         "2. Recommended Jewellery / Safa / Dupatta Drape style. "
         "3. Ideal Occasion fit (Baraat, Sangeet, Haldi, or Reception). "
         "4. Quick fitting tip for rental alteration."
     )
 
     try:
-        img_bytes = await person_image.read() if person_image else None
+        img_bytes = await person_image.read() if (person_image and getattr(person_image, "filename", "")) else None
+        if not img_bytes and preset_model_path:
+            safe_rel = preset_model_path.lstrip("/")
+            local_file = (Path(__file__).parent / safe_rel).resolve()
+            if local_file.exists() and str(local_file).startswith(str(STATIC_DIR.resolve())):
+                img_bytes = local_file.read_bytes()
 
         if llm_model.startswith("ollama:"):
             ollama_model = llm_model.split("ollama:", 1)[1]
@@ -1415,21 +1421,33 @@ async def shaadi_stylist(
             }
             if img_bytes and "llava" in ollama_model:
                 payload["images"] = [base64.b64encode(img_bytes).decode("utf-8")]
-            resp = requests.post("http://127.0.0.1:11434/api/generate", json=payload, timeout=90)
-            resp.raise_for_status()
-            return {"success": True, "llm": ollama_model, "advice": resp.json().get("response", "")}
-        else:
-            from google import genai
-            from google.genai import types
-            key = api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-            if not key:
-                raise HTTPException(status_code=400, detail="GEMINI_API_KEY required for Gemini Stylist (or select Local Ollama LLM!)")
-            client = genai.Client(api_key=key)
-            contents = [stylist_prompt]
-            if img_bytes:
-                contents.append(Image.open(io.BytesIO(img_bytes)))
-            res = client.models.generate_content(model="gemini-2.5-flash", contents=contents)
-            return {"success": True, "llm": "gemini-2.5-flash", "advice": res.text}
+            try:
+                resp = requests.post("http://127.0.0.1:11434/api/generate", json=payload, timeout=(3, 45))
+                resp.raise_for_status()
+                return {"success": True, "llm": ollama_model, "advice": resp.json().get("response", "")}
+            except Exception:
+                # Automatic failover to 6-Key Gemini 2.5 Flash Pool when local Ollama daemon is offline on VPS
+                pass
+
+        from google import genai
+        raw_keys = os.getenv("GEMINI_API_KEYS", "") or os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
+        keys = [api_key] if api_key else [k.strip() for k in raw_keys.split(",") if k.strip()]
+        if not keys:
+            raise HTTPException(status_code=400, detail="GEMINI_API_KEYS required for AI Stylist")
+
+        last_err = None
+        for key in keys:
+            try:
+                client = genai.Client(api_key=key)
+                contents = [stylist_prompt]
+                if img_bytes:
+                    contents.append(Image.open(io.BytesIO(img_bytes)))
+                res = client.models.generate_content(model="gemini-2.5-flash", contents=contents)
+                return {"success": True, "llm": "gemini-2.5-flash (16-Bit Vision Stylist)", "advice": res.text}
+            except Exception as e:
+                last_err = e
+                continue
+        raise RuntimeError(f"All Stylist LLM keys busy: {last_err}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Stylist error: {str(e)}")
 
