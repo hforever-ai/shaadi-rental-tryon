@@ -296,3 +296,66 @@ def test_10_identity_lock_with_mismatched_aspect_ratio_upload():
     square_ish = orig.resize((900, 1000))
     locked = preserve_person_identity(square_ish, orig)
     assert locked.size == (768, 1024)
+
+
+def test_11_dynamic_face_box_tracker_with_high_ceiling_headroom():
+    """
+    REVOLUTIONARY EDGE CASE A (Dynamic Face-Box Tracker):
+    When a customer takes a phone photo with 22% empty ceiling/wall above their head,
+    their face sits lower (e.g. `y = 220..330` on a 1024px tall image, which is > `0.192*H = 196px`).
+    A hardcoded `y < 0.192*H` mask completely misses their face!
+    `preserve_person_identity` MUST dynamically track the face down to `chin_y` (~335px)
+    and lock 100% of the customer's face pixels while keeping the new garment below the collar intact!
+    """
+    H, W = 1024, 768
+    orig_arr = np.full((H, W, 3), [235, 232, 225], dtype=np.uint8)  # Studio wall
+    # Hair & head shifted lower (y = 190..340, well below 0.192*H = 196!)
+    orig_arr[185:345, 300:468] = [28, 22, 20]  # Dark hair halo
+    orig_arr[215:335, 325:445] = [198, 142, 112]  # Warm Indian facial skin in y=215..335
+    # Distinct facial feature (e.g., bindi/eyes/smile pattern) at y=250..310
+    orig_arr[255:265, 380:390] = [180, 20, 30]  # Maroon bindi at y=260
+    orig_arr[305:315, 365:405] = [175, 65, 75]  # Smile lips at y=310
+    # Original kurta/saree torso below collar (y = 370..960)
+    orig_arr[370:960, 220:548] = [180, 40, 60]
+
+    # Simulate VTON result: torso dressed in new Royal Blue Saree, and VTON slightly altered face (y=215..335)
+    vton_arr = orig_arr.copy()
+    vton_arr[215:335, 325:445] = [170, 120, 95]  # Distorted/blurred VTON face (bindi & smile lost!)
+    vton_arr[370:960, 220:548] = [20, 75, 170]   # New Royal Blue Saree on torso
+
+    locked_pil = preserve_person_identity(Image.fromarray(orig_arr), Image.fromarray(vton_arr))
+    locked = np.array(locked_pil).astype(np.float32)
+
+    # 1. Face at y=230..320 (even though > 196px!) MUST be restored to original customer face!
+    face_l1_err = float(np.abs(locked[230:320, 335:435] - orig_arr[230:320, 335:435]).mean())
+    assert face_l1_err < 2.0, f"Lower-positioned customer face (y=230..320) was NOT locked! L1 error={face_l1_err:.2f}"
+
+    # 2. New Royal Blue Saree on torso (y=450..850) MUST remain untouched!
+    torso_blue = float(locked[450:850, 280:480, 2].mean())
+    assert torso_blue > 155.0, "Torso garment was overwritten by dynamic face tracker!"
+
+
+def test_12_dedicated_pallu_panel_shoulder_aanchal_mapping():
+    """
+    REVOLUTIONARY EDGE CASE B (Dedicated `pallu_panel` Shoulder Aanchal Mapping):
+    When a folded saree has a distinct Pallu flap (Zone 2) with rich brocade/artwork,
+    `unfold_saree_to_draped_reference` must map `pallu_panel` onto the upper diagonal
+    shoulder aanchal zone (`pallu_aanchal_pixels_mapped > 0`) and return `pallu_mapped=True` in metadata.
+    """
+    folded = Image.open("static/catalog/SV-117.jpg").convert("RGB")
+    unfolded_pil, meta = unfold_saree_to_draped_reference(folded)
+    assert meta.get("pallu_mapped") is True, "Dedicated pallu_panel was not mapped onto the shoulder aanchal!"
+    assert meta.get("pallu_aanchal_pixels", 0) > 2500, "Too few pixels mapped in shoulder pallu aanchal zone!"
+
+
+def test_13_contrast_border_matched_blouse_and_sleeve_zari_kinari():
+    """
+    REVOLUTIONARY EDGE CASE C (Contrast Zari-Matched Blouse + Sleeve Zari Kinari):
+    When unfolding a folded saree (like Teal-Blue & Gold Zari `SV-117`), `unfold_saree_to_draped_reference`
+    must style the Choli Blouse sleeves/bodice in a rich contrast brocade matched to the border/pallu
+    with a gold Zari sleeve kinari cuff (`blouse_styled=True` in metadata).
+    """
+    folded = Image.open("static/catalog/SV-117.jpg").convert("RGB")
+    unfolded_pil, meta = unfold_saree_to_draped_reference(folded)
+    assert meta.get("blouse_styled") is True, "Contrast border-matched blouse + sleeve kinari was not applied!"
+    assert meta.get("blouse_pixels", 0) > 1500, "Blouse mask pixel count too low!"

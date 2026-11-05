@@ -1,10 +1,11 @@
 """
-Step 2B — Cylindrical 7-Pleat & Diagonal Pallu Nivi-Drape Warper (`nivi_drape_warper.py`)
-=========================================================================================
-Maps the extracted `body_swatch` and `border_strip` onto a 3D Nivi Saree silhouette using:
-  - Cylindrical 7-pleat foreshortening wave across the lower skirt
-  - Diagonal curve-warping of the Zari border along the shoulder pallu & lower pleat hem
-  - Real silk fold luminance multiplication
+Step 2B — Cylindrical 7-Pleat, Diagonal Pallu Aanchal & Contrast Blouse Nivi-Drape Warper (`nivi_drape_warper.py`)
+==================================================================================================================
+Maps the 3 extracted saree components (`body_swatch`, `border_strip`, `pallu_panel`) onto a 3D Nivi Saree silhouette:
+  1. `body_swatch` -> Cylindrical 7-pleat foreshortening wave across the lower skirt & pleats.
+  2. `pallu_panel` -> Diagonal perspective-warped Shoulder Aanchal drape (`y in 195..435, x in 350..515`).
+  3. `border_strip` -> Diagonal shoulder-to-hip Zari border + sinusoidal bottom pleat hem.
+  4. `blouse_mask` -> Contrast Border/Pallu-matched Designer Choli Blouse + Gold Zari Sleeve Cuff Kinari.
 """
 
 from pathlib import Path
@@ -33,6 +34,35 @@ def _create_seamless_tile(swatch: np.ndarray, target_h: int, target_w: int, tile
     reps_x = int(np.ceil(target_w / full_tile.shape[1])) + 1
     tiled = np.tile(full_tile, (reps_y, reps_x, 1))[:target_h, :target_w, :]
     return tiled
+
+
+def _warp_pallu_onto_shoulder_aanchal(pallu_panel: np.ndarray, H: int, W: int) -> np.ndarray:
+    """
+    Perspective-warps the extracted `pallu_panel` (Zone 2 brocade/motif panel) along the
+    diagonal shoulder-to-chest Nivi Aanchal trajectory (`(485, 200) -> (355, 440)`).
+    """
+    panel_h, panel_w = 220, 260
+    norm_panel = np.array(
+        Image.fromarray(pallu_panel.astype(np.uint8)).resize((panel_w, panel_h), Image.Resampling.LANCZOS)
+    ).astype(np.float32)
+    mirrored = np.concatenate([norm_panel, np.fliplr(norm_panel)], axis=1)
+    tiled_pallu = np.concatenate([mirrored, np.flipud(mirrored)], axis=0)
+    ph, pw, _ = tiled_pallu.shape
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    dx, dy = 355.0 - 485.0, 440.0 - 200.0
+    length = float(np.hypot(dx, dy))
+    ux, uy = dx / length, dy / length
+    nx, ny = -uy, ux
+
+    rx = xx - 485.0
+    ry = yy - 200.0
+    u_coord = rx * ux + ry * uy
+    v_coord = rx * nx + ry * ny
+
+    u_idx = np.clip((u_coord * 1.35) % pw, 0, pw - 1).astype(np.int32)
+    v_idx = np.clip(((v_coord + 140.0) * 1.25) % ph, 0, ph - 1).astype(np.int32)
+    return tiled_pallu[v_idx, u_idx]
 
 
 def _warp_border_along_diagonal_and_hem(border_strip: np.ndarray, H: int, W: int) -> np.ndarray:
@@ -70,15 +100,23 @@ def _warp_border_along_diagonal_and_hem(border_strip: np.ndarray, H: int, W: int
 def unfold_saree_to_draped_reference(folded_pil: Image.Image) -> Tuple[Image.Image, Dict[str, Any]]:
     """
     Converts a FOLDED / UNOPENED saree photo into a full-body 768x1024 Draped Saree Reference
-    ready for Step 3 (16-Bit Virtual Try-On onto the target customer).
+    with:
+      - Cylindrical 7-pleat foreshortened main body
+      - Dedicated `pallu_panel` shoulder aanchal drape
+      - Curve-warped diagonal & bottom-hem Zari border
+      - Contrast border-matched Designer Blouse + Gold Zari Sleeve Cuff Kinari
     """
     comp = extract_folded_saree_components(folded_pil)
     body_swatch = comp["body_swatch"]
     border_strip = comp["border_strip"]
+    pallu_panel = comp["pallu_panel"]
+    dominant_rgb = np.array(comp["dominant_rgb"], dtype=np.float32)
     border_rgb = np.array(comp["border_rgb"], dtype=np.float32)
 
     base_path = STATIC_DIR / "catalog" / "SV-110.jpg"
     if not base_path.exists():
+        comp["pallu_mapped"] = False
+        comp["blouse_styled"] = False
         return folded_pil.convert("RGB").resize((768, 1024)), comp
 
     base_pil = Image.open(base_path).convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
@@ -114,7 +152,29 @@ def unfold_saree_to_draped_reference(folded_pil: Image.Image) -> Tuple[Image.Ima
         & (val >= 95)
     )
 
+    # 1. Dedicated Shoulder Pallu Aanchal Zone (upper-right shoulder & diagonal chest drape)
+    pallu_aanchal_mask = (
+        silk_body_mask
+        & (yy >= 195)
+        & (yy <= 445)
+        & (xx >= 345)
+        & (xx <= 505)
+        & (~necklace_zone)
+    )
+
+    # 2. Dedicated Choli Blouse Sleeve & Bodice Zone + Sleeve Zari Cuff Kinari
+    blouse_mask = (
+        silk_body_mask
+        & (yy >= 195)
+        & (yy <= 348)
+        & ((xx <= 318) | (xx >= 468))
+    )
+    sleeve_kinari_mask = blouse_mask & (yy >= 304) & (yy <= 348)
+
     body_alpha = _blur_2d(silk_body_mask.astype(np.float32), radius=2.5)[:, :, None]
+    pallu_alpha = _blur_2d(pallu_aanchal_mask.astype(np.float32), radius=4.5)[:, :, None]
+    blouse_alpha = _blur_2d(blouse_mask.astype(np.float32), radius=3.0)[:, :, None]
+    kinari_alpha = _blur_2d(sleeve_kinari_mask.astype(np.float32), radius=2.0)[:, :, None]
     border_alpha = _blur_2d(zari_border_mask.astype(np.float32), radius=2.5)[:, :, None]
 
     lum = (0.299 * R + 0.587 * G + 0.114 * B) / 255.0
@@ -122,6 +182,7 @@ def unfold_saree_to_draped_reference(folded_pil: Image.Image) -> Tuple[Image.Ima
     ref_lum = float(np.percentile(body_lums, 62)) if body_lums.size > 0 else 0.42
     shadow_map = np.clip(lum / max(ref_lum, 0.20), 0.28, 1.38)[:, :, None]
 
+    # Step A: Cylindrical 7-Pleat Foreshortened Main Body
     tiled_body = _create_seamless_tile(body_swatch, H, W, tile_scale=150).astype(np.float32)
     gy, gx = np.gradient(lum)
     pleat_phase = (xx - 310.0) / 19.0
@@ -133,6 +194,20 @@ def unfold_saree_to_draped_reference(folded_pil: Image.Image) -> Tuple[Image.Ima
     warped_body = tiled_body[map_y, map_x]
     shaded_body = np.clip(warped_body * shadow_map, 0, 255)
 
+    # Step B: Dedicated `pallu_panel` Warped onto Shoulder Aanchal
+    warped_pallu_tex = _warp_pallu_onto_shoulder_aanchal(pallu_panel, H, W)
+    shaded_pallu = np.clip((0.72 * warped_pallu_tex + 0.28 * warped_body) * shadow_map, 0, 255)
+
+    # Step C: Contrast Border-Matched Designer Blouse + Gold Zari Sleeve Cuff Kinari
+    # Rich royal brocade blouse: deepened body silk woven with 38% Zari border sheen
+    blouse_tint = 0.62 * (dominant_rgb * 0.78) + 0.38 * border_rgb
+    shaded_blouse = np.clip(
+        (0.55 * warped_body + 0.45 * blouse_tint[None, None, :]) * shadow_map,
+        0,
+        255,
+    )
+
+    # Step D: Curve-Warped Diagonal & Hem Zari Border + Sleeve Kinari Cuff
     warped_border_tex = _warp_border_along_diagonal_and_hem(border_strip, H, W)
     border_lums = lum[zari_border_mask]
     ref_border_lum = float(np.percentile(border_lums, 55)) if border_lums.size > 0 else 0.65
@@ -144,8 +219,18 @@ def unfold_saree_to_draped_reference(folded_pil: Image.Image) -> Tuple[Image.Ima
         255,
     )
 
+    # Composite layers in physical textile order:
+    # 1. Main Body Pleats -> 2. Shoulder Pallu Aanchal -> 3. Contrast Blouse -> 4. Sleeve Kinari & Zari Border
     out_rgb = base_rgb * (1.0 - body_alpha) + shaded_body * body_alpha
+    out_rgb = out_rgb * (1.0 - pallu_alpha) + shaded_pallu * pallu_alpha
+    out_rgb = out_rgb * (1.0 - blouse_alpha) + shaded_blouse * blouse_alpha
+    out_rgb = out_rgb * (1.0 - kinari_alpha) + shaded_border * kinari_alpha
     out_rgb = out_rgb * (1.0 - border_alpha) + shaded_border * border_alpha
     out_pil = Image.fromarray(np.clip(out_rgb, 0, 255).astype(np.uint8))
+
+    comp["pallu_mapped"] = True
+    comp["pallu_aanchal_pixels"] = int(pallu_aanchal_mask.sum())
+    comp["blouse_styled"] = True
+    comp["blouse_pixels"] = int(blouse_mask.sum())
 
     return out_pil, comp
