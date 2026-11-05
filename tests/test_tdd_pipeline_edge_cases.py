@@ -490,7 +490,8 @@ def test_19_three_separate_full_body_model_areas_and_zero_duplicates():
 
     seen_hashes = set()
     for m in BODY_TWIN_MODELS:
-        rel_path = m["url"].lstrip("/")
+        assert "?v=" in m["url"], f"Model {m['id']} URL missing MD5 cache-buster ?v=: {m['url']}"
+        rel_path = m["url"].split("?")[0].lstrip("/")
         img = Image.open(rel_path).convert("RGB")
         assert img.size == (768, 1024), f"Model {m['id']} ({rel_path}) is not 768x1024: {img.size}"
         with open(rel_path, "rb") as f:
@@ -502,7 +503,8 @@ def test_19_three_separate_full_body_model_areas_and_zero_duplicates():
     sarees = [d for d in SHAADI_CATALOG if d["garment_type"] == "Saree"]
     assert len(sarees) == 6
     for d in SHAADI_CATALOG:
-        rel_path = d["image_url"].lstrip("/")
+        assert "?v=" in d["image_url"], f"Catalog outfit {d['id']} URL missing MD5 cache-buster ?v=: {d['image_url']}"
+        rel_path = d["image_url"].split("?")[0].lstrip("/")
         img = Image.open(rel_path).convert("RGB")
         assert img.size == (768, 1024), f"Catalog outfit {d['id']} ({rel_path}) is not 768x1024: {img.size}"
 

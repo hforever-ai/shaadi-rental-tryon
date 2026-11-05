@@ -165,8 +165,21 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
 ]
 
 
+import hashlib
+from pathlib import Path
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+for _m in BODY_TWIN_MODELS:
+    _rel = _m.get("url", "").split("?")[0].lstrip("/")
+    _fp = _PROJECT_ROOT / _rel
+    if _fp.exists():
+        _h = hashlib.md5(_fp.read_bytes()).hexdigest()[:8]
+        _m["url"] = f"/{_rel}?v={_h}"
+
+
 def get_body_twin_by_id(model_id: str) -> Optional[Dict[str, Any]]:
+    clean_query = (model_id or "").split("?")[0]
     for m in BODY_TWIN_MODELS:
-        if m["id"] == model_id or m["url"] == model_id:
+        if m["id"] == model_id or m["url"] == model_id or m["url"].split("?")[0] == clean_query:
             return m
     return None

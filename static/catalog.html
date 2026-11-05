@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,8 +8,10 @@
   <title>All Wedding Dresses — ShaadiVastra Catalog</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/shaadi_theme.css" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/shaadi_theme.css?v=9becd211" />
   <style>
     .catalog-toolbar {
       background: var(--bg-surface);
@@ -23,11 +26,13 @@
       flex-wrap: wrap;
       box-shadow: var(--shadow-subtle);
     }
+
     .filter-pills {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
     }
+
     .filter-chip {
       background: var(--bg-subtle);
       border: 1px solid var(--border-hairline);
@@ -39,6 +44,7 @@
       cursor: pointer;
       transition: all 0.15s ease;
     }
+
     .filter-chip:hover,
     .filter-chip.active {
       background: var(--ink);
@@ -47,6 +53,7 @@
     }
   </style>
 </head>
+
 <body>
   <div id="svGlobalHeader"></div>
 
@@ -55,7 +62,8 @@
       <div>
         <h1 class="section-title">All Available Wedding Dresses</h1>
         <p class="section-subtitle">
-          Select any dress to test it in the Virtual Try-On room, or click <strong>Details &amp; Rent</strong> for fabric specs and booking.
+          Select any dress to test it in the Virtual Try-On room, or click <strong>Details &amp; Rent</strong> for
+          fabric specs and booking.
         </p>
       </div>
       <button type="button" class="btn-primary" onclick="openGlobalAddDesignModal()">+ Add New Dress</button>
@@ -69,16 +77,19 @@
         <button type="button" class="filter-chip" data-filter="Saree" onclick="setFilter('Saree', this)">
           Full-Body Sarees
         </button>
-        <button type="button" class="filter-chip" data-filter="Bridal & Sangeet Lehengas" onclick="setFilter('Bridal & Sangeet Lehengas', this)">
+        <button type="button" class="filter-chip" data-filter="Bridal & Sangeet Lehengas"
+          onclick="setFilter('Bridal & Sangeet Lehengas', this)">
           Bridal Lehengas
         </button>
-        <button type="button" class="filter-chip" data-filter="Gowns & Indo-Western" onclick="setFilter('Gowns & Indo-Western', this)">
+        <button type="button" class="filter-chip" data-filter="Gowns & Indo-Western"
+          onclick="setFilter('Gowns & Indo-Western', this)">
           Salwar, Anarkali &amp; Gowns
         </button>
         <button type="button" class="filter-chip" data-filter="Groom" onclick="setFilter('Groom', this)">
           Men (Sherwani, Suit &amp; Shirt-Pant)
         </button>
-        <button type="button" class="filter-chip" data-filter="Kids Festive & Wedding" onclick="setFilter('Kids Festive & Wedding', this)">
+        <button type="button" class="filter-chip" data-filter="Kids Festive & Wedding"
+          onclick="setFilter('Kids Festive & Wedding', this)">
           Kids Festive
         </button>
         <button type="button" class="filter-chip" data-filter="WISHLIST" onclick="setFilter('WISHLIST', this)">
@@ -87,13 +98,8 @@
       </div>
 
       <div style="min-width:260px; flex:1; max-width:340px;">
-        <input
-          type="search"
-          id="searchBox"
-          class="text-input"
-          placeholder="Search Sabyasachi, Lehenga, Sherwani..."
-          oninput="renderCatalogPage()"
-        />
+        <input type="search" id="searchBox" class="text-input" placeholder="Search Sabyasachi, Lehenga, Sherwani..."
+          oninput="renderCatalogPage()" />
       </div>
     </section>
 
@@ -102,7 +108,7 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js"></script>
+  <script src="/static/shaadi_common.js?v=bb715798"></script>
   <script>
     renderTopNavbar('catalog');
     renderGlobalFooter();
@@ -168,4 +174,5 @@
     window.addEventListener('DOMContentLoaded', initCatalogPage);
   </script>
 </body>
+
 </html>

@@ -543,6 +543,18 @@ SHAADI_CATALOG: List[Dict[str, Any]] = [
 ]
 
 
+import hashlib
+from pathlib import Path
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+for _item in SHAADI_CATALOG:
+    _rel = _item.get("image_url", "").split("?")[0].lstrip("/")
+    _fp = _PROJECT_ROOT / _rel
+    if _fp.exists():
+        _h = hashlib.md5(_fp.read_bytes()).hexdigest()[:8]
+        _item["image_url"] = f"/{_rel}?v={_h}"
+
+
 def get_outfit_by_id(design_id: str) -> Optional[Dict[str, Any]]:
     for d in SHAADI_CATALOG:
         if d["id"] == design_id:

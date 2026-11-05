@@ -11,7 +11,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/shaadi_theme.css" />
+  <link rel="stylesheet" href="/static/shaadi_theme.css?v=9becd211" />
   <style>
     /* Top Quick Use-Cases Bar */
     .usecase-bar {
@@ -570,7 +570,8 @@
       <div>
         <h1 class="section-title">Virtual Fitting Studio</h1>
         <p class="section-subtitle">
-          Select a <strong>Full-Body Studio Model</strong> (Women, Men, or Kids — or upload your photo) &amp; pair it with any <strong>Saree,
+          Select a <strong>Full-Body Studio Model</strong> (Women, Men, or Kids — or upload your photo) &amp; pair it
+          with any <strong>Saree,
             Salwar, Lehenga, Sherwani, Suit, Shirt-Pant, or Kids Festive Outfit</strong>.
         </p>
       </div>
@@ -627,11 +628,13 @@
           <div class="model-gender-tabs">
             <button type="button" class="model-gender-tab active" id="modelTabAll"
               onclick="filterStudioModels('ALL')">All 3 Areas (11)</button>
-            <button type="button" class="model-gender-tab" id="modelTabFemale"
-              onclick="filterStudioModels('Bride')">👩 Women (4)</button>
-            <button type="button" class="model-gender-tab" id="modelTabMale" onclick="filterStudioModels('Groom')">👨 Men
+            <button type="button" class="model-gender-tab" id="modelTabFemale" onclick="filterStudioModels('Bride')">👩
+              Women (4)</button>
+            <button type="button" class="model-gender-tab" id="modelTabMale" onclick="filterStudioModels('Groom')">👨
+              Men
               (4)</button>
-            <button type="button" class="model-gender-tab" id="modelTabKids" onclick="filterStudioModels('Kids')">👧👦 Kids
+            <button type="button" class="model-gender-tab" id="modelTabKids" onclick="filterStudioModels('Kids')">👧👦
+              Kids
               (3)</button>
           </div>
         </div>
@@ -687,16 +690,23 @@
         </div>
 
         <!-- 5-Category Unstitched / Folded Counter Packet Selector (Women & Men) -->
-        <div style="margin-bottom:8px; background:#FAF8F5; border:1px solid var(--border-hairline); border-radius:8px; padding:7px 8px;">
-          <div style="font-size:0.68rem; font-weight:800; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:5px;">
+        <div
+          style="margin-bottom:8px; background:#FAF8F5; border:1px solid var(--border-hairline); border-radius:8px; padding:7px 8px;">
+          <div
+            style="font-size:0.68rem; font-weight:800; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:5px;">
             📦 Unstitched / Counter Packet Mode (Select Anatomy Before Scan/Upload):
           </div>
           <div id="foldedTypePills" style="display:flex; flex-wrap:wrap; gap:4px;">
-            <button type="button" class="filter-pill active" style="padding:4px 8px; font-size:0.70rem;" onclick="selectFoldedPacketMode('folded-saree', 'SV-117', this)">🧣 Saree Packet</button>
-            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;" onclick="selectFoldedPacketMode('folded-salwar', 'SV-118', this)">👘 Salwar Suit</button>
-            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;" onclick="selectFoldedPacketMode('folded-lehenga', 'SV-117', this)">💃 Lehenga Packet</button>
-            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;" onclick="selectFoldedPacketMode('folded-kurta', 'SV-120', this)">🤵 Men Kurta Cloth</button>
-            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;" onclick="selectFoldedPacketMode('folded-shirting', 'SV-119', this)">👔 Shirt+Pant Box</button>
+            <button type="button" class="filter-pill active" style="padding:4px 8px; font-size:0.70rem;"
+              onclick="selectFoldedPacketMode('folded-saree', 'SV-117', this)">🧣 Saree Packet</button>
+            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;"
+              onclick="selectFoldedPacketMode('folded-salwar', 'SV-118', this)">👘 Salwar Suit</button>
+            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;"
+              onclick="selectFoldedPacketMode('folded-lehenga', 'SV-117', this)">💃 Lehenga Packet</button>
+            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;"
+              onclick="selectFoldedPacketMode('folded-kurta', 'SV-120', this)">🤵 Men Kurta Cloth</button>
+            <button type="button" class="filter-pill" style="padding:4px 8px; font-size:0.70rem;"
+              onclick="selectFoldedPacketMode('folded-shirting', 'SV-119', this)">👔 Shirt+Pant Box</button>
           </div>
         </div>
 
@@ -777,14 +787,16 @@
               (24)</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Saree', this)">🧣 Sarees (6 Full
               &amp; Folded)</button>
-            <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Lehenga', this)">💃 Lehengas</button>
+            <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Lehenga', this)">💃
+              Lehengas</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Anarkali_Gown', this)">👘 Salwar,
               Anarkali &amp; Gown</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Sherwani_Kurta', this)">🤵 Sherwani
               &amp; Kurta</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Shirt_Suit', this)">👔 Men's Shirt,
               Pant &amp; Suit</button>
-            <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Kids', this)">👧👦 Kids Festive</button>
+            <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Kids', this)">👧👦 Kids
+              Festive</button>
           </div>
 
           <!-- Professional 2-Column Visual Catalog Cards -->
@@ -807,13 +819,16 @@
         </div>
 
         <!-- Indian Regional Drape & 100% Full-Body Clothing Fit Lock (Zero Jewellery Clutter) -->
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; background:#FAF8F5; border:1px solid var(--border-hairline); border-radius:10px; padding:9px 10px;">
+        <div
+          style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; background:#FAF8F5; border:1px solid var(--border-hairline); border-radius:10px; padding:9px 10px;">
           <div>
-            <label for="drapeSelect" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">
+            <label for="drapeSelect"
+              style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">
               🇮🇳 Indian Drape / Garment Styling
             </label>
             <select id="drapeSelect" class="select-input" style="font-size:0.76rem; padding:6px 8px;">
-              <option value="Nivi Classic Drape" selected>Nivi Classic Drape (Left Shoulder Pallu &amp; Floor Pleats)</option>
+              <option value="Nivi Classic Drape" selected>Nivi Classic Drape (Left Shoulder Pallu &amp; Floor Pleats)
+              </option>
               <option value="Gujarati Seedha Pallu Drape">Gujarati / Marwari Seedha Pallu (Front Apron)</option>
               <option value="Maharashtrian Nauvari Kashta">Maharashtrian Nauvari Kashta (9-Yard Royal)</option>
               <option value="Bengali Athpourey Laal-Paar">Bengali Athpourey Drape (Double-Border)</option>
@@ -822,12 +837,16 @@
             </select>
           </div>
           <div>
-            <label for="clothingFramingMode" style="display:block; font-size:0.68rem; font-weight:800; color:#15803D; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">
+            <label for="clothingFramingMode"
+              style="display:block; font-size:0.68rem; font-weight:800; color:#15803D; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">
               👗 Clothing Framing Mode (No Jewellery)
             </label>
-            <select id="clothingFramingMode" class="select-input" style="font-size:0.76rem; padding:6px 8px; border-color:#86EFAC; background:#F0FDF4; color:#14532D; font-weight:700;">
-              <option value="Full-Body Head-to-Toe Clothing Only" selected>100% Full-Body Head-to-Toe (Pure Clothing)</option>
-              <option value="Full-Body Saree Floor Pleats &amp; Pallu Lock">Full-Body Saree Pleats &amp; Border Lock</option>
+            <select id="clothingFramingMode" class="select-input"
+              style="font-size:0.76rem; padding:6px 8px; border-color:#86EFAC; background:#F0FDF4; color:#14532D; font-weight:700;">
+              <option value="Full-Body Head-to-Toe Clothing Only" selected>100% Full-Body Head-to-Toe (Pure Clothing)
+              </option>
+              <option value="Full-Body Saree Floor Pleats &amp; Pallu Lock">Full-Body Saree Pleats &amp; Border Lock
+              </option>
               <option value="Full-Body Tailored Fit (Top + Bottom)">Full-Body Tailored Top + Trouser/Skirt Lock</option>
             </select>
           </div>
@@ -949,10 +968,11 @@
             <div class="mini-stage-card">
               <div class="mini-stage-header">
                 <span>1. Selected Model</span>
-                <span id="framingBadge" style="color:var(--text-secondary); font-weight:700;">Priya (Saree &amp; Lehenga Base)</span>
+                <span id="framingBadge" style="color:var(--text-secondary); font-weight:700;">Priya (Saree &amp; Lehenga
+                  Base)</span>
               </div>
               <div class="mini-stage-viewport">
-                <img id="beforeStageImg" src="/static/models/model_female_4.jpg" alt="Selected Full-Body Model" />
+                <img id="beforeStageImg" src="/static/models/model_female_4.jpg?v=c2c61181" alt="Selected Full-Body Model" />
               </div>
             </div>
 
@@ -962,7 +982,7 @@
                 <span id="outfitStageBadge" style="color:#7F1D1D; font-weight:700;">Lehenga</span>
               </div>
               <div class="mini-stage-viewport">
-                <img id="selectedDesignThumb" src="/static/catalog/SV-102.jpg" alt="Selected Outfit" />
+                <img id="selectedDesignThumb" src="/static/catalog/SV-102.jpg?v=8d29815d" alt="Selected Outfit" />
               </div>
               <div style="margin-top:8px;">
                 <div id="selectedDesignTitle"
@@ -980,15 +1000,23 @@
           <!-- Large 16-Bit Couture Try-On Result Mirror -->
           <div class="stage-frame">
             <div class="stage-header" style="flex-wrap:wrap; gap:8px;">
-              <span>3. Virtual Try-On Fitting Result <span style="font-size:0.72rem; color:#15803D; font-weight:700; margin-left:6px;">🔒 100% Face &amp; Body Locked</span></span>
+              <span>3. Virtual Try-On Fitting Result <span
+                  style="font-size:0.72rem; color:#15803D; font-weight:700; margin-left:6px;">🔒 100% Face &amp; Body
+                  Locked</span></span>
               <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                <button type="button" id="toggleSliderBtn" class="btn-secondary" style="display:none; padding:4px 10px; font-size:0.74rem; font-weight:700;" onclick="toggleBeforeAfterSlider()">
+                <button type="button" id="toggleSliderBtn" class="btn-secondary"
+                  style="display:none; padding:4px 10px; font-size:0.74rem; font-weight:700;"
+                  onclick="toggleBeforeAfterSlider()">
                   🔀 Before / After Slider
                 </button>
-                <button type="button" id="pinCompareBtn" class="btn-secondary" style="display:none; padding:4px 10px; font-size:0.74rem; font-weight:700;" onclick="pinCurrentLookForCompare()">
+                <button type="button" id="pinCompareBtn" class="btn-secondary"
+                  style="display:none; padding:4px 10px; font-size:0.74rem; font-weight:700;"
+                  onclick="pinCurrentLookForCompare()">
                   📌 Pin Look A to Compare
                 </button>
-                <button type="button" id="layerMixMatchBtn" class="btn-secondary" style="display:none; padding:4px 10px; font-size:0.74rem; font-weight:700;" onclick="useResultForMixAndMatch()">
+                <button type="button" id="layerMixMatchBtn" class="btn-secondary"
+                  style="display:none; padding:4px 10px; font-size:0.74rem; font-weight:700;"
+                  onclick="useResultForMixAndMatch()">
                   ➕ Layer Top/Bottom
                 </button>
                 <span id="providerBadge" style="color:var(--text-secondary);">16-Bit Couture AI Ready</span>
@@ -1015,26 +1043,43 @@
               <img id="resultImage" fetchpriority="high" style="display:none;" alt="Virtual Try-On Result" />
 
               <!-- Interactive Before/After Curtain Slider Container -->
-              <div id="beforeAfterContainer" style="display:none; width:100%; height:100%; position:relative; align-items:center; justify-content:center;">
-                <img id="sliderAfterImg" src="" alt="After Try-On" style="width:100%; height:100%; max-height:600px; object-fit:contain;" />
-                <div id="sliderBeforeClip" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; clip-path:inset(0 50% 0 0);">
-                  <img id="sliderBeforeImg" src="" alt="Original Person" style="width:100%; height:100%; max-height:600px; object-fit:contain;" />
+              <div id="beforeAfterContainer"
+                style="display:none; width:100%; height:100%; position:relative; align-items:center; justify-content:center;">
+                <img id="sliderAfterImg" src="" alt="After Try-On"
+                  style="width:100%; height:100%; max-height:600px; object-fit:contain;" />
+                <div id="sliderBeforeClip"
+                  style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; clip-path:inset(0 50% 0 0);">
+                  <img id="sliderBeforeImg" src="" alt="Original Person"
+                    style="width:100%; height:100%; max-height:600px; object-fit:contain;" />
                 </div>
-                <input type="range" id="curtainRange" min="5" max="95" value="50" oninput="updateCurtainSlider(this.value)"
+                <input type="range" id="curtainRange" min="5" max="95" value="50"
+                  oninput="updateCurtainSlider(this.value)"
                   style="position:absolute; bottom:16px; left:15%; width:70%; z-index:10; accent-color:#7F1D1D; cursor:ew-resize;" />
-                <div style="position:absolute; top:12px; left:12px; background:rgba(15,23,42,0.75); color:#fff; font-size:0.72rem; font-weight:700; padding:3px 8px; border-radius:4px;">Original Person</div>
-                <div style="position:absolute; top:12px; right:12px; background:rgba(127,29,29,0.85); color:#fff; font-size:0.72rem; font-weight:700; padding:3px 8px; border-radius:4px;">Fitted Outfit</div>
+                <div
+                  style="position:absolute; top:12px; left:12px; background:rgba(15,23,42,0.75); color:#fff; font-size:0.72rem; font-weight:700; padding:3px 8px; border-radius:4px;">
+                  Original Person</div>
+                <div
+                  style="position:absolute; top:12px; right:12px; background:rgba(127,29,29,0.85); color:#fff; font-size:0.72rem; font-weight:700; padding:3px 8px; border-radius:4px;">
+                  Fitted Outfit</div>
               </div>
 
               <!-- Side-by-Side Look A vs Look B Compare Panel -->
-              <div id="compareLooksContainer" style="display:none; width:100%; height:100%; grid-template-columns:1fr 1fr; gap:10px; padding:10px; align-items:center;">
-                <div style="text-align:center; background:#fff; border:1px solid var(--border-hairline); border-radius:8px; padding:8px;">
-                  <div id="compareLookALabel" style="font-size:0.75rem; font-weight:800; color:var(--ink); margin-bottom:6px;">Look A (Pinned)</div>
-                  <img id="compareLookAImg" src="" alt="Look A" style="width:100%; max-height:500px; object-fit:contain; border-radius:6px;" />
+              <div id="compareLooksContainer"
+                style="display:none; width:100%; height:100%; grid-template-columns:1fr 1fr; gap:10px; padding:10px; align-items:center;">
+                <div
+                  style="text-align:center; background:#fff; border:1px solid var(--border-hairline); border-radius:8px; padding:8px;">
+                  <div id="compareLookALabel"
+                    style="font-size:0.75rem; font-weight:800; color:var(--ink); margin-bottom:6px;">Look A (Pinned)
+                  </div>
+                  <img id="compareLookAImg" src="" alt="Look A"
+                    style="width:100%; max-height:500px; object-fit:contain; border-radius:6px;" />
                 </div>
-                <div style="text-align:center; background:#fff; border:2px solid #7F1D1D; border-radius:8px; padding:8px;">
-                  <div id="compareLookBLabel" style="font-size:0.75rem; font-weight:800; color:#7F1D1D; margin-bottom:6px;">Look B (Current)</div>
-                  <img id="compareLookBImg" src="" alt="Look B" style="width:100%; max-height:500px; object-fit:contain; border-radius:6px;" />
+                <div
+                  style="text-align:center; background:#fff; border:2px solid #7F1D1D; border-radius:8px; padding:8px;">
+                  <div id="compareLookBLabel"
+                    style="font-size:0.75rem; font-weight:800; color:#7F1D1D; margin-bottom:6px;">Look B (Current)</div>
+                  <img id="compareLookBImg" src="" alt="Look B"
+                    style="width:100%; max-height:500px; object-fit:contain; border-radius:6px;" />
                 </div>
               </div>
             </div>
@@ -1058,31 +1103,31 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js"></script>
+  <script src="/static/shaadi_common.js?v=bb715798"></script>
   <script>
     renderTopNavbar('studio');
     renderGlobalFooter();
 
     const STUDIO_MODELS = [
       // Area 1: Women's Full-Body Studio Models (4 distinct garment bases & body types)
-      { id: 'f4', url: '/static/models/model_female_4.jpg', name: 'Priya', badge: 'Saree & Lehenga Base', meta: 'Size M • 5\'6" Full Body', gender: 'Bride' },
-      { id: 'f1', url: '/static/models/model_female_1.jpg', name: 'Ananya', badge: 'Salwar & Kurta Base', meta: 'Size M • 5\'5" Full Body', gender: 'Bride' },
-      { id: 'f2', url: '/static/models/model_female_2.jpg', name: 'Kavya', badge: 'Tall Gown & Saree Base', meta: 'Size S • 5\'7" Full Body', gender: 'Bride' },
-      { id: 'f3', url: '/static/models/model_female_3.jpg', name: 'Meera', badge: 'Curvy Plus Base', meta: 'Size XL • 5\'5" Full Body', gender: 'Bride' },
+      { id: 'f4', url: '/static/models/model_female_4.jpg?v=c2c61181', name: 'Priya', badge: 'Saree & Lehenga Base', meta: 'Size M • 5\'6" Full Body', gender: 'Bride' },
+      { id: 'f1', url: '/static/models/model_female_1.jpg?v=c5041abe', name: 'Ananya', badge: 'Salwar & Kurta Base', meta: 'Size M • 5\'5" Full Body', gender: 'Bride' },
+      { id: 'f2', url: '/static/models/model_female_2.jpg?v=47a7ba39', name: 'Kavya', badge: 'Tall Gown & Saree Base', meta: 'Size S • 5\'7" Full Body', gender: 'Bride' },
+      { id: 'f3', url: '/static/models/model_female_3.jpg?v=8a96d98a', name: 'Meera', badge: 'Curvy Plus Base', meta: 'Size XL • 5\'5" Full Body', gender: 'Bride' },
       // Area 2: Men's Full-Body Studio Models (4 distinct garment bases & body types)
-      { id: 'm2', url: '/static/models/model_male_2.jpg', name: 'Rohan', badge: 'Sherwani & Kurta Base', meta: 'Size 40 • 5\'10" Full Body', gender: 'Groom' },
-      { id: 'm1', url: '/static/models/model_male_1.jpg', name: 'Aarav', badge: 'Suit & Shirt-Pant Base', meta: 'Size 38 • 5\'9" Full Body', gender: 'Groom' },
-      { id: 'm3', url: '/static/models/model_male_3.jpg', name: 'Vikram', badge: 'Broad Royal Base', meta: 'Size 44 • 6\'0" Full Body', gender: 'Groom' },
-      { id: 'm4', url: '/static/models/model_male_4.jpg', name: 'Kabir', badge: 'Classic Tailored Base', meta: 'Size 40 • 5\'11" Full Body', gender: 'Groom' },
+      { id: 'm2', url: '/static/models/model_male_2.jpg?v=e823be32', name: 'Rohan', badge: 'Sherwani & Kurta Base', meta: 'Size 40 • 5\'10" Full Body', gender: 'Groom' },
+      { id: 'm1', url: '/static/models/model_male_1.jpg?v=67168170', name: 'Aarav', badge: 'Suit & Shirt-Pant Base', meta: 'Size 38 • 5\'9" Full Body', gender: 'Groom' },
+      { id: 'm3', url: '/static/models/model_male_3.jpg?v=f14a47e0', name: 'Vikram', badge: 'Broad Royal Base', meta: 'Size 44 • 6\'0" Full Body', gender: 'Groom' },
+      { id: 'm4', url: '/static/models/model_male_4.jpg?v=f4f53409', name: 'Kabir', badge: 'Classic Tailored Base', meta: 'Size 40 • 5\'11" Full Body', gender: 'Groom' },
       // Area 3: Kids' Full-Body Studio Models (3 distinct girl & boy full-body bases)
-      { id: 'k1', url: '/static/models/model_kid_girl_1.jpg', name: 'Diya (Girl)', badge: 'Pattu & Kurta Base', meta: '8 Yrs • 4\'2" Full Body', gender: 'Kids' },
-      { id: 'k3', url: '/static/models/model_kid_girl_2.jpg', name: 'Myra (Girl)', badge: 'Lehenga & Saree Base', meta: '11 Yrs • 4\'8" Full Body', gender: 'Kids' },
-      { id: 'k2', url: '/static/models/model_kid_boy_1.jpg', name: 'Aarav Jr. (Boy)', badge: 'Sherwani & Kurta Base', meta: '8 Yrs • 4\'3" Full Body', gender: 'Kids' }
+      { id: 'k1', url: '/static/models/model_kid_girl_1.jpg?v=1e70bfd9', name: 'Diya (Girl)', badge: 'Pattu & Kurta Base', meta: '8 Yrs • 4\'2" Full Body', gender: 'Kids' },
+      { id: 'k3', url: '/static/models/model_kid_girl_2.jpg?v=4e5d017b', name: 'Myra (Girl)', badge: 'Lehenga & Saree Base', meta: '11 Yrs • 4\'8" Full Body', gender: 'Kids' },
+      { id: 'k2', url: '/static/models/model_kid_boy_1.jpg?v=24d951ba', name: 'Aarav Jr. (Boy)', badge: 'Sherwani & Kurta Base', meta: '8 Yrs • 4\'3" Full Body', gender: 'Kids' }
     ];
 
     let activeModelFilter = 'ALL';
     let selectedDesignId = 'SV-110';
-    let activePresetModelUrl = '/static/models/model_female_4.jpg';
+    let activePresetModelUrl = '/static/models/model_female_4.jpg?v=c2c61181';
     let activePresetModelLabel = 'Priya (Saree & Lehenga Base)';
     let activeCatalogFilter = 'ALL';
     let customerFile = null;
@@ -1273,22 +1318,22 @@
         const isCurrentModelFemale = activePresetModelUrl.includes('female') || activePresetModelUrl.includes('kiosk_cloth');
         if (isKidsItem) {
           if (d.gender === 'Groom' || d.id === 'SV-122') {
-            selectPresetModel('/static/models/model_kid_boy_1.jpg', 'Aarav Jr. (Sherwani & Kurta Base)');
+            selectPresetModel('/static/models/model_kid_boy_1.jpg?v=24d951ba', 'Aarav Jr. (Sherwani & Kurta Base)');
           } else {
-            selectPresetModel('/static/models/model_kid_girl_1.jpg', 'Diya (Pattu & Kurta Base)');
+            selectPresetModel('/static/models/model_kid_girl_1.jpg?v=1e70bfd9', 'Diya (Pattu & Kurta Base)');
           }
         } else if (d.gender === 'Groom' && (isCurrentModelFemale || activePresetModelUrl.includes('model_kid_'))) {
           const isSuitOrShirt = (d.garment_type || '').toLowerCase().includes('shirt') || (d.garment_type || '').toLowerCase().includes('suit');
           if (isSuitOrShirt) {
-            selectPresetModel('/static/models/model_male_1.jpg', 'Aarav (Suit & Shirt-Pant Base)');
+            selectPresetModel('/static/models/model_male_1.jpg?v=67168170', 'Aarav (Suit & Shirt-Pant Base)');
           } else {
-            selectPresetModel('/static/models/model_male_2.jpg', 'Rohan (Sherwani & Kurta Base)');
+            selectPresetModel('/static/models/model_male_2.jpg?v=e823be32', 'Rohan (Sherwani & Kurta Base)');
           }
         } else if (d.gender === 'Bride' && (!isCurrentModelFemale || activePresetModelUrl.includes('kiosk_cloth') || activePresetModelUrl.includes('model_kid_'))) {
           if (isSareeItem) {
-            selectPresetModel('/static/models/model_female_4.jpg', 'Priya (Saree & Lehenga Base)');
+            selectPresetModel('/static/models/model_female_4.jpg?v=c2c61181', 'Priya (Saree & Lehenga Base)');
           } else {
-            selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Salwar & Kurta Base)');
+            selectPresetModel('/static/models/model_female_1.jpg?v=c5041abe', 'Ananya (Salwar & Kurta Base)');
           }
         }
       }
@@ -1313,36 +1358,36 @@
 
       if (useCaseKey === 'foldedsaree') {
         switchStudioMode('catalog');
-        if (!customerFile) selectPresetModel('/static/models/model_female_4.jpg', 'Priya (Saree & Lehenga Base)');
+        if (!customerFile) selectPresetModel('/static/models/model_female_4.jpg?v=c2c61181', 'Priya (Saree & Lehenga Base)');
         selectStudioDesign('SV-117', true);
       } else if (useCaseKey === 'saree') {
         switchStudioMode('catalog');
-        if (!customerFile) selectPresetModel('/static/models/model_female_4.jpg', 'Priya (Saree & Lehenga Base)');
+        if (!customerFile) selectPresetModel('/static/models/model_female_4.jpg?v=c2c61181', 'Priya (Saree & Lehenga Base)');
         selectStudioDesign('SV-110', true);
       } else if (useCaseKey === 'lehenga') {
         switchStudioMode('catalog');
-        if (!customerFile && (isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_female_4.jpg', 'Priya (Saree & Lehenga Base)');
+        if (!customerFile && (isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_female_4.jpg?v=c2c61181', 'Priya (Saree & Lehenga Base)');
         selectStudioDesign('SV-102', true);
       } else if (useCaseKey === 'anarkali') {
         switchStudioMode('catalog');
-        if (!customerFile && (isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Salwar & Kurta Base)');
+        if (!customerFile && (isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_female_1.jpg?v=c5041abe', 'Ananya (Salwar & Kurta Base)');
         selectStudioDesign('SV-107', true);
       } else if (useCaseKey === 'sherwani') {
         switchStudioMode('catalog');
-        if (!customerFile && (!isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_male_2.jpg', 'Rohan (Sherwani & Kurta Base)');
+        if (!customerFile && (!isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_male_2.jpg?v=e823be32', 'Rohan (Sherwani & Kurta Base)');
         selectStudioDesign('SV-101', true);
       } else if (useCaseKey === 'shirtpant') {
         switchStudioMode('catalog');
-        if (!customerFile && (!isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_male_1.jpg', 'Aarav (Suit & Shirt-Pant Base)');
+        if (!customerFile && (!isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_male_1.jpg?v=67168170', 'Aarav (Suit & Shirt-Pant Base)');
         selectStudioDesign('SV-115', true);
       } else if (useCaseKey === 'kids') {
         switchStudioMode('catalog');
         filterStudioModels('Kids');
-        if (!customerFile) selectPresetModel('/static/models/model_kid_girl_1.jpg', 'Diya (Pattu & Kurta Base)');
+        if (!customerFile) selectPresetModel('/static/models/model_kid_girl_1.jpg?v=1e70bfd9', 'Diya (Pattu & Kurta Base)');
         selectStudioDesign('SV-121', true);
       } else if (useCaseKey === 'kiosk') {
         filterStudioModels('ALL');
-        if (!customerFile) selectPresetModel('/static/models/model_kiosk_cloth.jpg', 'Meera (Full-Body Held Cloth)');
+        if (!customerFile) selectPresetModel('/static/models/model_kiosk_cloth.jpg?v=cc78ac6b', 'Meera (Full-Body Held Cloth)');
         switchStudioMode('kiosk');
         selectKioskStyle('Anarkali Suit');
       }

@@ -437,7 +437,7 @@ async def virtual_tryon(
             model_image_bytes = await model_image.read()
             model_pil = Image.open(io.BytesIO(model_image_bytes))
         elif preset_model_path:
-            safe_rel = preset_model_path.lstrip("/")
+            safe_rel = preset_model_path.split("?")[0].lstrip("/")
             local_model_file = (Path(__file__).parent / safe_rel).resolve()
             if not local_model_file.exists() or not str(local_model_file).startswith(str(STATIC_DIR.resolve())):
                 raise HTTPException(status_code=400, detail="Invalid preset studio model path")
@@ -937,7 +937,7 @@ async def shaadi_stylist(
     try:
         img_bytes = await person_image.read() if (person_image and getattr(person_image, "filename", "")) else None
         if not img_bytes and preset_model_path:
-            safe_rel = preset_model_path.lstrip("/")
+            safe_rel = preset_model_path.split("?")[0].lstrip("/")
             local_file = (Path(__file__).parent / safe_rel).resolve()
             if local_file.exists() and str(local_file).startswith(str(STATIC_DIR.resolve())):
                 img_bytes = local_file.read_bytes()

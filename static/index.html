@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,8 +8,10 @@
   <title>ShaadiVastra — Designer Wedding Clothing Rental & Virtual Try-On</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/shaadi_theme.css" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/shaadi_theme.css?v=9becd211" />
   <style>
     .editorial-hero {
       background: var(--bg-surface);
@@ -20,18 +23,26 @@
       overflow: hidden;
       box-shadow: var(--shadow-subtle);
     }
+
     @media (max-width: 980px) {
-      .editorial-hero { grid-template-columns: 1fr; }
+      .editorial-hero {
+        grid-template-columns: 1fr;
+      }
     }
+
     .hero-copy {
       padding: 52px 48px;
       display: flex;
       flex-direction: column;
       justify-content: center;
     }
+
     @media (max-width: 640px) {
-      .hero-copy { padding: 32px 24px; }
+      .hero-copy {
+        padding: 32px 24px;
+      }
     }
+
     .hero-headline {
       font-family: var(--font-serif);
       font-size: clamp(2.5rem, 4vw, 3.6rem);
@@ -40,6 +51,7 @@
       color: var(--ink);
       margin: 10px 0 18px;
     }
+
     .hero-lead {
       font-size: 1.08rem;
       color: var(--text-secondary);
@@ -47,6 +59,7 @@
       line-height: 1.6;
       margin-bottom: 32px;
     }
+
     .hero-actions {
       display: flex;
       gap: 14px;
@@ -62,12 +75,14 @@
       gap: 16px;
       align-items: center;
     }
+
     .diptych-frame {
       background: var(--bg-surface);
       border: 1px solid var(--border-hairline);
       border-radius: var(--radius-btn);
       padding: 10px;
     }
+
     .diptych-frame img {
       width: 100%;
       aspect-ratio: 3 / 4;
@@ -76,6 +91,7 @@
       border-radius: 6px;
       display: block;
     }
+
     .diptych-caption {
       font-size: 0.82rem;
       font-weight: 700;
@@ -90,12 +106,19 @@
       gap: 24px;
       margin-bottom: 64px;
     }
+
     @media (max-width: 980px) {
-      .ceremony-grid { grid-template-columns: repeat(2, 1fr); }
+      .ceremony-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
     }
+
     @media (max-width: 560px) {
-      .ceremony-grid { grid-template-columns: 1fr; }
+      .ceremony-grid {
+        grid-template-columns: 1fr;
+      }
     }
+
     .ceremony-tile {
       text-decoration: none;
       color: var(--ink);
@@ -107,11 +130,13 @@
       flex-direction: column;
       transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
+
     .ceremony-tile:hover {
       transform: translateY(-3px);
       box-shadow: var(--shadow-subtle);
       border-color: var(--border-strong);
     }
+
     .ceremony-tile img {
       width: 100%;
       aspect-ratio: 3 / 4;
@@ -119,20 +144,24 @@
       background: #EFECE6;
       display: block;
     }
+
     .ceremony-meta {
       padding: 16px 20px;
     }
+
     .ceremony-meta h3 {
       font-size: 1.2rem;
       font-weight: 700;
       margin-bottom: 4px;
     }
+
     .ceremony-meta p {
       font-size: 0.88rem;
       color: var(--text-secondary);
     }
   </style>
 </head>
+
 <body>
   <div id="svGlobalHeader"></div>
 
@@ -145,7 +174,8 @@
           Rent ₹85,000 Designer Outfits for ₹3,499.
         </h1>
         <p class="hero-lead">
-          Select any Full-Body Saree, Bridal Lehenga, Groom Sherwani, Men's Suit, or Kids Festive Outfit. Test how it looks head-to-toe on 11 full-body studio models (Women, Men &amp; Kids) or your own photo in seconds.
+          Select any Full-Body Saree, Bridal Lehenga, Groom Sherwani, Men's Suit, or Kids Festive Outfit. Test how it
+          looks head-to-toe on 11 full-body studio models (Women, Men &amp; Kids) or your own photo in seconds.
         </p>
         <div class="hero-actions">
           <a href="/studio" class="btn-primary">Try On a Full-Body Outfit Now</a>
@@ -155,11 +185,12 @@
 
       <div class="hero-visual">
         <div class="diptych-frame">
-          <img src="/static/models/model_female_4.jpg" width="600" height="800" alt="Full-Body Studio Model" />
+          <img src="/static/models/model_female_4.jpg?v=c2c61181" width="600" height="800" alt="Full-Body Studio Model" />
           <div class="diptych-caption">1. Select Full-Body Model (Women / Men / Kids)</div>
         </div>
         <div class="diptych-frame">
-          <img src="/static/catalog/SV-110.jpg" width="600" height="800" fetchpriority="high" alt="Royal Kanjeevaram Saree" />
+          <img src="/static/catalog/SV-110.jpg?v=696ed29b" width="600" height="800" fetchpriority="high"
+            alt="Royal Kanjeevaram Saree" />
           <div class="diptych-caption">2. Try On Any Full-Body Saree or Outfit</div>
         </div>
       </div>
@@ -176,7 +207,8 @@
 
       <div class="ceremony-grid">
         <a href="/catalog?filter=Groom" class="ceremony-tile">
-          <img src="/static/catalog/SV-101.jpg" width="600" height="800" alt="Groom Sherwanis" loading="lazy" decoding="async" />
+          <img src="/static/catalog/SV-101.jpg?v=8dceef3a" width="600" height="800" alt="Groom Sherwanis" loading="lazy"
+            decoding="async" />
           <div class="ceremony-meta">
             <h3>Groom Sherwanis</h3>
             <p>From ₹2,499 / 3 Days</p>
@@ -184,7 +216,8 @@
         </a>
 
         <a href="/catalog?filter=Bridal%20%26%20Sangeet%20Lehengas" class="ceremony-tile">
-          <img src="/static/catalog/SV-102.jpg" width="600" height="800" alt="Bridal Lehengas" loading="lazy" decoding="async" />
+          <img src="/static/catalog/SV-102.jpg?v=8d29815d" width="600" height="800" alt="Bridal Lehengas" loading="lazy"
+            decoding="async" />
           <div class="ceremony-meta">
             <h3>Bridal Lehengas</h3>
             <p>From ₹5,499 / 3 Days</p>
@@ -192,7 +225,8 @@
         </a>
 
         <a href="/catalog?filter=Gowns%20%26%20Indo-Western" class="ceremony-tile">
-          <img src="/static/catalog/SV-108.jpg" width="600" height="800" alt="Sangeet & Cocktail Gowns" loading="lazy" decoding="async" />
+          <img src="/static/catalog/SV-108.jpg?v=71f37362" width="600" height="800" alt="Sangeet & Cocktail Gowns" loading="lazy"
+            decoding="async" />
           <div class="ceremony-meta">
             <h3>Sangeet &amp; Cocktail</h3>
             <p>From ₹3,999 / 3 Days</p>
@@ -200,7 +234,8 @@
         </a>
 
         <a href="/catalog?filter=Haldi%20%26%20Mehendi%20Festive" class="ceremony-tile">
-          <img src="/static/catalog/SV-107.jpg" width="600" height="800" alt="Haldi & Mehendi" loading="lazy" decoding="async" />
+          <img src="/static/catalog/SV-107.jpg?v=781c1cba" width="600" height="800" alt="Haldi & Mehendi" loading="lazy"
+            decoding="async" />
           <div class="ceremony-meta">
             <h3>Haldi &amp; Mehendi</h3>
             <p>From ₹2,299 / 3 Days</p>
@@ -214,7 +249,8 @@
       <div class="section-header">
         <div>
           <h2 class="section-title">Popular Wedding Outfits</h2>
-          <p class="section-subtitle">Click <strong>Try On Dress</strong> to test on a model or your photo, or <strong>Details &amp; Rent</strong> for full fabric specs.</p>
+          <p class="section-subtitle">Click <strong>Try On Dress</strong> to test on a model or your photo, or
+            <strong>Details &amp; Rent</strong> for full fabric specs.</p>
         </div>
         <a href="/catalog" class="btn-primary">See All 24 Outfits</a>
       </div>
@@ -225,7 +261,7 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js"></script>
+  <script src="/static/shaadi_common.js?v=bb715798"></script>
   <script>
     renderTopNavbar('home');
     renderGlobalFooter();
@@ -241,4 +277,5 @@
     window.addEventListener('DOMContentLoaded', initHomePage);
   </script>
 </body>
+
 </html>
