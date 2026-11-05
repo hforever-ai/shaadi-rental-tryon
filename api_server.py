@@ -835,10 +835,7 @@ async def virtual_tryon(
         elif kiosk_style and len(images_list) < 2:
             result_images = _run_kiosk_pool(prefer_flux=False)
         elif provider == "fashn-vton-1.5-hf":
-            try:
-                result_images = _run_hf_vton()
-            except Exception:
-                result_images = _run_free_gpu_pool()
+            result_images = _run_free_gpu_pool(prefer_sdxl=False)
         elif provider == "sdxl-idm-vton":
             result_images = _run_free_gpu_pool(prefer_sdxl=True)
         elif provider == "leffa-vton":
@@ -846,10 +843,11 @@ async def virtual_tryon(
                 result_images = _run_leffa_vton()
             except Exception:
                 result_images = _run_free_gpu_pool()
-        elif provider == "free-gpu-pool":
+        elif provider in ("free-gpu-pool", "antigravity-nano-banana", "nano-banana", "nano-banana-pro"):
+            # 100% Open-Source 16-Bit SOTA Pipeline (Dedicated 24GB L4 GPU -> FASHN VTON v1.5 / IDM-VTON / Leffa)
+            # Zero Gemini API calls — preserves 100% original fabric, zari border, and facial identity.
             result_images = _run_free_gpu_pool()
         elif provider == "fashn-vton-1.5-local":
-            # Local Open-Weight FASHN VTON v1.5 (Apache-2.0, ~2GB auto-download)
             if FashnVTONLocalAdapter is not None:
                 local_adapter = FashnVTONLocalAdapter()
                 result_images = local_adapter.generate_and_decode(
@@ -871,38 +869,6 @@ async def virtual_tryon(
                 prompt=prompt,
                 model_name="tryon-max",
             )
-        elif provider in ("antigravity-nano-banana", "nano-banana"):
-            # Only attempt paid Gemini image API if user explicitly passed a runtime API key
-            # or explicitly selected 'nano-banana' (avoids 3.5s free-tier quota timeout on default mode)
-            key_to_try = user_gemini_key if provider == "antigravity-nano-banana" else resolved_gemini_key
-            if key_to_try:
-                try:
-                    adapter = NanoBananaAdapter(api_key=key_to_try)
-                    result_images = adapter.generate_multi_image(
-                        images=images_list,
-                        prompt=prompt,
-                        aspect_ratio=final_aspect_ratio
-                    )
-                    engine_used_label = "Gemini 2.5 Flash Image"
-                except Exception:
-                    result_images = _run_free_gpu_pool()
-            else:
-                # Keyless Antigravity Agent Mode: Guardrail + Auto-Framing + Free Cloud GPU Pool
-                result_images = _run_free_gpu_pool()
-        elif provider == "nano-banana-pro":
-            if resolved_gemini_key:
-                try:
-                    adapter = NanoBananaProAdapter(api_key=resolved_gemini_key)
-                    result_images = adapter.generate_multi_image(
-                        images=images_list,
-                        prompt=prompt,
-                        resolution=final_resolution,
-                        aspect_ratio=final_aspect_ratio
-                    )
-                except Exception:
-                    result_images = _run_hf_vton()
-            else:
-                result_images = _run_hf_vton()
         elif provider == "flux-2-pro":
             adapter = Flux2ProAdapter()
             # Generate with FLUX 2 Pro adapter

@@ -592,13 +592,17 @@
             style="display:none; position:absolute; inset:0; place-items:center; font-size:4rem; font-weight:900; color:#fff; text-shadow:0 4px 20px rgba(0,0,0,0.8); background:rgba(0,0,0,0.35); border-radius:10px;">
             5</div>
           <div style="display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;">
-            <button type="button" class="btn-primary" style="flex:1; background:#0D9488; border-color:#0D9488; padding:8px 10px; font-size:0.78rem;"
+            <button type="button" class="btn-primary"
+              style="flex:1; background:#0D9488; border-color:#0D9488; padding:8px 10px; font-size:0.78rem;"
               onclick="capturePersonCameraInstant()">📸 Snap Now</button>
-            <button type="button" class="btn-primary" style="flex:1; background:#4F46E5; border-color:#4F46E5; padding:8px 10px; font-size:0.78rem;"
+            <button type="button" class="btn-primary"
+              style="flex:1; background:#4F46E5; border-color:#4F46E5; padding:8px 10px; font-size:0.78rem;"
               onclick="captureKioskWithCountdown()">⏱️ 5s Timer</button>
-            <button type="button" class="btn-secondary" style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
+            <button type="button" class="btn-secondary"
+              style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
               onclick="flipPersonCamera()">🔄 Flip</button>
-            <button type="button" class="btn-secondary" style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
+            <button type="button" class="btn-secondary"
+              style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
               onclick="closeLiveKioskCamera()">✕</button>
           </div>
         </div>
@@ -617,7 +621,8 @@
 
         <!-- Direct Camera & Upload Bar for Folded / Unopened Saree or Any Dress -->
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
-          <button type="button" class="btn-secondary" style="padding:9px 8px; font-size:0.78rem; font-weight:800; border-color:#7F1D1D; color:#7F1D1D; background:#FEF2F2;"
+          <button type="button" class="btn-secondary"
+            style="padding:9px 8px; font-size:0.78rem; font-weight:800; border-color:#7F1D1D; color:#7F1D1D; background:#FEF2F2;"
             onclick="openFoldedSareeCamera()">
             📷 Scan Folded Saree (Camera)
           </button>
@@ -632,21 +637,34 @@
         <div id="garmentCameraBox"
           style="display:none; margin-bottom:12px; background:#0F172A; border-radius:10px; padding:12px; text-align:center; color:#fff; position:relative;">
           <div style="font-size:0.76rem; font-weight:700; color:#FDE68A; margin-bottom:6px;">
-            📷 Point Camera at Folded / Unopened Saree (Keep Silk Body &amp; Zari Border Visible)
+            📷 3-Zone Saree Scanner: Keep Body, Pallu Flap &amp; Zari Border Inside Frame
           </div>
           <div style="position:relative;">
             <video id="garmentVideo" autoplay playsinline muted
               style="width:100%; border-radius:8px; max-height:250px; object-fit:cover;"></video>
-            <div style="position:absolute; inset:14px; border:2px dashed rgba(253,230,138,0.85); border-radius:8px; pointer-events:none; display:flex; align-items:flex-end; justify-content:center; padding-bottom:6px;">
-              <span style="background:rgba(15,23,42,0.75); color:#FDE68A; font-size:0.7rem; font-weight:700; padding:2px 8px; border-radius:4px;">Zari Border Edge Here</span>
+            <div style="position:absolute; inset:10px; border:2px dashed rgba(253,230,138,0.9); border-radius:8px; pointer-events:none; display:grid; grid-template-rows:1fr 42px; overflow:hidden;">
+              <div style="display:grid; grid-template-columns:1.2fr 1fr; border-bottom:1.5px dashed rgba(253,230,138,0.75);">
+                <div style="display:flex; align-items:flex-start; justify-content:flex-start; padding:6px;">
+                  <span style="background:rgba(15,23,42,0.8); color:#fff; font-size:0.66rem; font-weight:700; padding:2px 6px; border-radius:4px;">1. Main Body + Buti</span>
+                </div>
+                <div style="border-left:1.5px dashed rgba(253,230,138,0.75); display:flex; align-items:flex-start; justify-content:flex-end; padding:6px;">
+                  <span style="background:rgba(15,23,42,0.8); color:#FDE68A; font-size:0.66rem; font-weight:700; padding:2px 6px; border-radius:4px;">2. Pallu Corner (Optional)</span>
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:center; background:rgba(217,119,6,0.18);">
+                <span style="background:rgba(15,23,42,0.85); color:#FDE68A; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:4px;">3. Zari Border Strip Here</span>
+              </div>
             </div>
           </div>
           <div style="display:flex; gap:6px; margin-top:10px;">
-            <button type="button" class="btn-primary" style="flex:1; background:#D97706; border-color:#D97706; padding:8px 10px; font-size:0.8rem;"
-              onclick="captureFoldedSareeSnapshot()">📸 Capture &amp; Auto-Unfold Saree</button>
-            <button type="button" class="btn-secondary" style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
+            <button type="button" class="btn-primary"
+              style="flex:1; background:#D97706; border-color:#D97706; padding:8px 10px; font-size:0.8rem;"
+              onclick="captureFoldedSareeSnapshot()">📸 Capture &amp; 3-Stage Unfold</button>
+            <button type="button" class="btn-secondary"
+              style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
               onclick="flipGarmentCamera()">🔄 Flip</button>
-            <button type="button" class="btn-secondary" style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
+            <button type="button" class="btn-secondary"
+              style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
               onclick="closeFoldedSareeCamera()">✕</button>
           </div>
         </div>
@@ -667,7 +685,8 @@
           <div class="catalog-filter-pills" id="studioCatalogPills">
             <button type="button" class="cat-pill active" onclick="setStudioCatalogFilter('ALL', this)">All
               (17)</button>
-            <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Saree', this)">Sarees (incl. Folded)</button>
+            <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Saree', this)">Sarees (incl.
+              Folded)</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Lehenga', this)">Lehengas</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Anarkali_Gown', this)">Anarkali
               &amp; Gown</button>
