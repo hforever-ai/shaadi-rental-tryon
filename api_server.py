@@ -948,10 +948,12 @@ async def virtual_tryon(
         filename = f"tryon_{provider}_{timestamp}.jpg"
         filepath = OUTPUT_DIR / filename
     
-        # Save image to disk
+        # Save image to disk (after applying 100% Face & Head Identity Pixel-Lock)
         try:
             if result_image.mode != 'RGB':
                 result_image = result_image.convert('RGB')
+            from saree_unfolder import preserve_person_identity
+            result_image = preserve_person_identity(images_list[0], result_image)
         
             img_buffer = io.BytesIO()
             result_image.save(img_buffer, format='JPEG', quality=88, optimize=True, progressive=True)

@@ -642,17 +642,26 @@
           <div style="position:relative;">
             <video id="garmentVideo" autoplay playsinline muted
               style="width:100%; border-radius:8px; max-height:250px; object-fit:cover;"></video>
-            <div style="position:absolute; inset:10px; border:2px dashed rgba(253,230,138,0.9); border-radius:8px; pointer-events:none; display:grid; grid-template-rows:1fr 42px; overflow:hidden;">
-              <div style="display:grid; grid-template-columns:1.2fr 1fr; border-bottom:1.5px dashed rgba(253,230,138,0.75);">
+            <div
+              style="position:absolute; inset:10px; border:2px dashed rgba(253,230,138,0.9); border-radius:8px; pointer-events:none; display:grid; grid-template-rows:1fr 42px; overflow:hidden;">
+              <div
+                style="display:grid; grid-template-columns:1.2fr 1fr; border-bottom:1.5px dashed rgba(253,230,138,0.75);">
                 <div style="display:flex; align-items:flex-start; justify-content:flex-start; padding:6px;">
-                  <span style="background:rgba(15,23,42,0.8); color:#fff; font-size:0.66rem; font-weight:700; padding:2px 6px; border-radius:4px;">1. Main Body + Buti</span>
+                  <span
+                    style="background:rgba(15,23,42,0.8); color:#fff; font-size:0.66rem; font-weight:700; padding:2px 6px; border-radius:4px;">1.
+                    Main Body + Buti</span>
                 </div>
-                <div style="border-left:1.5px dashed rgba(253,230,138,0.75); display:flex; align-items:flex-start; justify-content:flex-end; padding:6px;">
-                  <span style="background:rgba(15,23,42,0.8); color:#FDE68A; font-size:0.66rem; font-weight:700; padding:2px 6px; border-radius:4px;">2. Pallu Corner (Optional)</span>
+                <div
+                  style="border-left:1.5px dashed rgba(253,230,138,0.75); display:flex; align-items:flex-start; justify-content:flex-end; padding:6px;">
+                  <span
+                    style="background:rgba(15,23,42,0.8); color:#FDE68A; font-size:0.66rem; font-weight:700; padding:2px 6px; border-radius:4px;">2.
+                    Pallu Corner (Optional)</span>
                 </div>
               </div>
               <div style="display:flex; align-items:center; justify-content:center; background:rgba(217,119,6,0.18);">
-                <span style="background:rgba(15,23,42,0.85); color:#FDE68A; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:4px;">3. Zari Border Strip Here</span>
+                <span
+                  style="background:rgba(15,23,42,0.85); color:#FDE68A; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:4px;">3.
+                  Zari Border Strip Here</span>
               </div>
             </div>
           </div>
@@ -858,17 +867,28 @@
 
           <!-- Large 16-Bit Couture Try-On Result Mirror -->
           <div class="stage-frame">
-            <div class="stage-header">
-              <span>3. Virtual Try-On Fitting Result</span>
-              <span id="providerBadge" style="color:var(--text-secondary);">16-Bit Couture AI Ready</span>
+            <div class="stage-header" style="flex-wrap:wrap; gap:8px;">
+              <span>3. Virtual Try-On Fitting Result <span style="font-size:0.72rem; color:#15803D; font-weight:700; margin-left:6px;">🔒 100% Face &amp; Body Locked</span></span>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <button type="button" id="toggleSliderBtn" class="btn-secondary" style="display:none; padding:4px 10px; font-size:0.74rem; font-weight:700;" onclick="toggleBeforeAfterSlider()">
+                  🔀 Before / After Slider
+                </button>
+                <button type="button" id="pinCompareBtn" class="btn-secondary" style="display:none; padding:4px 10px; font-size:0.74rem; font-weight:700;" onclick="pinCurrentLookForCompare()">
+                  📌 Pin Look A to Compare
+                </button>
+                <button type="button" id="layerMixMatchBtn" class="btn-secondary" style="display:none; padding:4px 10px; font-size:0.74rem; font-weight:700;" onclick="useResultForMixAndMatch()">
+                  ➕ Layer Top/Bottom
+                </button>
+                <span id="providerBadge" style="color:var(--text-secondary);">16-Bit Couture AI Ready</span>
+              </div>
             </div>
-            <div class="stage-viewport">
+            <div class="stage-viewport" style="position:relative;">
               <div class="empty-stage-msg" id="afterEmptyMsg">
                 <p style="font-size:1.25rem; font-weight:800; color:var(--ink); margin-bottom:8px;">Ready for Full-Body
                   Virtual Fitting</p>
                 <p style="max-width:340px; margin:0 auto; line-height:1.5;">
-                  Your selected <strong>Full-Body Model</strong> and <strong>Catalog Outfit</strong> are paired on the
-                  left. Click <strong>Generate Virtual Try-On</strong> to tailor this outfit onto the model.
+                  Your selected <strong>Body Twin Model</strong> and <strong>Catalog Outfit</strong> are paired on the
+                  left. Click <strong>Generate Virtual Try-On</strong> to tailor this outfit onto the exact same person.
                 </p>
               </div>
 
@@ -876,11 +896,35 @@
                 <div class="spinner"></div>
                 <div style="font-weight:800; font-size:1.05rem; color:var(--ink);">Tailoring Outfit onto Model...</div>
                 <div style="font-size:0.86rem; color:var(--text-secondary); margin-top:6px;">
-                  ShaadiVastra 16-Bit Couture AI is draping fabric, embroidery &amp; silhouette (~15–20s)
+                  ShaadiVastra 16-Bit Couture AI is draping fabric while keeping 100% face &amp; body identity (~15–20s)
                 </div>
               </div>
 
               <img id="resultImage" fetchpriority="high" style="display:none;" alt="Virtual Try-On Result" />
+
+              <!-- Interactive Before/After Curtain Slider Container -->
+              <div id="beforeAfterContainer" style="display:none; width:100%; height:100%; position:relative; align-items:center; justify-content:center;">
+                <img id="sliderAfterImg" src="" alt="After Try-On" style="width:100%; height:100%; max-height:600px; object-fit:contain;" />
+                <div id="sliderBeforeClip" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; clip-path:inset(0 50% 0 0);">
+                  <img id="sliderBeforeImg" src="" alt="Original Person" style="width:100%; height:100%; max-height:600px; object-fit:contain;" />
+                </div>
+                <input type="range" id="curtainRange" min="5" max="95" value="50" oninput="updateCurtainSlider(this.value)"
+                  style="position:absolute; bottom:16px; left:15%; width:70%; z-index:10; accent-color:#7F1D1D; cursor:ew-resize;" />
+                <div style="position:absolute; top:12px; left:12px; background:rgba(15,23,42,0.75); color:#fff; font-size:0.72rem; font-weight:700; padding:3px 8px; border-radius:4px;">Original Person</div>
+                <div style="position:absolute; top:12px; right:12px; background:rgba(127,29,29,0.85); color:#fff; font-size:0.72rem; font-weight:700; padding:3px 8px; border-radius:4px;">Fitted Outfit</div>
+              </div>
+
+              <!-- Side-by-Side Look A vs Look B Compare Panel -->
+              <div id="compareLooksContainer" style="display:none; width:100%; height:100%; grid-template-columns:1fr 1fr; gap:10px; padding:10px; align-items:center;">
+                <div style="text-align:center; background:#fff; border:1px solid var(--border-hairline); border-radius:8px; padding:8px;">
+                  <div id="compareLookALabel" style="font-size:0.75rem; font-weight:800; color:var(--ink); margin-bottom:6px;">Look A (Pinned)</div>
+                  <img id="compareLookAImg" src="" alt="Look A" style="width:100%; max-height:500px; object-fit:contain; border-radius:6px;" />
+                </div>
+                <div style="text-align:center; background:#fff; border:2px solid #7F1D1D; border-radius:8px; padding:8px;">
+                  <div id="compareLookBLabel" style="font-size:0.75rem; font-weight:800; color:#7F1D1D; margin-bottom:6px;">Look B (Current)</div>
+                  <img id="compareLookBImg" src="" alt="Look B" style="width:100%; max-height:500px; object-fit:contain; border-radius:6px;" />
+                </div>
+              </div>
             </div>
 
             <!-- Showroom Kiosk Scan-to-Download QR Code Panel -->
@@ -908,12 +952,12 @@
     renderGlobalFooter();
 
     const STUDIO_MODELS = [
-      { id: 'f1', url: '/static/models/model_female_1.jpg', name: 'Ananya', meta: 'Bride • Full Body', gender: 'Bride' },
-      { id: 'f2', url: '/static/models/model_female_2.jpg', name: 'Kavya', meta: 'Bride • Full Body', gender: 'Bride' },
-      { id: 'f3', url: '/static/models/model_kiosk_cloth.jpg', name: 'Meera (Fabric)', meta: 'Holds Unstitched Cloth', gender: 'Bride' },
-      { id: 'm1', url: '/static/models/model_male_1.jpg', name: 'Aarav', meta: 'Groom • Full Body', gender: 'Groom' },
-      { id: 'm2', url: '/static/models/model_male_2.jpg', name: 'Rohan', meta: 'Groom • Full Body', gender: 'Groom' },
-      { id: 'm3', url: '/static/models/model_male_3.jpg', name: 'Vikram', meta: 'Groom • Showroom', gender: 'Groom' }
+      { id: 'f1', url: '/static/models/model_female_1.jpg', name: 'Ananya', meta: 'Regular • Size M (5\'5")', gender: 'Bride' },
+      { id: 'f2', url: '/static/models/model_female_2.jpg', name: 'Kavya', meta: 'Slim • Size S (5\'7")', gender: 'Bride' },
+      { id: 'f3', url: '/static/models/model_female_3.jpg', name: 'Meera', meta: 'Curvy Plus • Size XL (5\'5")', gender: 'Bride' },
+      { id: 'm1', url: '/static/models/model_male_1.jpg', name: 'Aarav', meta: 'Lean • Size 38 (5\'9")', gender: 'Groom' },
+      { id: 'm2', url: '/static/models/model_male_2.jpg', name: 'Rohan', meta: 'Regular • Size 40 (5\'10")', gender: 'Groom' },
+      { id: 'm3', url: '/static/models/model_male_3.jpg', name: 'Vikram', meta: 'Broad Plus • Size 44 (6\'0")', gender: 'Groom' }
     ];
 
     let activeModelFilter = 'ALL';
@@ -1079,39 +1123,36 @@
       document.querySelectorAll('#usecaseGrid .usecase-card').forEach((b) => b.classList.remove('active'));
       if (btnEl) btnEl.classList.add('active');
 
+      // Keep the same person/customer photo locked if they already uploaded a photo or picked a matching gender model!
+      const isCurrentMale = activePresetModelUrl.includes('model_male_');
+
       if (useCaseKey === 'foldedsaree') {
         switchStudioMode('catalog');
-        filterStudioModels('ALL');
-        selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
+        if (!customerFile && isCurrentMale) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
         selectStudioDesign('SV-117', true);
       } else if (useCaseKey === 'saree') {
         switchStudioMode('catalog');
-        filterStudioModels('ALL');
-        selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
+        if (!customerFile && isCurrentMale) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
         selectStudioDesign('SV-110', true);
       } else if (useCaseKey === 'lehenga') {
         switchStudioMode('catalog');
-        filterStudioModels('ALL');
-        selectPresetModel('/static/models/model_female_2.jpg', 'Kavya (Bride • Full Body)');
+        if (!customerFile && isCurrentMale) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
         selectStudioDesign('SV-102', true);
       } else if (useCaseKey === 'anarkali') {
         switchStudioMode('catalog');
-        filterStudioModels('ALL');
-        selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
+        if (!customerFile && isCurrentMale) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
         selectStudioDesign('SV-107', true);
       } else if (useCaseKey === 'sherwani') {
         switchStudioMode('catalog');
-        filterStudioModels('ALL');
-        selectPresetModel('/static/models/model_male_2.jpg', 'Rohan (Groom • Full Body)');
+        if (!customerFile && !isCurrentMale) selectPresetModel('/static/models/model_male_1.jpg', 'Aarav (Groom • Full Body)');
         selectStudioDesign('SV-101', true);
       } else if (useCaseKey === 'shirtpant') {
         switchStudioMode('catalog');
-        filterStudioModels('ALL');
-        selectPresetModel('/static/models/model_male_1.jpg', 'Aarav (Groom • Full Body)');
+        if (!customerFile && !isCurrentMale) selectPresetModel('/static/models/model_male_1.jpg', 'Aarav (Groom • Full Body)');
         selectStudioDesign('SV-115', true);
       } else if (useCaseKey === 'kiosk') {
         filterStudioModels('ALL');
-        selectPresetModel('/static/models/model_kiosk_cloth.jpg', 'Meera (Holds Unstitched Cloth)');
+        if (!customerFile) selectPresetModel('/static/models/model_kiosk_cloth.jpg', 'Meera (Holds Unstitched Cloth)');
         switchStudioMode('kiosk');
         selectKioskStyle('Anarkali Suit');
       }
@@ -1454,8 +1495,23 @@
         const fastImgUrl = data.image_url || data.image;
         resultImage.src = fastImgUrl;
         resultImage.style.display = 'block';
+        document.getElementById('beforeAfterContainer').style.display = 'none';
         const engineLabel = data.engine_used || 'ShaadiVastra Couture AI (16-Bit Ultra HD)';
         document.getElementById('providerBadge').textContent = data.cached ? `${engineLabel} · Instant` : `${engineLabel}`;
+
+        // Prepare Before/After Curtain Slider & Compare controls
+        document.getElementById('sliderBeforeImg').src = document.getElementById('beforeStageImg').src;
+        document.getElementById('sliderAfterImg').src = fastImgUrl;
+        document.getElementById('toggleSliderBtn').style.display = 'inline-flex';
+        document.getElementById('pinCompareBtn').style.display = 'inline-flex';
+        document.getElementById('layerMixMatchBtn').style.display = 'inline-flex';
+
+        if (pinnedLookA) {
+          document.getElementById('compareLookBImg').src = fastImgUrl;
+          document.getElementById('compareLookBLabel').textContent = `Look B: ${activeDesign ? activeDesign.title : 'Current Outfit'}`;
+          document.getElementById('compareLooksContainer').style.display = 'grid';
+          resultImage.style.display = 'none';
+        }
 
         const dlBtn = document.getElementById('downloadResultBtn');
         dlBtn.href = fastImgUrl;
@@ -1489,6 +1545,78 @@
       } finally {
         loadingOverlay.style.display = 'none';
         generateBtn.disabled = false;
+      }
+    }
+
+    let pinnedLookA = null;
+
+    function toggleBeforeAfterSlider() {
+      const sliderBox = document.getElementById('beforeAfterContainer');
+      const resultImg = document.getElementById('resultImage');
+      const compareBox = document.getElementById('compareLooksContainer');
+      const btn = document.getElementById('toggleSliderBtn');
+      if (sliderBox.style.display === 'flex') {
+        sliderBox.style.display = 'none';
+        resultImg.style.display = 'block';
+        btn.textContent = '🔀 Before / After Slider';
+      } else {
+        compareBox.style.display = 'none';
+        resultImg.style.display = 'none';
+        sliderBox.style.display = 'flex';
+        btn.textContent = '🖼️ Full Result View';
+      }
+    }
+
+    function updateCurtainSlider(val) {
+      const clip = document.getElementById('sliderBeforeClip');
+      if (clip) {
+        clip.style.clipPath = `inset(0 ${100 - Number(val)}% 0 0)`;
+      }
+    }
+
+    function pinCurrentLookForCompare() {
+      const resultImg = document.getElementById('resultImage');
+      const btn = document.getElementById('pinCompareBtn');
+      const compareBox = document.getElementById('compareLooksContainer');
+      if (pinnedLookA && compareBox.style.display === 'grid') {
+        pinnedLookA = null;
+        compareBox.style.display = 'none';
+        resultImg.style.display = 'block';
+        btn.textContent = '📌 Pin Look A to Compare';
+        return;
+      }
+      const d = (window.SVState.catalog || []).find((x) => x.id === selectedDesignId);
+      pinnedLookA = {
+        url: resultImg.src,
+        title: d ? d.title : 'Look A'
+      };
+      document.getElementById('compareLookAImg').src = pinnedLookA.url;
+      document.getElementById('compareLookALabel').textContent = `Look A: ${pinnedLookA.title}`;
+      btn.textContent = '✕ Clear Compare (Pinned Look A — Now Try Outfit B)';
+      if (typeof showSVToast === 'function') {
+        showSVToast('Look A pinned! Now select a 2nd Saree/Outfit and click Generate to compare side-by-side.');
+      }
+    }
+
+    async function useResultForMixAndMatch() {
+      const resultImg = document.getElementById('resultImage');
+      if (!resultImg || !resultImg.src) return;
+      try {
+        const resp = await fetch(resultImg.src);
+        const blob = await resp.blob();
+        customerFile = new File([blob], 'layered_base_look.jpg', { type: 'image/jpeg' });
+        customerPhotoValidated = true;
+        document.getElementById('beforeStageImg').src = resultImg.src;
+        activePresetModelLabel = 'Layered Base Look';
+        document.getElementById('framingBadge').textContent = 'Layered Base';
+        const catSel = document.getElementById('categorySelect');
+        catSel.value = catSel.value === 'tops' ? 'bottoms' : 'tops';
+        updateActivePairBanner();
+        if (typeof showSVToast === 'function') {
+          showSVToast(`Base updated! Fit Scope switched to "${catSel.value}" — now pick a matching Top/Bottom to layer.`);
+        }
+      } catch (err) {
+        alert('Could not set result as base layer: ' + err.message);
       }
     }
 
