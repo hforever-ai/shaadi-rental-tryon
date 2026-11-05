@@ -520,20 +520,20 @@
           test immediately</span>
       </div>
       <div class="usecase-grid" id="usecaseGrid">
+        <button type="button" class="usecase-card" onclick="applyUseCase('foldedsaree', this)">
+          <span class="usecase-tag">Use Case 1 • Unopened Packet</span>
+          <span class="usecase-name">Folded Saree &rarr; Full Drape</span>
+          <span class="usecase-sub">3-Stage Unfold: Folded Cloth to 5.5m Saree</span>
+        </button>
         <button type="button" class="usecase-card" onclick="applyUseCase('saree', this)">
-          <span class="usecase-tag">Use Case 1 • Women Saree</span>
+          <span class="usecase-tag">Use Case 2 • Women Saree</span>
           <span class="usecase-name">Kanjeevaram Silk Saree</span>
           <span class="usecase-sub">Full-Body Bride + Crimson Gold Saree</span>
         </button>
         <button type="button" class="usecase-card active" onclick="applyUseCase('lehenga', this)">
-          <span class="usecase-tag">Use Case 2 • Bridal Couture</span>
+          <span class="usecase-tag">Use Case 3 • Bridal Couture</span>
           <span class="usecase-name">Crimson Zardosi Lehenga</span>
           <span class="usecase-sub">Full-Body Bride + Banarasi Lehenga</span>
-        </button>
-        <button type="button" class="usecase-card" onclick="applyUseCase('anarkali', this)">
-          <span class="usecase-tag">Use Case 3 • Festive / Gown</span>
-          <span class="usecase-name">Marigold Mirror Anarkali</span>
-          <span class="usecase-sub">Full-Body Bride + Haldi Anarkali</span>
         </button>
         <button type="button" class="usecase-card" onclick="applyUseCase('sherwani', this)">
           <span class="usecase-tag">Use Case 4 • Men's Royal</span>
@@ -591,11 +591,15 @@
           <div id="kioskCountdown"
             style="display:none; position:absolute; inset:0; place-items:center; font-size:4rem; font-weight:900; color:#fff; text-shadow:0 4px 20px rgba(0,0,0,0.8); background:rgba(0,0,0,0.35); border-radius:10px;">
             5</div>
-          <div style="display:flex; gap:8px; margin-top:10px;">
-            <button type="button" class="btn-primary" style="flex:1; background:#0D9488; border-color:#0D9488;"
-              onclick="captureKioskWithCountdown()">Start 5s Timer &amp; Capture</button>
-            <button type="button" class="btn-secondary" style="color:#fff; border-color:rgba(255,255,255,0.3);"
-              onclick="closeLiveKioskCamera()">Cancel</button>
+          <div style="display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;">
+            <button type="button" class="btn-primary" style="flex:1; background:#0D9488; border-color:#0D9488; padding:8px 10px; font-size:0.78rem;"
+              onclick="capturePersonCameraInstant()">📸 Snap Now</button>
+            <button type="button" class="btn-primary" style="flex:1; background:#4F46E5; border-color:#4F46E5; padding:8px 10px; font-size:0.78rem;"
+              onclick="captureKioskWithCountdown()">⏱️ 5s Timer</button>
+            <button type="button" class="btn-secondary" style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
+              onclick="flipPersonCamera()">🔄 Flip</button>
+            <button type="button" class="btn-secondary" style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
+              onclick="closeLiveKioskCamera()">✕</button>
           </div>
         </div>
 
@@ -603,7 +607,7 @@
 
         <!-- Step 2: Outfit Selection (Catalog Browser vs Showroom Fabric-to-Dress) -->
         <div class="step-heading" style="margin-top:22px;">
-          <span class="step-label">2. Select Outfit from Catalog</span>
+          <span class="step-label">2. Select Outfit or Scan Folded Saree</span>
           <label
             style="font-size:0.75rem; font-weight:700; color:var(--text-secondary); display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
             <input type="checkbox" id="autoSyncGenderToggle" checked />
@@ -611,10 +615,46 @@
           </label>
         </div>
 
+        <!-- Direct Camera & Upload Bar for Folded / Unopened Saree or Any Dress -->
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+          <button type="button" class="btn-secondary" style="padding:9px 8px; font-size:0.78rem; font-weight:800; border-color:#7F1D1D; color:#7F1D1D; background:#FEF2F2;"
+            onclick="openFoldedSareeCamera()">
+            📷 Scan Folded Saree (Camera)
+          </button>
+          <div class="upload-zone" style="padding:8px;">
+            <input type="file" id="foldedSareeInput" accept="image/*" onchange="handleFoldedSareeUpload(event)" />
+            <div style="font-weight:700; font-size:0.78rem; color:var(--ink);">
+              + Upload Folded Saree / Dress
+            </div>
+          </div>
+        </div>
+
+        <div id="garmentCameraBox"
+          style="display:none; margin-bottom:12px; background:#0F172A; border-radius:10px; padding:12px; text-align:center; color:#fff; position:relative;">
+          <div style="font-size:0.76rem; font-weight:700; color:#FDE68A; margin-bottom:6px;">
+            📷 Point Camera at Folded / Unopened Saree (Keep Silk Body &amp; Zari Border Visible)
+          </div>
+          <div style="position:relative;">
+            <video id="garmentVideo" autoplay playsinline muted
+              style="width:100%; border-radius:8px; max-height:250px; object-fit:cover;"></video>
+            <div style="position:absolute; inset:14px; border:2px dashed rgba(253,230,138,0.85); border-radius:8px; pointer-events:none; display:flex; align-items:flex-end; justify-content:center; padding-bottom:6px;">
+              <span style="background:rgba(15,23,42,0.75); color:#FDE68A; font-size:0.7rem; font-weight:700; padding:2px 8px; border-radius:4px;">Zari Border Edge Here</span>
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; margin-top:10px;">
+            <button type="button" class="btn-primary" style="flex:1; background:#D97706; border-color:#D97706; padding:8px 10px; font-size:0.8rem;"
+              onclick="captureFoldedSareeSnapshot()">📸 Capture &amp; Auto-Unfold Saree</button>
+            <button type="button" class="btn-secondary" style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
+              onclick="flipGarmentCamera()">🔄 Flip</button>
+            <button type="button" class="btn-secondary" style="color:#fff; border-color:rgba(255,255,255,0.3); padding:8px 10px; font-size:0.78rem;"
+              onclick="closeFoldedSareeCamera()">✕</button>
+          </div>
+        </div>
+
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
           <button type="button" id="tabCatalogMode" class="btn-primary" style="padding:9px 8px; font-size:0.82rem;"
             onclick="switchStudioMode('catalog')">
-            👗 Studio Catalog (16 Outfits)
+            👗 Studio Catalog (17 Outfits)
           </button>
           <button type="button" id="tabKioskMode" class="btn-secondary" style="padding:9px 8px; font-size:0.82rem;"
             onclick="switchStudioMode('kiosk')">
@@ -626,8 +666,8 @@
           <!-- Category Filter Pills inside Studio -->
           <div class="catalog-filter-pills" id="studioCatalogPills">
             <button type="button" class="cat-pill active" onclick="setStudioCatalogFilter('ALL', this)">All
-              (16)</button>
-            <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Saree', this)">Sarees</button>
+              (17)</button>
+            <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Saree', this)">Sarees (incl. Folded)</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Lehenga', this)">Lehengas</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Anarkali_Gown', this)">Anarkali
               &amp; Gown</button>
@@ -716,6 +756,7 @@
               <label class="control-label" for="garmentPhotoType">Garment Photo Type</label>
               <select id="garmentPhotoType" class="select-input">
                 <option value="model">Full-Body Model Photo</option>
+                <option value="folded-saree">Folded / Unopened Saree (3-Stage Auto-Unfold)</option>
                 <option value="flat-lay">Catalog Flat-Lay</option>
               </select>
             </div>
@@ -990,8 +1031,9 @@
       document.getElementById('selectedDesignTitle').textContent = d.title;
       document.getElementById('selectedDesignMeta').textContent =
         `₹${d.rent_price.toLocaleString('en-IN')} Rent · MRP ₹${d.mrp.toLocaleString('en-IN')}`;
-      document.getElementById('outfitStageBadge').textContent = d.garment_type || d.gender;
+      document.getElementById('outfitStageBadge').textContent = d.badge === 'Folded Saree (Unopened)' ? 'Folded Packet' : (d.garment_type || d.gender);
       document.getElementById('categorySelect').value = d.vton_category || 'one-pieces';
+      document.getElementById('garmentPhotoType').value = d.garment_photo_type || 'model';
 
       const autoSync = document.getElementById('autoSyncGenderToggle');
       if (!skipAutoModelSync && !customerFile && (!autoSync || autoSync.checked)) {
@@ -1018,7 +1060,12 @@
       document.querySelectorAll('#usecaseGrid .usecase-card').forEach((b) => b.classList.remove('active'));
       if (btnEl) btnEl.classList.add('active');
 
-      if (useCaseKey === 'saree') {
+      if (useCaseKey === 'foldedsaree') {
+        switchStudioMode('catalog');
+        filterStudioModels('ALL');
+        selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
+        selectStudioDesign('SV-117', true);
+      } else if (useCaseKey === 'saree') {
         switchStudioMode('catalog');
         filterStudioModels('ALL');
         selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
@@ -1109,16 +1156,32 @@
       updateActivePairBanner();
     }
 
+    let personCameraFacing = 'user';
+    let garmentCameraFacing = 'environment';
+    let garmentMediaStream = null;
+
     async function openLiveKioskCamera() {
       const box = document.getElementById('kioskCameraBox');
       const video = document.getElementById('kioskVideo');
       try {
-        kioskMediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+        if (kioskMediaStream) {
+          kioskMediaStream.getTracks().forEach((t) => t.stop());
+        }
+        kioskMediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: personCameraFacing, width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false
+        });
         video.srcObject = kioskMediaStream;
+        video.style.transform = personCameraFacing === 'user' ? 'scaleX(-1)' : 'none';
         box.style.display = 'block';
       } catch (err) {
         alert('Camera access failed: ' + err.message);
       }
+    }
+
+    function flipPersonCamera() {
+      personCameraFacing = personCameraFacing === 'user' ? 'environment' : 'user';
+      openLiveKioskCamera();
     }
 
     function closeLiveKioskCamera() {
@@ -1128,6 +1191,31 @@
       }
       document.getElementById('kioskCameraBox').style.display = 'none';
       document.getElementById('kioskCountdown').style.display = 'none';
+    }
+
+    function _saveVideoFrameAsCustomer(video) {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 768;
+      canvas.height = video.videoHeight || 1024;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      document.getElementById('beforeStageImg').src = dataUrl;
+      activePresetModelLabel = 'Live Camera Capture';
+      document.getElementById('framingBadge').textContent = activePresetModelLabel;
+      canvas.toBlob((blob) => {
+        customerFile = new File([blob], 'person_camera.jpg', { type: 'image/jpeg' });
+        customerPhotoValidated = true;
+        document.getElementById('generateBtn').disabled = false;
+        renderModelPresetGrid();
+        updateActivePairBanner();
+        closeLiveKioskCamera();
+      }, 'image/jpeg', 0.92);
+    }
+
+    function capturePersonCameraInstant() {
+      const video = document.getElementById('kioskVideo');
+      _saveVideoFrameAsCustomer(video);
     }
 
     function captureKioskWithCountdown() {
@@ -1143,25 +1231,84 @@
         } else {
           clearInterval(timer);
           cd.style.display = 'none';
-          const canvas = document.createElement('canvas');
-          canvas.width = video.videoWidth || 768;
-          canvas.height = video.videoHeight || 1024;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-          document.getElementById('beforeStageImg').src = dataUrl;
-          activePresetModelLabel = 'Live Camera Capture';
-          document.getElementById('framingBadge').textContent = activePresetModelLabel;
-          canvas.toBlob((blob) => {
-            customerFile = new File([blob], 'kiosk_capture.jpg', { type: 'image/jpeg' });
-            customerPhotoValidated = true;
-            document.getElementById('generateBtn').disabled = false;
-            renderModelPresetGrid();
-            updateActivePairBanner();
-            closeLiveKioskCamera();
-          }, 'image/jpeg', 0.9);
+          _saveVideoFrameAsCustomer(video);
         }
       }, 1000);
+    }
+
+    async function openFoldedSareeCamera() {
+      const box = document.getElementById('garmentCameraBox');
+      const video = document.getElementById('garmentVideo');
+      try {
+        if (garmentMediaStream) {
+          garmentMediaStream.getTracks().forEach((t) => t.stop());
+        }
+        try {
+          garmentMediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: garmentCameraFacing }, width: { ideal: 1280 }, height: { ideal: 960 } },
+            audio: false
+          });
+        } catch (_) {
+          garmentMediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+        video.srcObject = garmentMediaStream;
+        box.style.display = 'block';
+      } catch (err) {
+        alert('Camera access failed: ' + err.message);
+      }
+    }
+
+    function flipGarmentCamera() {
+      garmentCameraFacing = garmentCameraFacing === 'environment' ? 'user' : 'environment';
+      openFoldedSareeCamera();
+    }
+
+    function closeFoldedSareeCamera() {
+      if (garmentMediaStream) {
+        garmentMediaStream.getTracks().forEach((t) => t.stop());
+        garmentMediaStream = null;
+      }
+      document.getElementById('garmentCameraBox').style.display = 'none';
+    }
+
+    function captureFoldedSareeSnapshot() {
+      const video = document.getElementById('garmentVideo');
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 768;
+      canvas.height = video.videoHeight || 1024;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      document.getElementById('selectedDesignThumb').src = dataUrl;
+      document.getElementById('selectedDesignTitle').textContent = 'Camera Folded Saree (Auto-Unfold)';
+      document.getElementById('selectedDesignMeta').textContent = '3-Stage Swatch + Border + Pleat Unfold';
+      document.getElementById('outfitStageBadge').textContent = 'Folded Saree';
+      document.getElementById('garmentPhotoType').value = 'folded-saree';
+      document.getElementById('categorySelect').value = 'one-pieces';
+      switchStudioMode('catalog');
+      canvas.toBlob((blob) => {
+        customGarmentFile = new File([blob], 'folded_saree_camera.jpg', { type: 'image/jpeg' });
+        updateActivePairBanner();
+        closeFoldedSareeCamera();
+      }, 'image/jpeg', 0.92);
+    }
+
+    function handleFoldedSareeUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      customGarmentFile = file;
+      document.getElementById('garmentPhotoType').value = 'folded-saree';
+      document.getElementById('categorySelect').value = 'one-pieces';
+      switchStudioMode('catalog');
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('selectedDesignThumb').src = e.target.result;
+        document.getElementById('selectedDesignTitle').textContent = `Folded Saree / Outfit (${file.name})`;
+        document.getElementById('selectedDesignMeta').textContent = '3-Stage Auto-Unfold & Full Drape';
+        document.getElementById('outfitStageBadge').textContent = 'Folded Saree';
+        updateActivePairBanner();
+      };
+      reader.readAsDataURL(file);
     }
 
     async function handleCustomerUpload(event) {

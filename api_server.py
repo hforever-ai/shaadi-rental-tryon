@@ -497,6 +497,17 @@ async def virtual_tryon(
         elif not is_kiosk_single_image:
             raise HTTPException(status_code=400, detail="At least one garment image, catalog design, or Kiosk style is required")
 
+        # 3-Stage Folded (Unopened) Saree Pipeline:
+        # Stage 1 (Swatch & Border Split) + Stage 2 (3D Pleat & Zari Border UV Unfolding) -> Stage 3 (16-Bit VTON)
+        if len(images_list) > 1 and (
+            garment_photo_type == "folded-saree"
+            or (preset_design_id and preset_design_id.strip() == "SV-117")
+        ):
+            from saree_unfolder import unfold_saree_to_draped_reference
+            images_list[1], _ = unfold_saree_to_draped_reference(images_list[1])
+            garment_photo_type = "model"
+            effective_category = "one-pieces"
+
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
         # Check fast VTON result cache first (< 10ms instant response on repeat model + garment pair)
@@ -1172,6 +1183,29 @@ SHAADI_CATALOG = [
         "available": True,
         "badge": "Royal Saree",
         "image_url": "/static/catalog/SV-114.jpg",
+    },
+    {
+        "id": "SV-117",
+        "title": "Unopened Folded Peacock-Blue Zari Saree (Counter Packet)",
+        "designer": "Kanchipuram Showroom Counter Sample",
+        "collection": "Banarasi & Kanjeevaram Sarees",
+        "garment_type": "Saree",
+        "gender": "Bride",
+        "occasion": "Bridal & Muhurtham",
+        "vton_category": "one-pieces",
+        "garment_photo_type": "folded-saree",
+        "rent_price": 3499,
+        "mrp": 56000,
+        "deposit": 3800,
+        "fabric": "Folded Unopened Peacock Silk with Gold Coin Buti",
+        "embroidery": "4-Inch Temple Gold Zari Border (3-Stage Auto-Unfold)",
+        "includes": ["Unopened 5.5m Saree Packet", "Auto-Unfolded Pallu & Pleats", "Matching Silk Blouse"],
+        "sizes": ["Free Size (3-Stage Auto-Unfold & Drape)"],
+        "rating": 5.0,
+        "reviews": 94,
+        "available": True,
+        "badge": "Folded Saree (Unopened)",
+        "image_url": "/static/catalog/SV-117.jpg",
     },
     {
         "id": "SV-106",
