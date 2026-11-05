@@ -1,93 +1,165 @@
 """
-ShaadiVastra — Diverse "Body Twin" Studio Model Registry (Women • Men • Kids)
-=============================================================================
-Mirrors enterprise Indian VTON standards (Myntra, Veesual, Manyavar/Mohey):
-  - Women Body Twins: Slim/Petite (S), Regular/Medium (M), Curvy/Plus-Size (XL)
-  - Men Body Twins: Lean/Slim (38), Regular/Classic (40), Broad/Plus-Size (44)
-  - Kids Body Twins: Diya (Kid Girl • 8 Yrs), Aarav Jr. (Kid Boy • 8 Yrs)
+ShaadiVastra — 100% Full-Body Head-to-Toe Studio Model Registry (Women • Men • Kids)
+====================================================================================
+Organized into 3 Separate Full-Body Model Areas (Zero Half-Body / Zero Jewellery Clutter):
+  1. Women's Full-Body Models (4 Distinct Types):
+     - `f4` Priya: Full-Body Saree & Lehenga Drape Base (Size M • 5'6") — Plain blouse & ankle-length drape skirt
+     - `f1` Ananya: Full-Body Salwar & Kurta Base (Size M • 5'5") — Plain cream kurta & straight trousers
+     - `f2` Kavya: Full-Body Tall Slim Gown/Lehenga Base (Size S • 5'7") — Fitted sleeveless top & tailored trousers
+     - `f3` Meera: Full-Body Curvy Plus-Size Base (Size XL • 5'5") — Plain ivory kurta & straight trousers
+  2. Men's Full-Body Models (4 Distinct Types):
+     - `m2` Rohan: Full-Body Sherwani & Kurta Base (Size 40 • 5'10") — Plain cream kurta & dhoti/pajama
+     - `m1` Aarav: Full-Body Formal Shirt & Bandhgala Base (Size 38 • 5'9") — Crisp white shirt & navy trousers
+     - `m3` Vikram: Full-Body Broad Plus-Size Base (Size 44 • 6'0") — Sand-beige mandarin shirt & dark trousers
+     - `m4` Kabir: Full-Body Clean-Shaven Suit/Casual Base (Size 40 • 5'11") — Fitted ivory crew tee & beige chinos
+  3. Kids' Full-Body Models (3 Distinct Types):
+     - `k1` Diya: Full-Body Kid Girl Kurta Base (8 Yrs • 4'2") — Plain cream kurta-salwar
+     - `k3` Myra: Full-Body Girl Saree & Lehenga Skirt Base (11 Yrs • 4'8") — Plain cream top & flared ankle skirt
+     - `k2` Aarav Jr.: Full-Body Kid Boy Kurta Base (8 Yrs • 4'3") — Plain cream kurta-pajama
 """
 
 from typing import Dict, Any, List, Optional
 
 BODY_TWIN_MODELS: List[Dict[str, Any]] = [
+    # =========================================================================
+    # AREA 1: WOMEN'S FULL-BODY STUDIO MODELS (4 Distinct Head-to-Toe Models)
+    # =========================================================================
+    {
+        "id": "f4",
+        "name": "Priya",
+        "gender": "Bride",
+        "model_area": "Women",
+        "body_type": "Saree & Lehenga Base",
+        "garment_focus": "Best for Sarees & Lehengas",
+        "size": "M",
+        "height": "5'6\"",
+        "meta": "Full-Body Saree Base • Size M (5'6\")",
+        "url": "/static/models/model_female_4.jpg",
+    },
     {
         "id": "f1",
         "name": "Ananya",
         "gender": "Bride",
-        "body_type": "Regular",
+        "model_area": "Women",
+        "body_type": "Regular Ethnic Base",
+        "garment_focus": "Best for Salwar, Anarkali & Saree",
         "size": "M",
         "height": "5'5\"",
-        "meta": "Regular • Size M (5'5\")",
+        "meta": "Full-Body Regular • Size M (5'5\")",
         "url": "/static/models/model_female_1.jpg",
     },
     {
         "id": "f2",
         "name": "Kavya",
         "gender": "Bride",
-        "body_type": "Slim",
+        "model_area": "Women",
+        "body_type": "Tall Slim Base",
+        "garment_focus": "Best for Gowns, Lehengas & Sarees",
         "size": "S",
         "height": "5'7\"",
-        "meta": "Slim • Size S (5'7\")",
+        "meta": "Full-Body Slim • Size S (5'7\")",
         "url": "/static/models/model_female_2.jpg",
     },
     {
         "id": "f3",
         "name": "Meera",
         "gender": "Bride",
-        "body_type": "Curvy Plus",
+        "model_area": "Women",
+        "body_type": "Curvy Plus Base",
+        "garment_focus": "Best for Plus-Size Saree & Salwar",
         "size": "XL",
         "height": "5'5\"",
-        "meta": "Curvy Plus • Size XL (5'5\")",
+        "meta": "Full-Body Curvy Plus • Size XL (5'5\")",
         "url": "/static/models/model_female_3.jpg",
+    },
+    # =========================================================================
+    # AREA 2: MEN'S FULL-BODY STUDIO MODELS (4 Distinct Head-to-Toe Models)
+    # =========================================================================
+    {
+        "id": "m2",
+        "name": "Rohan",
+        "gender": "Groom",
+        "model_area": "Men",
+        "body_type": "Ethnic Kurta Base",
+        "garment_focus": "Best for Sherwani & Kurta Sets",
+        "size": "40",
+        "height": "5'10\"",
+        "meta": "Full-Body Ethnic • Size 40 (5'10\")",
+        "url": "/static/models/model_male_2.jpg",
     },
     {
         "id": "m1",
         "name": "Aarav",
         "gender": "Groom",
-        "body_type": "Lean",
+        "model_area": "Men",
+        "body_type": "Lean Formal Base",
+        "garment_focus": "Best for Shirt-Pant, Suit & Bandhgala",
         "size": "38",
         "height": "5'9\"",
-        "meta": "Lean • Size 38 (5'9\")",
+        "meta": "Full-Body Lean • Size 38 (5'9\")",
         "url": "/static/models/model_male_1.jpg",
-    },
-    {
-        "id": "m2",
-        "name": "Rohan",
-        "gender": "Groom",
-        "body_type": "Regular",
-        "size": "40",
-        "height": "5'10\"",
-        "meta": "Regular • Size 40 (5'10\")",
-        "url": "/static/models/model_male_2.jpg",
     },
     {
         "id": "m3",
         "name": "Vikram",
         "gender": "Groom",
-        "body_type": "Broad Plus",
+        "model_area": "Men",
+        "body_type": "Broad Plus Base",
+        "garment_focus": "Best for Plus-Size Sherwani & Suits",
         "size": "44",
         "height": "6'0\"",
-        "meta": "Broad Plus • Size 44 (6'0\")",
+        "meta": "Full-Body Broad • Size 44 (6'0\")",
         "url": "/static/models/model_male_3.jpg",
     },
     {
+        "id": "m4",
+        "name": "Kabir",
+        "gender": "Groom",
+        "model_area": "Men",
+        "body_type": "Classic Tailored Base",
+        "garment_focus": "Best for Tuxedo, Shirt & Kurta",
+        "size": "40",
+        "height": "5'11\"",
+        "meta": "Full-Body Classic • Size 40 (5'11\")",
+        "url": "/static/models/model_male_4.jpg",
+    },
+    # =========================================================================
+    # AREA 3: KIDS' FULL-BODY STUDIO MODELS (3 Distinct Head-to-Toe Models)
+    # =========================================================================
+    {
         "id": "k1",
-        "name": "Diya (Kid)",
+        "name": "Diya (Kid Girl)",
         "gender": "Bride",
-        "body_type": "Kids Girl",
+        "model_area": "Kids",
+        "body_type": "Kids Girl Kurta Base",
+        "garment_focus": "Best for Kids Pattu & Salwar",
         "size": "8 Yrs",
         "height": "4'2\"",
-        "meta": "Kid Girl • 8 Yrs (Pattu/Lehenga)",
+        "meta": "Full-Body Girl • 8 Yrs (4'2\")",
         "url": "/static/models/model_kid_girl_1.jpg",
     },
     {
+        "id": "k3",
+        "name": "Myra (Pre-Teen Girl)",
+        "gender": "Bride",
+        "model_area": "Kids",
+        "body_type": "Kids Skirt & Lehenga Base",
+        "garment_focus": "Best for Kids Lehenga & Saree",
+        "size": "11 Yrs",
+        "height": "4'8\"",
+        "meta": "Full-Body Girl • 11 Yrs (4'8\")",
+        "url": "/static/models/model_kid_girl_2.jpg",
+    },
+    {
         "id": "k2",
-        "name": "Aarav Jr.",
+        "name": "Aarav Jr. (Kid Boy)",
         "gender": "Groom",
-        "body_type": "Kids Boy",
+        "model_area": "Kids",
+        "body_type": "Kids Boy Kurta Base",
+        "garment_focus": "Best for Kids Kurta & Sherwani",
         "size": "8 Yrs",
         "height": "4'3\"",
-        "meta": "Kid Boy • 8 Yrs (Kurta/Sherwani)",
+        "meta": "Full-Body Boy • 8 Yrs (4'3\")",
         "url": "/static/models/model_kid_boy_1.jpg",
     },
 ]

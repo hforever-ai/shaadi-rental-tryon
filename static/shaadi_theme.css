@@ -287,9 +287,9 @@ article.dress-card.selected-for-tryon {
 article.dress-card > img {
   width: 100%;
   aspect-ratio: 3 / 4;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
-  background: var(--bg-ivory);
+  background: #EFECE6;
 }
 
 .card-floating-badges {
@@ -497,7 +497,8 @@ dialog::backdrop {
 .inspect-img {
   width: 100%;
   aspect-ratio: 3 / 4;
-  object-fit: cover;
+  object-fit: contain;
+  background: #EFECE6;
   border-radius: var(--radius-btn);
   border: 1px solid var(--border-hairline);
 }

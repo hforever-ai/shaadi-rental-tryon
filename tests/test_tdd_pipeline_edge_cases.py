@@ -213,14 +213,14 @@ def test_5_distinct_cache_keys_for_different_folded_sarees_and_accessories():
 
 
 def test_6_fastapi_endpoints_and_registries():
-    """Verify `/api/v1/catalog` (22 items incl. Kids & Packets), `/api/v1/body-twins` (8 models incl. Kids), and `/api/v1/validate-photo`."""
+    """Verify `/api/v1/catalog` (24 items incl. 6 Sarees, Kids & Packets), `/api/v1/body-twins` (11 full-body models across 3 areas), and `/api/v1/validate-photo`."""
     r_cat = client.get("/api/v1/catalog")
     assert r_cat.status_code == 200
-    assert r_cat.json()["total"] == 22
+    assert r_cat.json()["total"] == 24
 
     r_twins = client.get("/api/v1/body-twins")
     assert r_twins.status_code == 200
-    assert r_twins.json()["total"] == 8
+    assert r_twins.json()["total"] == 11
 
 
 def test_7_custom_uploaded_human_dress_with_folded_saree_flag_not_warped():
@@ -443,18 +443,21 @@ def test_17_regional_indian_saree_drape_styles():
     assert float(np.abs(nivi_arr - ben_arr).mean()) > 0.3, "Bengali Athpourey looks identical to Nivi!"
 
 
-def test_18_kids_models_and_22_item_catalog():
+def test_18_kids_models_and_24_item_catalog():
     """
     KIDS ETHNIC WEAR & FULL INDIAN CATALOG TEST:
-    Verify Kids Girl (`model_kid_girl_1.jpg`, `SV-121` Pattu Pavadai) and Kids Boy (`model_kid_boy_1.jpg`, `SV-122` Angrakha Kurta)
+    Verify Kids Girl (`model_kid_girl_1.jpg`, `model_kid_girl_2.jpg`, `SV-121` Pattu Pavadai)
+    and Kids Boy (`model_kid_boy_1.jpg`, `SV-122` Angrakha Kurta)
     pass Step 1 Guardrail validation and Step 4 Face Identity Lock cleanly.
     """
     kid_girl = Image.open("static/models/model_kid_girl_1.jpg").convert("RGB")
+    kid_girl_2 = Image.open("static/models/model_kid_girl_2.jpg").convert("RGB")
     kid_boy = Image.open("static/models/model_kid_boy_1.jpg").convert("RGB")
     pattu = Image.open("static/catalog/SV-121.jpg").convert("RGB")
     angrakha = Image.open("static/catalog/SV-122.jpg").convert("RGB")
 
     assert validate_customer_photo(kid_girl)["valid"] is True
+    assert validate_customer_photo(kid_girl_2)["valid"] is True
     assert validate_customer_photo(kid_boy)["valid"] is True
     assert validate_garment_photo(pattu)["valid"] is True
     assert validate_garment_photo(angrakha)["valid"] is True
@@ -462,4 +465,45 @@ def test_18_kids_models_and_22_item_catalog():
     # Verify Step 4 Face Identity Lock preserves Kid Girl's face cleanly
     locked_kid = preserve_person_identity(kid_girl, pattu)
     assert locked_kid.size == (768, 1024)
+
+
+def test_19_three_separate_full_body_model_areas_and_zero_duplicates():
+    """
+    100% FULL-BODY 3-AREA MODEL & SAREE TEST:
+    Verify:
+    1) All 11 full-body models across 3 areas (`Women`: 4, `Men`: 4, `Kids`: 3) exist on disk,
+       have 3:4 portrait dimensions (`768x1024`), and are 100% unique (no duplicate image files).
+    2) All 24 catalog items (including 6 sarees `SV-110`, `SV-113`, `SV-114`, `SV-117`, `SV-123`, `SV-124`)
+       exist on disk and have 3:4 portrait dimensions (`768x1024`).
+    """
+    import hashlib
+    from core.catalog.body_twins_registry import BODY_TWIN_MODELS
+    from core.catalog.outfits_registry import SHAADI_CATALOG
+
+    assert len(BODY_TWIN_MODELS) == 11
+    women_models = [m for m in BODY_TWIN_MODELS if m["model_area"] == "Women"]
+    men_models = [m for m in BODY_TWIN_MODELS if m["model_area"] == "Men"]
+    kids_models = [m for m in BODY_TWIN_MODELS if m["model_area"] == "Kids"]
+    assert len(women_models) == 4
+    assert len(men_models) == 4
+    assert len(kids_models) == 3
+
+    seen_hashes = set()
+    for m in BODY_TWIN_MODELS:
+        rel_path = m["url"].lstrip("/")
+        img = Image.open(rel_path).convert("RGB")
+        assert img.size == (768, 1024), f"Model {m['id']} ({rel_path}) is not 768x1024: {img.size}"
+        with open(rel_path, "rb") as f:
+            digest = hashlib.md5(f.read()).hexdigest()
+        assert digest not in seen_hashes, f"Duplicate model image detected for {m['id']} ({rel_path})!"
+        seen_hashes.add(digest)
+
+    assert len(SHAADI_CATALOG) == 24
+    sarees = [d for d in SHAADI_CATALOG if d["garment_type"] == "Saree"]
+    assert len(sarees) == 6
+    for d in SHAADI_CATALOG:
+        rel_path = d["image_url"].lstrip("/")
+        img = Image.open(rel_path).convert("RGB")
+        assert img.size == (768, 1024), f"Catalog outfit {d['id']} ({rel_path}) is not 768x1024: {img.size}"
+
 

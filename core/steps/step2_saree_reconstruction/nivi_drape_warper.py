@@ -117,7 +117,9 @@ def unfold_saree_to_draped_reference(
     border_rgb = np.array(comp["border_rgb"], dtype=np.float32)
     style_lower = (drape_style or "Nivi Classic Drape").lower()
 
-    base_path = STATIC_DIR / "catalog" / "SV-110.jpg"
+    base_path = STATIC_DIR / "catalog" / "template_SV-110.jpg"
+    if not base_path.exists():
+        base_path = STATIC_DIR / "catalog" / "SV-110.jpg"
     if not base_path.exists():
         comp["pallu_mapped"] = False
         comp["blouse_styled"] = False

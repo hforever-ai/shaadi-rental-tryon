@@ -64,22 +64,22 @@
     <section class="catalog-toolbar">
       <div class="filter-pills" id="catFilterPills">
         <button type="button" class="filter-chip active" data-filter="ALL" onclick="setFilter('ALL', this)">
-          All (<span id="totalDesignsCount">12</span>)
+          All (<span id="totalDesignsCount">24</span>)
         </button>
-        <button type="button" class="filter-chip" data-filter="Groom" onclick="setFilter('Groom', this)">
-          Groom Sherwanis
-        </button>
-        <button type="button" class="filter-chip" data-filter="Bride" onclick="setFilter('Bride', this)">
-          Bridal Outfits
+        <button type="button" class="filter-chip" data-filter="Saree" onclick="setFilter('Saree', this)">
+          Full-Body Sarees
         </button>
         <button type="button" class="filter-chip" data-filter="Bridal & Sangeet Lehengas" onclick="setFilter('Bridal & Sangeet Lehengas', this)">
-          Lehengas
+          Bridal Lehengas
         </button>
         <button type="button" class="filter-chip" data-filter="Gowns & Indo-Western" onclick="setFilter('Gowns & Indo-Western', this)">
-          Reception Gowns
+          Salwar, Anarkali &amp; Gowns
         </button>
-        <button type="button" class="filter-chip" data-filter="Haldi & Mehendi Festive" onclick="setFilter('Haldi & Mehendi Festive', this)">
-          Haldi &amp; Mehendi
+        <button type="button" class="filter-chip" data-filter="Groom" onclick="setFilter('Groom', this)">
+          Men (Sherwani, Suit &amp; Shirt-Pant)
+        </button>
+        <button type="button" class="filter-chip" data-filter="Kids Festive & Wedding" onclick="setFilter('Kids Festive & Wedding', this)">
+          Kids Festive
         </button>
         <button type="button" class="filter-chip" data-filter="WISHLIST" onclick="setFilter('WISHLIST', this)">
           Saved Only
@@ -124,6 +124,7 @@
         const matchCat =
           activeCategory === 'ALL' ||
           (activeCategory === 'WISHLIST' && window.SVState.wishlistIds.includes(d.id)) ||
+          (activeCategory === 'Saree' && ((d.garment_type || '').toLowerCase() === 'saree' || (d.collection || '').toLowerCase().includes('saree'))) ||
           d.gender === activeCategory ||
           d.collection === activeCategory;
         const matchQuery =
@@ -138,7 +139,7 @@
         grid.innerHTML = `
           <div style="grid-column: 1 / -1; text-align:center; padding:56px; background:var(--bg-surface); border-radius:12px; border:1px solid var(--border-hairline);">
             <h3 style="font-size:1.35rem; margin-bottom:8px;">No dresses match your filter</h3>
-            <button type="button" class="btn-primary" style="margin-top:12px;" onclick="document.getElementById('searchBox').value=''; setFilter('ALL', document.querySelector('#catFilterPills .filter-chip'))">Show All 12 Dresses</button>
+            <button type="button" class="btn-primary" style="margin-top:12px;" onclick="document.getElementById('searchBox').value=''; setFilter('ALL', document.querySelector('#catFilterPills .filter-chip'))">Show All 24 Outfits</button>
           </div>
         `;
         return;

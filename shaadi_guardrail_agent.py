@@ -158,9 +158,9 @@ def has_human_face_in_upper_zone(img: Image.Image) -> bool:
     ycbcr = np.asarray(work.convert("YCbCr"), dtype=np.float32)
     rgb = np.asarray(work, dtype=np.float32)
 
-    # Studio model head box: top 3% to 21% height, center 32% to 68% width
-    h1, h2 = max(1, int(h * 0.03)), max(4, int(h * 0.21))
-    w1, w2 = int(w * 0.32), int(w * 0.68)
+    # Studio model head box: top 3% to 22% height, center 34% to 66% width
+    h1, h2 = max(1, int(h * 0.03)), max(4, int(h * 0.22))
+    w1, w2 = int(w * 0.34), int(w * 0.66)
     head_ycbcr = ycbcr[h1:h2, w1:w2]
     head_rgb = rgb[h1:h2, w1:w2]
 
@@ -179,10 +179,10 @@ def has_human_face_in_upper_zone(img: Image.Image) -> bool:
         & (R > G)
         & (G > B * 0.85)
     )
-    hair_mask = (Yf < 55) & (np.abs(R - G) < 22) & (np.abs(G - B) < 22)
+    hair_mask = (Yf < 65) & (np.abs(R - G) < 25) & (np.abs(G - B) < 25)
     skin_ratio = float(np.mean(skin_mask)) if skin_mask.size > 0 else 0.0
     hair_ratio = float(np.mean(hair_mask)) if hair_mask.size > 0 else 0.0
-    return (skin_ratio >= 0.08 and hair_ratio >= 0.05) or (skin_ratio >= 0.18)
+    return (skin_ratio >= 0.075 and hair_ratio >= 0.015) or (skin_ratio >= 0.16)
 
 
 def validate_customer_photo(img: Image.Image) -> Dict[str, Any]:

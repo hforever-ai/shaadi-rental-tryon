@@ -48,7 +48,9 @@ def unfold_salwar_material_to_reference(folded_pil: Image.Image) -> Tuple[Image.
     border_strip = comp["border_strip"]
     border_rgb = np.array(comp["border_rgb"], dtype=np.float32)
 
-    base_path = STATIC_DIR / "catalog" / "SV-107.jpg"
+    base_path = STATIC_DIR / "catalog" / "template_SV-107.jpg"
+    if not base_path.exists():
+        base_path = STATIC_DIR / "catalog" / "SV-107.jpg"
     if not base_path.exists():
         return folded_pil.convert("RGB").resize((768, 1024)), comp
 
@@ -115,7 +117,9 @@ def unfold_lehenga_packet_to_reference(folded_pil: Image.Image) -> Tuple[Image.I
     border_strip = comp["border_strip"]
     border_rgb = np.array(comp["border_rgb"], dtype=np.float32)
 
-    base_path = STATIC_DIR / "catalog" / "SV-102.jpg"
+    base_path = STATIC_DIR / "catalog" / "template_SV-102.jpg"
+    if not base_path.exists():
+        base_path = STATIC_DIR / "catalog" / "SV-102.jpg"
     if not base_path.exists():
         return folded_pil.convert("RGB").resize((768, 1024)), comp
 
