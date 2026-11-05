@@ -1427,6 +1427,7 @@
       const file = event.target.files[0];
       if (!file) return;
       customGarmentFile = file;
+      document.getElementById('garmentPhotoType').value = 'model';
 
       const reader = new FileReader();
       reader.onload = (e) => {

@@ -2,10 +2,10 @@
 ShaadiVastra AI — High-Speed Bogus/Document Photo Guardrail & Framing Pipeline.
 
 Performance-optimized (< 3ms per photo):
-1. Downsamples working copy to 320px thumbnail before NumPy YCbCr + edge analysis (75x faster).
-2. Uses an in-memory LRU cache (`_GUARDRAIL_CACHE`) for instant 0.1ms repeat checks.
-3. Approves clear portraits (`face_skin_ratio >= 0.030`) and blocks documents/headless images
-   deterministically in < 3ms without blocking on slow LLM round-trips unless `ENABLE_OLLAMA_VISION=1`.
+1. Automatically transposes smartphone EXIF Orientation tags (`ImageOps.exif_transpose`) so vertical
+   iPhone/Android portraits are never evaluated or rendered sideways.
+2. Downsamples working copy to 320px thumbnail before NumPy YCbCr + edge analysis (75x faster).
+3. Supports full spectrum of Indian skin tones (Very Fair to Deep Dusky) and full-body standing shots.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from typing import Any, Dict, Tuple
 
 import numpy as np
 import requests
-from PIL import Image
+from PIL import Image, ImageOps
 
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434/api/generate")
@@ -29,16 +29,26 @@ ENABLE_OLLAMA_VISION = os.getenv("ENABLE_OLLAMA_VISION", "0") == "1"
 _GUARDRAIL_CACHE: Dict[str, Dict[str, Any]] = {}
 
 
+def normalize_exif_orientation(img: Image.Image) -> Image.Image:
+    """Apply EXIF orientation transpose if present so smartphone portraits are always upright."""
+    try:
+        transposed = ImageOps.exif_transpose(img)
+        return transposed if transposed is not None else img
+    except Exception:
+        return img
+
+
 def _image_fingerprint(img: Image.Image, prefix: str) -> str:
-    """Compute a sub-millisecond fingerprint of a PIL image."""
-    small = img.convert("RGB").resize((16, 16), Image.Resampling.NEAREST)
+    """Compute a sub-millisecond perceptual + chromatic fingerprint of a PIL image."""
+    img = normalize_exif_orientation(img)
+    small = img.convert("RGB").resize((24, 24), Image.Resampling.BILINEAR)
     h = hashlib.md5(small.tobytes()).hexdigest()
     return f"{prefix}:{img.size[0]}x{img.size[1]}:{h}"
 
 
 def _pil_to_base64(img: Image.Image, max_side: int = 384) -> str:
     """Resize image for fast vision inspection and return base64 string."""
-    copy = img.convert("RGB")
+    copy = normalize_exif_orientation(img).convert("RGB")
     copy.thumbnail((max_side, max_side), Image.Resampling.BILINEAR)
     buf = io.BytesIO()
     copy.save(buf, format="JPEG", quality=80)
@@ -50,6 +60,7 @@ def _pixel_heuristics_check(img: Image.Image, is_customer: bool = True) -> Tuple
     Ultra-fast (< 3ms) pixel-level sanity check for corrupted, tiny, blank,
     document/text scans, and upper-center face-zone skin presence.
     """
+    img = normalize_exif_orientation(img)
     orig_width, orig_height = img.size
 
     if orig_width < 150 or orig_height < 150:
@@ -79,23 +90,24 @@ def _pixel_heuristics_check(img: Image.Image, is_customer: bool = True) -> Tuple
     vert_diff = np.abs(np.diff(gray, axis=0))
     sharp_text_edges = float(np.mean(vert_diff > 42))
 
-    # Strict human skin chrominance check in the upper-center face zone (top 55% height, middle 60% width)
+    # Inclusive human skin chrominance check in the upper-center face zone (top 56% height, middle 64% width)
+    # Covers Very Fair, Wheatish, Olive, and Deep Dusky Indian skin tones under studio & warm lighting
     ycbcr = np.asarray(work.convert("YCbCr"), dtype=np.float32)
-    h1, h2 = int(h * 0.05), int(h * 0.58)
-    w1, w2 = int(w * 0.20), int(w * 0.80)
+    h1, h2 = int(h * 0.04), int(h * 0.56)
+    w1, w2 = int(w * 0.18), int(w * 0.82)
     face_zone = ycbcr[h1:h2, w1:w2]
     Yf, Cbf, Crf = face_zone[:, :, 0], face_zone[:, :, 1], face_zone[:, :, 2]
 
-    strict_skin_mask = (
-        (Yf > 45)
-        & (Yf < 235)
-        & (Cbf >= 80)
-        & (Cbf <= 125)
-        & (Crf >= 138)
-        & (Crf <= 175)
-        & ((Crf - Cbf) >= 22)
+    skin_mask = (
+        (Yf >= 26)
+        & (Yf <= 242)
+        & (Cbf >= 72)
+        & (Cbf <= 133)
+        & (Crf >= 131)
+        & (Crf <= 184)
+        & ((Crf - Cbf) >= 14)
     )
-    face_skin_ratio = float(np.mean(strict_skin_mask)) if strict_skin_mask.size > 0 else 0.0
+    face_skin_ratio = float(np.mean(skin_mask)) if skin_mask.size > 0 else 0.0
 
     metrics = {
         "width": orig_width,
@@ -115,8 +127,10 @@ def _pixel_heuristics_check(img: Image.Image, is_customer: bool = True) -> Tuple
             metrics,
         )
 
-    # 2. For customer photos, require a minimum facial skin presence in the upper-center zone
-    if is_customer and face_skin_ratio < 0.025:
+    # 2. For customer photos, require facial skin presence in the upper-center zone
+    # Full-body vertical standing shots from 8-10ft away have a smaller head (~1.2%..2.5% of upper box)
+    min_skin_threshold = 0.012 if orig_height > orig_width * 1.15 else 0.022
+    if is_customer and face_skin_ratio < min_skin_threshold:
         return (
             False,
             "No Human Face Detected: No person was detected in the upper portrait zone (headless garment or object photo). Please upload a clear selfie or standing portrait.",
@@ -126,12 +140,58 @@ def _pixel_heuristics_check(img: Image.Image, is_customer: bool = True) -> Tuple
     return True, "Pixel check passed", metrics
 
 
+def has_human_face_in_upper_zone(img: Image.Image) -> bool:
+    """
+    Fast (< 2ms) check used by Step 2 (`step2_saree_reconstruction`) to verify whether a
+    garment photo already contains a human model wearing an outfit vs a folded/flat cloth packet.
+    Checks the top 22% head zone (`y in 0.03..0.22, x in 0.28..0.72`) where a studio model's
+    head/face sits (above the garment neckline), avoiding warm-colored fabrics on the torso.
+    """
+    img = normalize_exif_orientation(img)
+    w_orig, h_orig = img.size
+    if h_orig < w_orig * 1.05:
+        # Folded saree counter photos are typically wider or square, whereas full-body models are vertical
+        pass
+    work = img.convert("RGB")
+    work.thumbnail((256, 256), Image.Resampling.BILINEAR)
+    w, h = work.size
+    ycbcr = np.asarray(work.convert("YCbCr"), dtype=np.float32)
+    rgb = np.asarray(work, dtype=np.float32)
+
+    # Studio model head box: top 3% to 21% height, center 32% to 68% width
+    h1, h2 = max(1, int(h * 0.03)), max(4, int(h * 0.21))
+    w1, w2 = int(w * 0.32), int(w * 0.68)
+    head_ycbcr = ycbcr[h1:h2, w1:w2]
+    head_rgb = rgb[h1:h2, w1:w2]
+
+    Yf, Cbf, Crf = head_ycbcr[:, :, 0], head_ycbcr[:, :, 1], head_ycbcr[:, :, 2]
+    R, G, B = head_rgb[:, :, 0], head_rgb[:, :, 1], head_rgb[:, :, 2]
+
+    # Human facial skin + dark hair presence in the upper head box
+    skin_mask = (
+        (Yf >= 35)
+        & (Yf <= 230)
+        & (Cbf >= 78)
+        & (Cbf <= 126)
+        & (Crf >= 136)
+        & (Crf <= 176)
+        & ((Crf - Cbf) >= 18)
+        & (R > G)
+        & (G > B * 0.85)
+    )
+    hair_mask = (Yf < 55) & (np.abs(R - G) < 22) & (np.abs(G - B) < 22)
+    skin_ratio = float(np.mean(skin_mask)) if skin_mask.size > 0 else 0.0
+    hair_ratio = float(np.mean(hair_mask)) if hair_mask.size > 0 else 0.0
+    return (skin_ratio >= 0.08 and hair_ratio >= 0.05) or (skin_ratio >= 0.18)
+
+
 def validate_customer_photo(img: Image.Image) -> Dict[str, Any]:
     """
     Validate that the uploaded customer image is a real human photo (selfie or standing)
     and NOT a document, paper, screenshot, object, animal, or headless cloth blob.
     Executes in < 3ms using cached downsampled YCbCr + edge heuristics.
     """
+    img = normalize_exif_orientation(img)
     fp = _image_fingerprint(img, "cust")
     if fp in _GUARDRAIL_CACHE:
         return _GUARDRAIL_CACHE[fp]
@@ -152,8 +212,7 @@ def validate_customer_photo(img: Image.Image) -> Dict[str, Any]:
     is_closeup = ratio > 0.92 and metrics.get("face_skin_ratio", 0) > 0.28
     framing = "CLOSEUP_SELFIE" if is_closeup else "FULL_BODY"
 
-    # Fast path: skip slow Ollama round-trip unless explicitly enabled for borderline photos
-    if not ENABLE_OLLAMA_VISION or metrics.get("face_skin_ratio", 0) >= 0.032:
+    if not ENABLE_OLLAMA_VISION or metrics.get("face_skin_ratio", 0) >= 0.012:
         res = {
             "valid": True,
             "detected_type": "HUMAN_PERSON",
@@ -237,6 +296,7 @@ def validate_garment_photo(img: Image.Image) -> Dict[str, Any]:
     Validate that the uploaded garment image contains clothing/apparel and NOT a document or bogus file.
     Executes in < 3ms.
     """
+    img = normalize_exif_orientation(img)
     fp = _image_fingerprint(img, "garm")
     if fp in _GUARDRAIL_CACHE:
         return _GUARDRAIL_CACHE[fp]
@@ -268,11 +328,12 @@ def prepare_selfie_for_tryon(
     requested_category: str = "one-pieces",
 ) -> Tuple[Image.Image, str]:
     """
-    1. Resize oversized uploads (e.g., 4000x3000 phone photos) to max 1024px side for 3x faster VTON inference.
-    2. If the customer uploaded a close-up selfie (`CLOSEUP_SELFIE`), force upper-body (`tops`)
+    1. Auto-transpose smartphone EXIF orientation so vertical phone photos are never sideways.
+    2. Resize oversized uploads (e.g., 4000x3000 phone photos) to max 1024px side for 3x faster VTON inference.
+    3. If the customer uploaded a close-up selfie (`CLOSEUP_SELFIE`), force upper-body (`tops`)
        framing so the VTON model doesn't squash a full-body lehenga into a headshot.
     """
-    rgb = img.convert("RGB")
+    rgb = normalize_exif_orientation(img).convert("RGB")
     if max(rgb.size) > 1024:
         rgb.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
     if framing == "CLOSEUP_SELFIE":

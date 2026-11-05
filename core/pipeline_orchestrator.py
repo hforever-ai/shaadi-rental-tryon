@@ -4,12 +4,15 @@ ShaadiVastra Couture AI — End-to-End 4-Step Pipeline Orchestrator (`pipeline_o
 Coordinates all 4 modular pipeline steps in strict sequence with Zero Gemini API calls:
 
   Step 1 (`core.steps.step1_guardrail`):
-    - Validates customer portrait (`validate_customer_photo`) and prepares framing (`prepare_selfie_for_tryon`).
+    - Validates customer portrait (`validate_customer_photo`), auto-transposes EXIF orientation,
+      and prepares framing (`prepare_selfie_for_tryon`).
     - Validates uploaded garment photos (`validate_garment_photo`).
 
   Step 2 (`core.steps.step2_saree_reconstruction`):
     - Automatically unfolds & curve-warps folded/unopened sarees (`garment_photo_type == "folded-saree"` or `SV-117`)
       into a 3D cylindrical 7-pleat Nivi-drape reference (`unfold_saree_to_draped_reference`).
+    - Edge-Case Guard: Verifies `not has_human_face_in_upper_zone(garment_img)` so if a customer selects or uploads
+      a photo of a human model wearing a Lehenga/Sherwani while `folded-saree` is selected, it is never wrongly warped!
 
   Step 3 (`core.steps.step3_vton_engines`):
     - Dispatches to the requested 16-Bit VTON model via `dispatch_vton_engine`
@@ -24,9 +27,12 @@ from typing import Dict, Any, List, Optional, Tuple
 from PIL import Image
 
 from .steps.step1_guardrail import (
+    normalize_exif_orientation,
     validate_customer_photo,
     validate_garment_photo,
     prepare_selfie_for_tryon,
+    has_human_face_in_upper_zone,
+    _image_fingerprint,
 )
 from .steps.step2_saree_reconstruction import (
     extract_folded_saree_components,
@@ -34,6 +40,36 @@ from .steps.step2_saree_reconstruction import (
 )
 from .steps.step3_vton_engines import dispatch_vton_engine
 from .steps.step4_identity_lock import preserve_person_identity
+
+
+def compute_tryon_cache_key(
+    person_img: Image.Image,
+    garment_img: Optional[Image.Image] = None,
+    provider: str = "free-gpu-pool",
+    category: str = "one-pieces",
+    garment_photo_type: str = "model",
+    drape_style: Optional[str] = None,
+    backdrop: Optional[str] = None,
+    accessories: Optional[str] = None,
+    kiosk_style: Optional[str] = None,
+    prompt: Optional[str] = None,
+    seed: Optional[int] = None,
+) -> str:
+    """
+    Computes a collision-free cache key BEFORE Step 2 saree unfolding so that:
+      1. Different folded sarees (which get warped onto the same canonical pose template) never collide.
+      2. Changing `accessories`, `drape_style`, `backdrop`, `kiosk_style`, or `seed` always produces a distinct key.
+    """
+    m_fp = _image_fingerprint(person_img, "m")
+    if garment_img is not None:
+        g_fp = _image_fingerprint(garment_img, "g")
+    else:
+        g_fp = f"kiosk:{kiosk_style or 'default'}|{(prompt or '')[:80]}"
+
+    return (
+        f"{m_fp}|{g_fp}|{provider}|{category}|{garment_photo_type or 'model'}|"
+        f"{drape_style or ''}|{backdrop or ''}|{accessories or ''}|{kiosk_style or ''}|{seed or 42}"
+    )
 
 
 def run_step2_if_folded_saree(
@@ -44,13 +80,22 @@ def run_step2_if_folded_saree(
 ) -> Tuple[List[Image.Image], str, str, Optional[Dict[str, Any]]]:
     """
     Runs Step 2 (`step2_saree_reconstruction`) when a folded/unopened saree is selected or scanned.
-    Returns `(updated_images_list, updated_garment_photo_type, updated_effective_category, saree_comp_meta)`.
+    Includes an automatic safety guard: if `images_list[1]` already contains a human model wearing
+    an outfit (e.g. Lehenga `SV-102` or Sherwani `SV-101`), it skips unfolding even if the user
+    left `garment_photo_type == 'folded-saree'` active in the UI.
     """
     saree_comp = None
-    if len(images_list) > 1 and (
-        garment_photo_type == "folded-saree"
-        or (preset_design_id and preset_design_id.strip() == "SV-117")
-    ):
+    clean_id = (preset_design_id or "").strip()
+    is_explicit_sv117 = clean_id == "SV-117"
+    is_other_catalog_outfit = bool(clean_id and clean_id != "SV-117")
+
+    if len(images_list) > 1 and (garment_photo_type == "folded-saree" or is_explicit_sv117):
+        if is_other_catalog_outfit:
+            return images_list, "model", effective_category, None
+        # For custom uploads with `folded-saree`, ensure it is not a photo of a person wearing a dress
+        if not is_explicit_sv117 and has_human_face_in_upper_zone(images_list[1]):
+            return images_list, "model", effective_category, None
+
         unfolded_pil, saree_comp = unfold_saree_to_draped_reference(images_list[1])
         images_list[1] = unfolded_pil
         garment_photo_type = "model"

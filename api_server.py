@@ -36,6 +36,7 @@ from tryon.api.vton.fashn import FashnVTONAdapter
 
 from core.catalog import SHAADI_CATALOG, BODY_TWIN_MODELS, get_outfit_by_id, get_body_twin_by_id
 from core.steps.step1_guardrail import (
+    normalize_exif_orientation,
     validate_customer_photo,
     validate_garment_photo,
     prepare_selfie_for_tryon,
@@ -43,6 +44,7 @@ from core.steps.step1_guardrail import (
 )
 from core.steps.step4_identity_lock import preserve_person_identity
 from core.pipeline_orchestrator import (
+    compute_tryon_cache_key,
     run_step2_if_folded_saree,
     run_step3_and_step4_vton,
 )
@@ -483,7 +485,7 @@ async def virtual_tryon(
         if garment_images and len(garment_images) > 0 and getattr(garment_images[0], "filename", ""):
             for garment_file in garment_images:
                 garment_bytes = await garment_file.read()
-                garment_pil = Image.open(io.BytesIO(garment_bytes)).convert("RGB")
+                garment_pil = normalize_exif_orientation(Image.open(io.BytesIO(garment_bytes))).convert("RGB")
                 garment_check = validate_garment_photo(garment_pil)
                 if not garment_check.get("valid", False):
                     raise HTTPException(
@@ -503,6 +505,22 @@ async def virtual_tryon(
         elif not is_kiosk_single_image:
             raise HTTPException(status_code=400, detail="At least one garment image, catalog design, or Kiosk style is required")
 
+        # Compute collision-free VTON cache key BEFORE Step 2 saree unfolding
+        raw_garment_for_key = images_list[1] if len(images_list) > 1 else None
+        cache_key = compute_tryon_cache_key(
+            person_img=images_list[0],
+            garment_img=raw_garment_for_key,
+            provider=provider,
+            category=effective_category,
+            garment_photo_type=garment_photo_type or "model",
+            drape_style=drape_style,
+            backdrop=backdrop,
+            accessories=accessories,
+            kiosk_style=kiosk_style,
+            prompt=prompt,
+            seed=seed,
+        )
+
         # Step 2 (`core.steps.step2_saree_reconstruction`):
         # Automatically unfolds & curve-warps folded/unopened sarees into a 3D cylindrical 7-pleat Nivi drape reference
         images_list, garment_photo_type, effective_category, _ = run_step2_if_folded_saree(
@@ -515,12 +533,6 @@ async def virtual_tryon(
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
         # Check fast VTON result cache first (< 10ms instant response on repeat model + garment pair)
-        g_fp = _image_fingerprint(images_list[1], 'g') if len(images_list) > 1 else f"kiosk:{kiosk_style or 'default'}|{(prompt or '')[:80]}"
-        cache_key = (
-            f"{_image_fingerprint(images_list[0], 'm')}|"
-            f"{g_fp}|"
-            f"{provider}|{effective_category}|{drape_style or ''}|{backdrop or ''}"
-        )
         vton_cache = {}
         if _VTON_CACHE_FILE.exists():
             try:

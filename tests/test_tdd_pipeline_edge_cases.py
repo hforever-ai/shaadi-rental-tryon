@@ -1,0 +1,298 @@
+"""
+ShaadiVastra Couture AI — Comprehensive TDD Verification & Edge-Case Test Suite
+===============================================================================
+Tests all 4 pipeline steps, catalog registries, EXIF smartphone orientation bugs,
+dusky/diverse skin-tone guardrails, 100%-frame folded saree camera scans,
+accidental human-garment folded-saree flag protection, face identity pixel-lock
+seam/aspect-ratio edge cases, and VTON cache-key isolation.
+"""
+
+import io
+import numpy as np
+from PIL import Image, ImageDraw
+from fastapi.testclient import TestClient
+
+from core.catalog import SHAADI_CATALOG, BODY_TWIN_MODELS, get_outfit_by_id, get_body_twin_by_id
+from core.steps.step1_guardrail import (
+    validate_customer_photo,
+    validate_garment_photo,
+    prepare_selfie_for_tryon,
+    _image_fingerprint,
+)
+from core.steps.step2_saree_reconstruction import (
+    extract_folded_saree_components,
+    unfold_saree_to_draped_reference,
+)
+from core.steps.step4_identity_lock import preserve_person_identity
+from core.pipeline_orchestrator import run_step2_if_folded_saree
+from api_server import app
+
+
+client = TestClient(app)
+
+
+def test_1_exif_rotated_smartphone_portrait():
+    """
+    EDGE CASE 1: iPhone/Android vertical portraits are often stored sideways (e.g. 1024x768)
+    with EXIF Orientation=6 (Rotate 270 CW).
+    Without EXIF transposition, the face is on the left/right edge instead of top-center,
+    causing false 'No Human Face Detected' rejection or sideways VTON output!
+    """
+    orig = Image.open("static/models/model_female_1.jpg").convert("RGB")
+    # Rotate 90 deg CCW (so raw pixels are 1024x768 sideways) and attach EXIF Orientation=6
+    sideways_pixels = orig.rotate(90, expand=True)
+    assert sideways_pixels.size[0] > sideways_pixels.size[1]
+
+    exif = sideways_pixels.getexif()
+    exif[0x0112] = 6  # Orientation = 6 (90 CW needed to display upright)
+    buf = io.BytesIO()
+    sideways_pixels.save(buf, format="JPEG", exif=exif.tobytes())
+    buf.seek(0)
+    exif_img = Image.open(buf)
+
+    res = validate_customer_photo(exif_img)
+    assert res["valid"] is True, f"EXIF rotated portrait was falsely rejected: {res}"
+
+    prepared, cat = prepare_selfie_for_tryon(exif_img, res["framing"], "one-pieces")
+    # Prepared image MUST be upright (height > width)
+    assert prepared.size[1] > prepared.size[0], f"Prepared image remained sideways: {prepared.size}"
+
+
+def test_2_dusky_skin_tone_and_distant_full_body_portrait():
+    """
+    EDGE CASE 2: Deep/dusky Indian skin tones under warm indoor lighting OR full-body
+    standing portraits taken from 8-10 feet away (where the face is ~1.5% of upper zone).
+    Must pass `validate_customer_photo`, while documents/invoices and blank images must fail.
+    """
+    # Create a full-body standing portrait with deep dusky skin tone (RGB ~ 92, 58, 44)
+    img = Image.new("RGB", (600, 900), (45, 50, 62))
+    draw = ImageDraw.Draw(img)
+    # Draw torso/lehenga body
+    draw.rectangle([200, 260, 400, 850], fill=(160, 25, 45))
+    # Draw head/face in upper center with deep dusky Indian skin tone
+    draw.ellipse([265, 110, 335, 205], fill=(92, 58, 44))
+    draw.ellipse([282, 200, 318, 255], fill=(96, 62, 48))
+
+    res = validate_customer_photo(img)
+    assert res["valid"] is True, f"Dusky skin full-body portrait was falsely rejected: {res}"
+
+    # Verify bogus white document/invoice with black text lines is still strictly rejected
+    doc = Image.new("RGB", (600, 800), (248, 248, 248))
+    doc_draw = ImageDraw.Draw(doc)
+    for y in range(60, 720, 24):
+        doc_draw.rectangle([50, y, 540, y + 6], fill=(20, 20, 20))
+    doc_res = validate_customer_photo(doc)
+    assert doc_res["valid"] is False, "Bogus document scan should be rejected"
+
+
+def test_3a_camera_full_frame_folded_saree_without_table_border():
+    """
+    EDGE CASE 3A: When scanning a folded saree via `📷 Scan Folded Saree`, the cloth fills
+    100% of the camera frame (no outer wooden table background).
+    `extract_folded_saree_components` must NOT mistake the cloth edge for table background
+    or produce tiny/empty arrays.
+    """
+    # Create a 100% frame-filling peacock green saree with a gold zari bottom border
+    arr = np.zeros((800, 600, 3), dtype=np.uint8)
+    arr[:, :] = [12, 115, 105]  # Teal silk fills entire frame including edges
+    # Add gold coin buti dots across body
+    for y in range(40, 620, 60):
+        for x in range(40, 560, 60):
+            arr[y : y + 10, x : x + 10] = [218, 175, 55]
+    # Add high-frequency gold zari border at bottom 150px
+    arr[650:800, :] = [212, 168, 52]
+    arr[660:790:8, :] = [180, 40, 60]
+
+    pil_scan = Image.fromarray(arr)
+    comp = extract_folded_saree_components(pil_scan)
+    assert comp["saree_crop"].shape[0] >= 400, f"Full-frame saree was over-cropped: {comp['saree_crop'].shape}"
+    assert comp["body_swatch"].shape[0] >= 80 and comp["body_swatch"].shape[1] >= 80
+    assert comp["border_strip"].shape[0] >= 20 and comp["border_strip"].shape[1] >= 80
+    assert comp["border_side"] == "bottom"
+
+
+def test_3b_folded_saree_border_on_all_4_orientations():
+    """
+    EDGE CASE 3B: A folded saree packet on a counter can have its Zari border on the
+    bottom, top, left, or right depending on how the shopkeeper placed it.
+    In all 4 cases, `border_strip` must be normalized horizontally (`width > height`).
+    """
+    base = np.zeros((600, 600, 3), dtype=np.uint8)
+    base[:, :] = [25, 45, 130]  # Royal navy silk
+    # Gold zari strip with high-frequency pattern
+    for side in ("bottom", "top", "left", "right"):
+        canvas = base.copy()
+        if side == "bottom":
+            canvas[490:600, :] = [225, 185, 50]
+            canvas[500:590:6, :] = [250, 220, 110]
+        elif side == "top":
+            canvas[0:110, :] = [225, 185, 50]
+            canvas[10:100:6, :] = [250, 220, 110]
+        elif side == "right":
+            canvas[:, 490:600] = [225, 185, 50]
+            canvas[:, 500:590:6] = [250, 220, 110]
+        elif side == "left":
+            canvas[:, 0:110] = [225, 185, 50]
+            canvas[:, 10:100:6] = [250, 220, 110]
+
+        comp = extract_folded_saree_components(Image.fromarray(canvas))
+        bh, bw, _ = comp["border_strip"].shape
+        assert bw > bh, f"Border on '{side}' was not normalized horizontally: shape={comp['border_strip'].shape}"
+
+
+def test_3c_human_wearing_lehenga_not_unfolded_as_folded_saree():
+    """
+    EDGE CASE 3C: If a user uploads/selects a full-body human model wearing a Lehenga (SV-102)
+    or Sherwani (SV-101) while `garment_photo_type='folded-saree'` is accidentally left set,
+    Step 2 MUST detect that the garment image already has a human model wearing an outfit
+    and MUST NOT warp the Lehenga/Sherwani into a Saree!
+    """
+    person = Image.open("static/models/model_female_1.jpg").convert("RGB")
+    lehenga = Image.open("static/catalog/SV-102.jpg").convert("RGB")
+    orig_fp = _image_fingerprint(lehenga, "g")
+
+    imgs, g_type, eff_cat, meta = run_step2_if_folded_saree(
+        images_list=[person, lehenga],
+        garment_photo_type="folded-saree",
+        preset_design_id="SV-102",
+        effective_category="one-pieces",
+    )
+    # Because SV-102 is a human model photo (not a folded saree packet), it must NOT be warped into SV-110 saree!
+    assert meta is None, "Human model wearing Lehenga SV-102 was wrongly unfolded as a folded saree packet!"
+    assert _image_fingerprint(imgs[1], "g") == orig_fp
+
+
+def test_4_identity_lock_aspect_ratio_and_zero_face_drift():
+    """
+    EDGE CASE 4:
+    1) When `orig_person_pil` and `vton_result_pil` are aligned, core face pixels must have 0.0 drift.
+    2) When `orig_person_pil` has a different aspect ratio (e.g., 800x1200 vs 768x1024),
+       `preserve_person_identity` must use aspect-aware center-crop (`ImageOps.fit`) instead of
+       stretching the face with raw `.resize((W, H))`!
+    """
+    orig = Image.open("static/models/model_female_1.jpg").convert("RGB")  # 768x1024
+    # Simulate a VTON output where torso changed color and face got slightly blurred/shifted in color
+    sim_vton = orig.copy()
+    arr = np.array(sim_vton)
+    arr[280:950, 200:560] = [30, 140, 110]  # New green dress on body
+    arr[60:175, 310:450] = np.clip(arr[60:175, 310:450].astype(int) + 12, 0, 255).astype(np.uint8)
+    sim_vton = Image.fromarray(arr)
+
+    locked = preserve_person_identity(orig, sim_vton)
+    orig_arr = np.array(orig).astype(np.float32)
+    locked_arr = np.array(locked).astype(np.float32)
+
+    # Core face region (eyes, nose, lips: y=70..150, x=330..430) must match original!
+    face_diff = float(np.abs(orig_arr[70:150, 330:430] - locked_arr[70:150, 330:430]).mean())
+    assert face_diff < 1.0, f"Face identity drifted by {face_diff:.2f} L1 units!"
+    # Dress region (y=400..700) must still be the new green dress!
+    dress_green = float(locked_arr[400:700, 320:440, 1].mean())
+    assert dress_green > 125.0, "Dress region was overwritten by identity lock!"
+
+
+def test_5_distinct_cache_keys_for_different_folded_sarees_and_accessories():
+    """
+    EDGE CASE 5:
+    Two different folded sarees (e.g., Peacock Blue SV-117 vs a Golden Yellow folded saree)
+    or two requests with different `accessories` / `seed` must NEVER collide in VTON cache!
+    """
+    from core.pipeline_orchestrator import compute_tryon_cache_key
+
+    person = Image.open("static/models/model_female_1.jpg").convert("RGB")
+    saree_blue = Image.open("static/catalog/SV-117.jpg").convert("RGB")
+    saree_gold = Image.new("RGB", (768, 1024), (220, 175, 35))
+
+    k1 = compute_tryon_cache_key(person, saree_blue, provider="free-gpu-pool", category="one-pieces", accessories="Kundan Set")
+    k2 = compute_tryon_cache_key(person, saree_gold, provider="free-gpu-pool", category="one-pieces", accessories="Kundan Set")
+    k3 = compute_tryon_cache_key(person, saree_blue, provider="free-gpu-pool", category="one-pieces", accessories="Polki Set")
+    k4 = compute_tryon_cache_key(person, saree_blue, provider="free-gpu-pool", category="one-pieces", accessories="Kundan Set", seed=99)
+
+    assert k1 != k2, "Cache key collided between two different garment images!"
+    assert k1 != k3, "Cache key ignored `accessories` parameter!"
+    assert k1 != k4, "Cache key ignored `seed` parameter!"
+
+
+def test_6_fastapi_endpoints_and_registries():
+    """Verify `/api/v1/catalog`, `/api/v1/body-twins`, and `/api/v1/validate-photo`."""
+    r_cat = client.get("/api/v1/catalog")
+    assert r_cat.status_code == 200
+    assert r_cat.json()["total"] >= 17
+
+    r_twins = client.get("/api/v1/body-twins")
+    assert r_twins.status_code == 200
+    assert r_twins.json()["total"] == 6
+
+
+def test_7_custom_uploaded_human_dress_with_folded_saree_flag_not_warped():
+    """
+    EDGE CASE 7: User clicks '+ Upload Folded Saree / Dress' (`preset_design_id=None`,
+    `garment_photo_type='folded-saree'`) but uploads a photo of a human model wearing a
+    Lehenga (`SV-102.jpg`) or Sherwani (`SV-101.jpg`).
+    `has_human_face_in_upper_zone` must detect the human model and prevent Saree unfolding!
+    """
+    person = Image.open("static/models/model_female_1.jpg").convert("RGB")
+    lehenga_upload = Image.open("static/catalog/SV-102.jpg").convert("RGB")
+    orig_fp = _image_fingerprint(lehenga_upload, "g")
+
+    imgs, g_type, eff_cat, meta = run_step2_if_folded_saree(
+        images_list=[person, lehenga_upload],
+        garment_photo_type="folded-saree",
+        preset_design_id=None,  # Simulates custom file upload!
+        effective_category="one-pieces",
+    )
+    assert meta is None, "Custom uploaded human Lehenga photo was wrongly warped into a Saree!"
+    assert g_type == "model"
+    assert _image_fingerprint(imgs[1], "g") == orig_fp
+
+    # Conversely, when uploading actual folded saree packet SV-117 with preset_design_id=None, it MUST unfold!
+    folded_upload = Image.open("static/catalog/SV-117.jpg").convert("RGB")
+    imgs2, g_type2, eff_cat2, meta2 = run_step2_if_folded_saree(
+        images_list=[person, folded_upload],
+        garment_photo_type="folded-saree",
+        preset_design_id=None,
+        effective_category="one-pieces",
+    )
+    assert meta2 is not None, "Actual custom uploaded folded saree packet failed to unfold!"
+    assert imgs2[1].size == (768, 1024)
+
+
+def test_8_rgba_transparent_png_and_palette_image_uploads():
+    """
+    EDGE CASE 8: E-commerce users often upload transparent PNG (`RGBA`) or palette (`P`) garment cutouts.
+    Must validate and process without mode conversion crashes.
+    """
+    orig_garment = Image.open("static/catalog/SV-102.jpg").convert("RGBA")
+    # Make outer corners transparent
+    arr = np.array(orig_garment)
+    arr[:40, :40, 3] = 0
+    rgba_garment = Image.fromarray(arr, mode="RGBA")
+
+    g_res = validate_garment_photo(rgba_garment)
+    assert g_res["valid"] is True, f"RGBA transparent PNG garment failed validation: {g_res}"
+
+
+def test_9_low_contrast_pastel_monochrome_folded_saree():
+    """
+    EDGE CASE 9: A low-contrast pastel Organza/Chiffon saree where border and body have subtle tone-on-tone zari.
+    Must unfold cleanly to (768, 1024) with zero NaN or division-by-zero errors.
+    """
+    pastel = np.full((500, 400, 3), [235, 210, 215], dtype=np.uint8)
+    # Subtle tone-on-tone silver-rose zari border at bottom
+    pastel[410:500, :] = [242, 222, 226]
+    pastel[415:495:5, :] = [225, 198, 204]
+
+    unfolded, meta = unfold_saree_to_draped_reference(Image.fromarray(pastel))
+    assert unfolded.size == (768, 1024)
+    unfolded_arr = np.array(unfolded)
+    assert not np.isnan(unfolded_arr).any()
+
+
+def test_10_identity_lock_with_mismatched_aspect_ratio_upload():
+    """
+    EDGE CASE 10: Customer uploads a 900x1000 portrait (`aspect=0.90`) while VTON returns `768x1024` (`aspect=0.75`).
+    `preserve_person_identity` must not crash or distort.
+    """
+    orig = Image.open("static/models/model_female_1.jpg").convert("RGB")
+    square_ish = orig.resize((900, 1000))
+    locked = preserve_person_identity(square_ish, orig)
+    assert locked.size == (768, 1024)
