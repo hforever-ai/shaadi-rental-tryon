@@ -26,19 +26,25 @@ import requests
 # Load environment variables
 load_dotenv()
 
-# Import adapters
-from tryon.api.nano_banana import NanoBananaAdapter, NanoBananaProAdapter
+# Import adapters & modular 4-Step Core Pipeline
 from tryon.api.flux2 import Flux2ProAdapter, Flux2FlexAdapter
 try:
     from tryon.models.fashn_vton import FashnVTONLocalAdapter
 except Exception:
     FashnVTONLocalAdapter = None
 from tryon.api.vton.fashn import FashnVTONAdapter
-from shaadi_guardrail_agent import (
+
+from core.catalog import SHAADI_CATALOG, BODY_TWIN_MODELS, get_outfit_by_id, get_body_twin_by_id
+from core.steps.step1_guardrail import (
     validate_customer_photo,
     validate_garment_photo,
     prepare_selfie_for_tryon,
     _image_fingerprint,
+)
+from core.steps.step4_identity_lock import preserve_person_identity
+from core.pipeline_orchestrator import (
+    run_step2_if_folded_saree,
+    run_step3_and_step4_vton,
 )
 
 import asyncio
@@ -497,16 +503,14 @@ async def virtual_tryon(
         elif not is_kiosk_single_image:
             raise HTTPException(status_code=400, detail="At least one garment image, catalog design, or Kiosk style is required")
 
-        # 3-Stage Folded (Unopened) Saree Pipeline:
-        # Stage 1 (Swatch & Border Split) + Stage 2 (3D Pleat & Zari Border UV Unfolding) -> Stage 3 (16-Bit VTON)
-        if len(images_list) > 1 and (
-            garment_photo_type == "folded-saree"
-            or (preset_design_id and preset_design_id.strip() == "SV-117")
-        ):
-            from saree_unfolder import unfold_saree_to_draped_reference
-            images_list[1], _ = unfold_saree_to_draped_reference(images_list[1])
-            garment_photo_type = "model"
-            effective_category = "one-pieces"
+        # Step 2 (`core.steps.step2_saree_reconstruction`):
+        # Automatically unfolds & curve-warps folded/unopened sarees into a 3D cylindrical 7-pleat Nivi drape reference
+        images_list, garment_photo_type, effective_category, _ = run_step2_if_folded_saree(
+            images_list=images_list,
+            garment_photo_type=garment_photo_type,
+            preset_design_id=preset_design_id,
+            effective_category=effective_category,
+        )
 
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -590,263 +594,34 @@ async def virtual_tryon(
         if shaadi_extras:
             prompt = f"{prompt}\n\nSHAADI RENTAL CUSTOMIZATIONS:\n" + "\n".join(shaadi_extras)
 
-        user_gemini_key = (api_key or "").strip()
-        raw_gemini_pool = [k.strip() for k in (os.getenv("GEMINI_API_KEYS") or "").split(",") if k.strip()]
-        pool_gemini_key = raw_gemini_pool[_POOL_COUNTER % len(raw_gemini_pool)] if raw_gemini_pool else ""
-        resolved_gemini_key = (user_gemini_key or pool_gemini_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
         engine_used_label = provider
 
-        def _prepare_temp_pair():
-            p_img = images_list[0].convert("RGB")
-            g_img = images_list[1].convert("RGB")
-            if max(p_img.size) > 768:
-                p_img = p_img.copy()
-                p_img.thumbnail((768, 768), Image.Resampling.BILINEAR)
-            if max(g_img.size) > 768:
-                g_img = g_img.copy()
-                g_img.thumbnail((768, 768), Image.Resampling.BILINEAR)
-            pf = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
-            gf = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
-            p_img.save(pf.name, format="JPEG", quality=84, optimize=True)
-            g_img.save(gf.name, format="JPEG", quality=84, optimize=True)
-            pf.close()
-            gf.close()
-            return pf.name, gf.name
-
-        def _extract_gradio_image(res_obj) -> Image.Image:
-            out_path = res_obj[0] if isinstance(res_obj, (list, tuple)) else res_obj
-            if isinstance(out_path, dict) and "path" in out_path:
-                out_path = out_path["path"]
-            return Image.open(out_path).convert("RGB")
-
-        def _run_hf_vton() -> List[Image.Image]:
-            nonlocal engine_used_label
-            from gradio_client import handle_file
-            pf_name, gf_name = _prepare_temp_pair()
-            hf_client = _get_hf_space_client("fashn-ai/fashn-vton-1.5")
-            hf_res = hf_client.predict(
-                person_image=handle_file(pf_name),
-                garment_image=handle_file(gf_name),
-                category=effective_category,
+        # Step 3 (`core.steps.step3_vton_engines`) & Step 4 (`core.steps.step4_identity_lock`):
+        # Route across Dedicated 24GB NVIDIA L4 16-Bit Worker -> FASHN VTON v1.5 -> SDXL IDM-VTON -> Leffa -> Kiosk
+        if provider in (
+            "qwen-image-edit",
+            "flux-kontext",
+            "kiosk-do-magic",
+            "fashn-vton-1.5-hf",
+            "sdxl-idm-vton",
+            "leffa-vton",
+            "free-gpu-pool",
+            "antigravity-nano-banana",
+            "nano-banana",
+            "nano-banana-pro",
+        ) or (kiosk_style and len(images_list) < 2):
+            locked_img, engine_used_label = run_step3_and_step4_vton(
+                provider=provider,
+                images_list=images_list,
+                effective_category=effective_category,
                 garment_photo_type=garment_photo_type or "model",
-                num_timesteps=steps or 16,
-                guidance_scale=guidance or 1.5,
-                seed=seed or 42,
-                api_name="/try_on"
+                kiosk_style=kiosk_style,
+                prompt=prompt,
+                steps=steps,
+                guidance=guidance,
+                seed=seed,
             )
-            engine_used_label = "ShaadiVastra Couture AI v3 (16-Bit Ultra HD)"
-            return [_extract_gradio_image(hf_res)]
-
-        def _run_sdxl_idm_vton(space_id: str = "yisol/IDM-VTON") -> List[Image.Image]:
-            nonlocal engine_used_label
-            from gradio_client import handle_file
-            pf_name, gf_name = _prepare_temp_pair()
-            idm_client = _get_hf_space_client(space_id)
-            garment_desc = "Royal Indian wedding couture garment with intricate embroidery"
-            idm_res = idm_client.predict(
-                dict={"background": handle_file(pf_name), "layers": [], "composite": None},
-                garm_img=handle_file(gf_name),
-                garment_des=garment_desc,
-                is_checked=True,
-                is_checked_crop=False,
-                denoise_steps=steps or 20,
-                seed=seed or 42,
-                api_name="/tryon"
-            )
-            engine_used_label = "ShaadiVastra Drape & Zardosi Engine (16-Bit HD)"
-            return [_extract_gradio_image(idm_res)]
-
-        def _run_leffa_vton() -> List[Image.Image]:
-            nonlocal engine_used_label
-            from gradio_client import handle_file
-            pf_name, gf_name = _prepare_temp_pair()
-            leffa_client = _get_hf_space_client("franciszzj/Leffa")
-            vt_cat = "dresses" if effective_category == "one-pieces" else ("lower_body" if effective_category == "bottoms" else "upper_body")
-            vt_model = "dress_code" if vt_cat == "dresses" else "viton_hd"
-            leffa_res = leffa_client.predict(
-                src_image_path=handle_file(pf_name),
-                ref_image_path=handle_file(gf_name),
-                ref_acceleration="True",
-                step=steps or 20,
-                scale=2.5,
-                seed=seed or 42,
-                vt_model_type=vt_model,
-                vt_garment_type=vt_cat,
-                vt_repaint="False",
-                api_name="/leffa_predict_vt"
-            )
-            engine_used_label = "ShaadiVastra Flow-Field Fit Engine (16-Bit HD)"
-            return [_extract_gradio_image(leffa_res)]
-
-        def _build_kiosk_prompt() -> str:
-            target_style = (kiosk_style or "Anarkali Suit").strip()
-            if prompt and len(prompt.strip()) > 10 and "CRITICAL REQUIREMENTS" not in prompt:
-                return prompt.strip()
-            return (
-                f"Look at the person in the image. If they are holding a piece of fabric/cloth in their hands, "
-                f"remove the held cloth and dress the person in a realistic, custom-stitched {target_style} "
-                f"tailored from that exact fabric's color, texture, and sheen. If no cloth is held, dress the person "
-                f"in a royal Indian wedding {target_style} with intricate zari embroidery. "
-                f"Keep the person's exact face, smile, hair, and background completely unchanged."
-            )
-
-        def _run_qwen_image_edit() -> List[Image.Image]:
-            nonlocal engine_used_label
-            p_img = images_list[0].convert("RGB")
-            if max(p_img.size) > 896:
-                p_img = p_img.copy()
-                p_img.thumbnail((896, 896), Image.Resampling.LANCZOS)
-            buf = io.BytesIO()
-            p_img.save(buf, format="JPEG", quality=88)
-            b64_uri = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("utf-8")
-            qwen_client = _get_hf_space_client("prithivMLmods/Qwen-Image-Edit-2511-LoRAs-Fast")
-            edit_prompt = _build_kiosk_prompt()
-            res = qwen_client.predict(
-                json.dumps([b64_uri]),
-                edit_prompt,
-                "Anything2Real",
-                seed or 42,
-                False,
-                1.0,
-                4,
-                api_name="/edit_image"
-            )
-            if isinstance(res, dict) and res.get("image", "").startswith("data:image"):
-                raw_b64 = res["image"].split(",")[-1]
-                out_pil = Image.open(io.BytesIO(base64.b64decode(raw_b64))).convert("RGB")
-                engine_used_label = "ShaadiVastra Showroom Magic Engine (16-Bit HD)"
-                return [out_pil]
-            raise RuntimeError(f"Qwen-Image-Edit returned unexpected payload: {str(res)[:160]}")
-
-        def _run_flux_kontext() -> List[Image.Image]:
-            nonlocal engine_used_label
-            from gradio_client import handle_file
-            p_img = images_list[0].convert("RGB")
-            if max(p_img.size) > 896:
-                p_img = p_img.copy()
-                p_img.thumbnail((896, 896), Image.Resampling.LANCZOS)
-            pf = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
-            p_img.save(pf.name, format="JPEG", quality=88)
-            pf.close()
-            flux_client = _get_hf_space_client("black-forest-labs/FLUX.1-Kontext-Dev")
-            edit_prompt = _build_kiosk_prompt()
-            flux_res = flux_client.predict(
-                input_image=handle_file(pf.name),
-                prompt=edit_prompt,
-                seed=seed or 42,
-                randomize_seed=False,
-                guidance_scale=2.5,
-                steps=steps or 20,
-                api_name="/infer"
-            )
-            engine_used_label = "ShaadiVastra Bespoke Tailoring Engine (16-Bit HD)"
-            return [_extract_gradio_image(flux_res)]
-
-        def _run_colab_worker() -> List[Image.Image]:
-            nonlocal engine_used_label
-            _load_colab_state()
-            colab_url = (_COLAB_WORKER.get("url") or "").rstrip("/")
-            if not colab_url:
-                raise RuntimeError("No Dedicated GPU Worker registered")
-            p_buf = io.BytesIO()
-            images_list[0].convert("RGB").save(p_buf, format="JPEG", quality=88)
-            payload = {
-                "person_b64": base64.b64encode(p_buf.getvalue()).decode("utf-8"),
-                "category": effective_category,
-                "garment_photo_type": garment_photo_type or "model",
-                "kiosk_style": kiosk_style or "",
-                "prompt": _build_kiosk_prompt() if (kiosk_style or len(images_list) < 2) else (prompt or ""),
-                "steps": steps or 16,
-                "seed": seed or 42,
-            }
-            if len(images_list) > 1:
-                g_buf = io.BytesIO()
-                images_list[1].convert("RGB").save(g_buf, format="JPEG", quality=88)
-                payload["garment_b64"] = base64.b64encode(g_buf.getvalue()).decode("utf-8")
-            resp = requests.post(f"{colab_url}/tryon", json=payload, timeout=90)
-            if resp.status_code != 200:
-                _COLAB_WORKER["online"] = False
-                _save_colab_state()
-                raise RuntimeError(f"Dedicated GPU Worker HTTP {resp.status_code}: {resp.text[:160]}")
-            data = resp.json()
-            out_b64 = data["image_b64"].split(",")[-1]
-            out_pil = Image.open(io.BytesIO(base64.b64decode(out_b64))).convert("RGB")
-            _COLAB_WORKER["online"] = True
-            _COLAB_WORKER["last_heartbeat"] = datetime.now().isoformat()
-            _COLAB_WORKER["jobs_served"] = int(_COLAB_WORKER.get("jobs_served", 0)) + 1
-            _save_colab_state()
-            engine_used_label = "ShaadiVastra Couture AI (16-Bit Ultra HD)"
-            return [out_pil]
-
-        def _run_kiosk_pool(prefer_flux: bool = False) -> List[Image.Image]:
-            _load_colab_state()
-            base_runners = [_run_flux_kontext, _run_qwen_image_edit] if prefer_flux else [_run_qwen_image_edit, _run_flux_kontext]
-            runners = ([_run_colab_worker] + base_runners) if _COLAB_WORKER.get("url") else base_runners
-            last_err = None
-            for fn in runners:
-                try:
-                    return fn()
-                except Exception as e:
-                    last_err = e
-                    continue
-            raise RuntimeError(f"Kiosk Free GPU Pool busy: {last_err}")
-
-        def _run_free_gpu_pool(prefer_sdxl: bool = False) -> List[Image.Image]:
-            global _POOL_COUNTER
-            _POOL_COUNTER += 1
-            _load_colab_state()
-            if len(images_list) < 2 or kiosk_style:
-                return _run_kiosk_pool()
-            if prefer_sdxl:
-                runners = [
-                    lambda: _run_sdxl_idm_vton("yisol/IDM-VTON"),
-                    lambda: _run_sdxl_idm_vton("Nymbo/Virtual-Try-On"),
-                    _run_hf_vton,
-                    _run_leffa_vton,
-                ]
-            else:
-                # Round-robin across Free ZeroGPU Spaces with instant failover if any space hits quota
-                primary_runners = [
-                    _run_hf_vton,
-                    lambda: _run_sdxl_idm_vton("yisol/IDM-VTON"),
-                    lambda: _run_sdxl_idm_vton("Nymbo/Virtual-Try-On"),
-                    _run_leffa_vton,
-                ]
-                start_idx = (_POOL_COUNTER - 1) % 2  # Alternate between FASHN VTON v1.5 and SDXL IDM-VTON
-                runners = primary_runners[start_idx:] + primary_runners[:start_idx]
-
-            if _COLAB_WORKER.get("url"):
-                runners = [_run_colab_worker] + runners
-
-            last_err = None
-            for fn in runners:
-                try:
-                    return fn()
-                except Exception as e:
-                    last_err = e
-                    continue
-            raise RuntimeError(f"All Free Cloud GPU Spaces busy: {last_err}")
-
-        # Initialize adapter and generate
-        if provider == "qwen-image-edit":
-            result_images = _run_kiosk_pool(prefer_flux=False)
-        elif provider in ("flux-kontext", "kiosk-do-magic"):
-            result_images = _run_kiosk_pool(prefer_flux=(provider == "flux-kontext"))
-        elif kiosk_style and len(images_list) < 2:
-            result_images = _run_kiosk_pool(prefer_flux=False)
-        elif provider == "fashn-vton-1.5-hf":
-            result_images = _run_free_gpu_pool(prefer_sdxl=False)
-        elif provider == "sdxl-idm-vton":
-            result_images = _run_free_gpu_pool(prefer_sdxl=True)
-        elif provider == "leffa-vton":
-            try:
-                result_images = _run_leffa_vton()
-            except Exception:
-                result_images = _run_free_gpu_pool()
-        elif provider in ("free-gpu-pool", "antigravity-nano-banana", "nano-banana", "nano-banana-pro"):
-            # 100% Open-Source 16-Bit SOTA Pipeline (Dedicated 24GB L4 GPU -> FASHN VTON v1.5 / IDM-VTON / Leffa)
-            # Zero Gemini API calls — preserves 100% original fabric, zari border, and facial identity.
-            result_images = _run_free_gpu_pool()
+            result_images = [locked_img]
         elif provider == "fashn-vton-1.5-local":
             if FashnVTONLocalAdapter is not None:
                 local_adapter = FashnVTONLocalAdapter()
@@ -860,7 +635,18 @@ async def virtual_tryon(
                     seed=seed or 42,
                 )
             else:
-                result_images = _run_free_gpu_pool()
+                locked_img, engine_used_label = run_step3_and_step4_vton(
+                    provider="free-gpu-pool",
+                    images_list=images_list,
+                    effective_category=effective_category,
+                    garment_photo_type=garment_photo_type or "model",
+                    kiosk_style=kiosk_style,
+                    prompt=prompt,
+                    steps=steps,
+                    guidance=guidance,
+                    seed=seed,
+                )
+                result_images = [locked_img]
         elif provider == "fashn-tryon-max":
             fashn_adapter = FashnVTONAdapter(api_key=api_key or os.getenv("FASHN_API_KEY"))
             result_images = fashn_adapter.generate_and_decode(
@@ -948,11 +734,10 @@ async def virtual_tryon(
         filename = f"tryon_{provider}_{timestamp}.jpg"
         filepath = OUTPUT_DIR / filename
     
-        # Save image to disk (after applying 100% Face & Head Identity Pixel-Lock)
+        # Save image to disk (after applying Step 4: 100% Face & Head Identity Pixel-Lock)
         try:
             if result_image.mode != 'RGB':
                 result_image = result_image.convert('RGB')
-            from saree_unfolder import preserve_person_identity
             result_image = preserve_person_identity(images_list[0], result_image)
         
             img_buffer = io.BytesIO()
@@ -1040,384 +825,14 @@ async def validate_photo_endpoint(
     return JSONResponse(validate_customer_photo(pil_img))
 
 
-# Curated ShaadiVastra Royal Rental Designs Catalog (16 Full-Body Verified Outfits)
-SHAADI_CATALOG = [
-    {
-        "id": "SV-101",
-        "title": "Royal Ivory Zardosi Sherwani Set",
-        "designer": "Sabyasachi Heritage Archive",
-        "collection": "Groom Sherwani & Bandhgala",
-        "garment_type": "Sherwani",
-        "gender": "Groom",
-        "occasion": "Baraat & Wedding",
-        "vton_category": "one-pieces",
-        "rent_price": 4499,
-        "mrp": 68000,
-        "deposit": 5000,
-        "fabric": "Pure Raw Silk & Handwoven Brocade",
-        "embroidery": "24K Gold-Plated Tilla & Antique Dabka Zardosi",
-        "includes": ["Sherwani Coat", "Churidar Pajama", "Matching Gold Stole", "Kalangi Safa"],
-        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)"],
-        "rating": 4.9,
-        "reviews": 128,
-        "available": True,
-        "badge": "Bestseller Groom",
-        "image_url": "/static/catalog/SV-101.jpg",
-    },
-    {
-        "id": "SV-102",
-        "title": "Crimson Bridal Banarasi Lehenga",
-        "designer": "Manish Malhotra Couture",
-        "collection": "Bridal & Sangeet Lehengas",
-        "garment_type": "Lehenga",
-        "gender": "Bride",
-        "occasion": "Bridal & Phere",
-        "vton_category": "one-pieces",
-        "rent_price": 5999,
-        "mrp": 95000,
-        "deposit": 6500,
-        "fabric": "Katan Banarasi Silk with Velvet Border",
-        "embroidery": "Gota Patti, Resham & Zardosi Crystal Work",
-        "includes": ["Flared Lehenga Skirt", "Handworked Choli Blouse", "Double Net & Silk Dupatta", "Latkan Set"],
-        "sizes": ["XS (32)", "S (34)", "M (36)", "L (38)"],
-        "rating": 5.0,
-        "reviews": 214,
-        "available": True,
-        "badge": "Bridal Signature",
-        "image_url": "/static/catalog/SV-102.jpg",
-    },
-    {
-        "id": "SV-110",
-        "title": "Royal Kanjeevaram Crimson & Gold Saree",
-        "designer": "Nalli Heritage Silk Archive",
-        "collection": "Banarasi & Kanjeevaram Sarees",
-        "garment_type": "Saree",
-        "gender": "Bride",
-        "occasion": "Muhurtham & Reception",
-        "vton_category": "one-pieces",
-        "rent_price": 3499,
-        "mrp": 58000,
-        "deposit": 4000,
-        "fabric": "Pure Mulberry Kanjeevaram Silk",
-        "embroidery": "Pure Gold Zari Temple Border & Woven Pallu",
-        "includes": ["Kanjeevaram Silk Saree", "Stitched Zari Embroidered Blouse", "Petticoat Skirt"],
-        "sizes": ["Free Size (S-XL Blouse Included)"],
-        "rating": 4.9,
-        "reviews": 164,
-        "available": True,
-        "badge": "Pure Silk Saree",
-        "image_url": "/static/catalog/SV-110.jpg",
-    },
-    {
-        "id": "SV-113",
-        "title": "Banarasi Royal Purple & Gold Silk Saree",
-        "designer": "Raw Mango Varanasi Looms",
-        "collection": "Banarasi & Kanjeevaram Sarees",
-        "garment_type": "Saree",
-        "gender": "Bride",
-        "occasion": "Sangeet & Festive",
-        "vton_category": "one-pieces",
-        "rent_price": 3299,
-        "mrp": 52000,
-        "deposit": 3500,
-        "fabric": "Handloom Katan Banarasi Silk",
-        "embroidery": "Antique Gold Kadwa Zari Brocade Border",
-        "includes": ["Banarasi Silk Saree", "Velvet Zari Blouse", "Satin Underskirt"],
-        "sizes": ["Free Size (S-XL Blouse Included)"],
-        "rating": 4.9,
-        "reviews": 118,
-        "available": True,
-        "badge": "Varanasi Handloom",
-        "image_url": "/static/catalog/SV-113.jpg",
-    },
-    {
-        "id": "SV-114",
-        "title": "Emerald & Gold Handwoven Tissue Silk Saree",
-        "designer": "Sabyasachi Silk Collective",
-        "collection": "Banarasi & Kanjeevaram Sarees",
-        "garment_type": "Saree",
-        "gender": "Bride",
-        "occasion": "Mehendi & Reception",
-        "vton_category": "one-pieces",
-        "rent_price": 3699,
-        "mrp": 62000,
-        "deposit": 4000,
-        "fabric": "Emerald Mulberry Silk & Gold Zari Tissue",
-        "embroidery": "Handwoven Gold Zari Pallu & Brocade Blouse",
-        "includes": ["Emerald Silk Saree", "Brocade Designer Blouse", "Silk Petticoat"],
-        "sizes": ["Free Size (S-XL Blouse Included)"],
-        "rating": 4.8,
-        "reviews": 92,
-        "available": True,
-        "badge": "Royal Saree",
-        "image_url": "/static/catalog/SV-114.jpg",
-    },
-    {
-        "id": "SV-117",
-        "title": "Unopened Folded Peacock-Blue Zari Saree (Counter Packet)",
-        "designer": "Kanchipuram Showroom Counter Sample",
-        "collection": "Banarasi & Kanjeevaram Sarees",
-        "garment_type": "Saree",
-        "gender": "Bride",
-        "occasion": "Bridal & Muhurtham",
-        "vton_category": "one-pieces",
-        "garment_photo_type": "folded-saree",
-        "rent_price": 3499,
-        "mrp": 56000,
-        "deposit": 3800,
-        "fabric": "Folded Unopened Peacock Silk with Gold Coin Buti",
-        "embroidery": "4-Inch Temple Gold Zari Border (3-Stage Auto-Unfold)",
-        "includes": ["Unopened 5.5m Saree Packet", "Auto-Unfolded Pallu & Pleats", "Matching Silk Blouse"],
-        "sizes": ["Free Size (3-Stage Auto-Unfold & Drape)"],
-        "rating": 5.0,
-        "reviews": 94,
-        "available": True,
-        "badge": "Folded Saree (Unopened)",
-        "image_url": "/static/catalog/SV-117.jpg",
-    },
-    {
-        "id": "SV-106",
-        "title": "Udaipur Rose Pastel Bridal Lehenga",
-        "designer": "Tarun Tahiliani Couture",
-        "collection": "Bridal & Sangeet Lehengas",
-        "garment_type": "Lehenga",
-        "gender": "Bride",
-        "occasion": "Day Wedding & Engagement",
-        "vton_category": "one-pieces",
-        "rent_price": 5499,
-        "mrp": 82000,
-        "deposit": 6000,
-        "fabric": "Chantilly Lace & Raw Silk",
-        "embroidery": "Kashida Threadwork, Pearl Drops & Kasab",
-        "includes": ["Pastel Lehenga", "Corset Style Choli", "Scalloped Organza Dupatta"],
-        "sizes": ["XS (32)", "S (34)", "M (36)", "L (38)"],
-        "rating": 4.9,
-        "reviews": 152,
-        "available": True,
-        "badge": "Trending Pastel",
-        "image_url": "/static/catalog/SV-106.jpg",
-    },
-    {
-        "id": "SV-107",
-        "title": "Sunburst Marigold Haldi Anarkali & Lehenga",
-        "designer": "Abhinav Mishra Studio",
-        "collection": "Haldi & Mehendi Festive",
-        "garment_type": "Anarkali",
-        "gender": "Bride",
-        "occasion": "Haldi & Carnival",
-        "vton_category": "one-pieces",
-        "rent_price": 2499,
-        "mrp": 38000,
-        "deposit": 3000,
-        "fabric": "Pure Georgette & Raw Silk",
-        "embroidery": "Authentic Sheesha Mirror-Work & Gold Gota Border",
-        "includes": ["Floor-Length Flared Anarkali / Lehenga", "Mirror Dupatta"],
-        "sizes": ["S (34)", "M (36)", "L (38)", "XL (40)"],
-        "rating": 4.8,
-        "reviews": 110,
-        "available": True,
-        "badge": "Haldi Must-Have",
-        "image_url": "/static/catalog/SV-107.jpg",
-    },
-    {
-        "id": "SV-103",
-        "title": "Ruby Red Mirror-Work Reception Gown",
-        "designer": "Falguni Shane Peacock",
-        "collection": "Gowns & Indo-Western",
-        "garment_type": "Gown",
-        "gender": "Bride",
-        "occasion": "Reception & Cocktail",
-        "vton_category": "one-pieces",
-        "rent_price": 3999,
-        "mrp": 54000,
-        "deposit": 4500,
-        "fabric": "Italian Tulle & Silk Satin",
-        "embroidery": "3D Cutdana, Sequins & Flared Couture Skirt",
-        "includes": ["Floor-Length Couture Gown", "Attached Trail"],
-        "sizes": ["S (34)", "M (36)", "L (38)"],
-        "rating": 4.8,
-        "reviews": 89,
-        "available": True,
-        "badge": "Cocktail Favorite",
-        "image_url": "/static/catalog/SV-103.jpg",
-    },
-    {
-        "id": "SV-108",
-        "title": "Midnight Shimmer Sangeet Draped Gown",
-        "designer": "Gaurav Gupta Sculpt",
-        "collection": "Gowns & Indo-Western",
-        "garment_type": "Gown",
-        "gender": "Bride",
-        "occasion": "Sangeet & Cocktail",
-        "vton_category": "one-pieces",
-        "rent_price": 4799,
-        "mrp": 74000,
-        "deposit": 5500,
-        "fabric": "Metallic Sculpted Satin & Crepe",
-        "embroidery": "Architectural One-Shoulder Drape & Crystal Belt",
-        "includes": ["Pre-Draped Saree Gown", "Sculpted Shoulder Bodice"],
-        "sizes": ["XS (32)", "S (34)", "M (36)", "L (38)"],
-        "rating": 4.9,
-        "reviews": 76,
-        "available": True,
-        "badge": "Runway Edition",
-        "image_url": "/static/catalog/SV-108.jpg",
-    },
-    {
-        "id": "SV-104",
-        "title": "Nizami Maroon Velvet Bandhgala & Trouser",
-        "designer": "Raghavendra Rathore Jodhpur",
-        "collection": "Groom Sherwani & Bandhgala",
-        "garment_type": "Bandhgala",
-        "gender": "Groom",
-        "occasion": "Reception & Sangeet",
-        "vton_category": "one-pieces",
-        "rent_price": 3499,
-        "mrp": 48000,
-        "deposit": 4000,
-        "fabric": "Micro-Silk Maroon Velvet & Tailored Wool Trouser",
-        "embroidery": "Heritage Jodhpuri Brass Buttons & Gold Collar Crest",
-        "includes": ["Jodhpuri Bandhgala Jacket", "Tailored Cream Trouser", "Gold Pocket Square"],
-        "sizes": ["M (40)", "L (42)", "XL (44)", "XXL (46)"],
-        "rating": 4.9,
-        "reviews": 94,
-        "available": True,
-        "badge": "Royal Jodhpuri",
-        "image_url": "/static/catalog/SV-104.jpg",
-    },
-    {
-        "id": "SV-105",
-        "title": "Emerald Green Silk Kurta & Churidar Set",
-        "designer": "Anita Dongre Grassroot",
-        "collection": "Haldi & Mehendi Festive",
-        "garment_type": "Kurta Set",
-        "gender": "Groom",
-        "occasion": "Mehendi & Haldi",
-        "vton_category": "one-pieces",
-        "rent_price": 2499,
-        "mrp": 32000,
-        "deposit": 3000,
-        "fabric": "Pure Banarasi Raw Silk",
-        "embroidery": "Gold Zari Placket & Cuff Embroidery",
-        "includes": ["Embroidered Emerald Silk Kurta", "White Churidar Pajama", "Gold Brooch"],
-        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)"],
-        "rating": 4.7,
-        "reviews": 67,
-        "available": True,
-        "badge": "Mehendi Special",
-        "image_url": "/static/catalog/SV-105.jpg",
-    },
-    {
-        "id": "SV-109",
-        "title": "Champagne Gold Indo-Western Achkan Set",
-        "designer": "Shantanu & Nikhil Ceremonial",
-        "collection": "Groom Sherwani & Bandhgala",
-        "garment_type": "Sherwani",
-        "gender": "Groom",
-        "occasion": "Sangeet & Engagement",
-        "vton_category": "one-pieces",
-        "rent_price": 3799,
-        "mrp": 52000,
-        "deposit": 4500,
-        "fabric": "Textured Jacquard Tussar Silk",
-        "embroidery": "Asymmetric Draped Front & Antique Gold Buttons",
-        "includes": ["Asymmetric Achkan Coat", "Dhoti-Style Draped Trouser"],
-        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)"],
-        "rating": 4.8,
-        "reviews": 63,
-        "available": True,
-        "badge": "Sangeet Edit",
-        "image_url": "/static/catalog/SV-109.jpg",
-    },
-    {
-        "id": "SV-111",
-        "title": "Imperial Black Velvet Reception Tuxedo",
-        "designer": "Rohit Bal Luxury Menswear",
-        "collection": "Men's Tuxedo, Suit & Formal Shirt-Pant",
-        "garment_type": "Suit & Tuxedo",
-        "gender": "Groom",
-        "occasion": "Reception & Cocktail",
-        "vton_category": "one-pieces",
-        "rent_price": 3899,
-        "mrp": 58000,
-        "deposit": 4500,
-        "fabric": "Italian Velvet & Satin Peak Lapel",
-        "embroidery": "Bespoke Satin Lapel, Crisp Pleated Tuxedo Shirt & Bowtie",
-        "includes": ["Velvet Tuxedo Jacket", "Crisp White Tuxedo Shirt", "Tailored Black Trouser", "Silk Bowtie"],
-        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)"],
-        "rating": 4.9,
-        "reviews": 141,
-        "available": True,
-        "badge": "Reception Classic",
-        "image_url": "/static/catalog/SV-111.jpg",
-    },
-    {
-        "id": "SV-112",
-        "title": "Charcoal Bespoke Three-Piece Shaadi Suit",
-        "designer": "Manish Malhotra Menswear",
-        "collection": "Men's Tuxedo, Suit & Formal Shirt-Pant",
-        "garment_type": "Suit & Tuxedo",
-        "gender": "Groom",
-        "occasion": "Engagement & Cocktail",
-        "vton_category": "one-pieces",
-        "rent_price": 3199,
-        "mrp": 44000,
-        "deposit": 3500,
-        "fabric": "Super 130s Worsted Italian Wool",
-        "embroidery": "Tailored Waistcoat, White Dress Shirt & Royal Silk Tie",
-        "includes": ["Suit Jacket", "Tailored Waistcoat", "Charcoal Trouser", "White Shirt & Silk Tie"],
-        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)", "XXL (46)"],
-        "rating": 4.8,
-        "reviews": 82,
-        "available": True,
-        "badge": "Three-Piece Suit",
-        "image_url": "/static/catalog/SV-112.jpg",
-    },
-    {
-        "id": "SV-115",
-        "title": "Royal Sky-Blue Embroidered Shirt & Navy Pant",
-        "designer": "Raymond Bespoke Ceremonial",
-        "collection": "Men's Tuxedo, Suit & Formal Shirt-Pant",
-        "garment_type": "Shirt & Pant",
-        "gender": "Groom",
-        "occasion": "Day Wedding & Cocktail",
-        "vton_category": "one-pieces",
-        "rent_price": 1799,
-        "mrp": 22000,
-        "deposit": 2000,
-        "fabric": "Egyptian Giza Cotton & Superfine Navy Wool Blend",
-        "embroidery": "Subtle Tone-on-Tone Placket Embroidery & Tailored Pleats",
-        "includes": ["Embroidered Sky-Blue Formal Shirt", "Tailored Navy Dress Trouser"],
-        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)"],
-        "rating": 4.8,
-        "reviews": 74,
-        "available": True,
-        "badge": "Shirt & Pant Set",
-        "image_url": "/static/catalog/SV-115.jpg",
-    },
-    {
-        "id": "SV-116",
-        "title": "Classic Ivory Silk Formal Shirt & Charcoal Pant",
-        "designer": "Louis Philippe Luxure Wedding",
-        "collection": "Men's Tuxedo, Suit & Formal Shirt-Pant",
-        "garment_type": "Shirt & Pant",
-        "gender": "Groom",
-        "occasion": "Reception & Formal Dinner",
-        "vton_category": "one-pieces",
-        "rent_price": 1699,
-        "mrp": 19500,
-        "deposit": 2000,
-        "fabric": "Pure Mulberry Silk Blend Shirt & Charcoal Worsted Trouser",
-        "embroidery": "French Cuffs & Custom Slim-Fit Tailored Trouser",
-        "includes": ["Ivory Silk Formal Shirt", "Charcoal Tailored Dress Pant", "Leather Belt"],
-        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)", "XXL (46)"],
-        "rating": 4.9,
-        "reviews": 98,
-        "available": True,
-        "badge": "Formal Shirt & Pant",
-        "image_url": "/static/catalog/SV-116.jpg",
-    },
-]
+@app.get("/api/v1/body-twins")
+async def get_body_twins():
+    """Return all studio Body-Twin models (Slim S, Regular M, Curvy XL, Lean 38, Regular 40, Broad 44)."""
+    return {
+        "success": True,
+        "total": len(BODY_TWIN_MODELS),
+        "models": BODY_TWIN_MODELS,
+    }
 
 
 @app.get("/api/v1/catalog")

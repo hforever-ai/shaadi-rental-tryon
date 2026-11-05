@@ -1,0 +1,151 @@
+"""
+Step 2B — Cylindrical 7-Pleat & Diagonal Pallu Nivi-Drape Warper (`nivi_drape_warper.py`)
+=========================================================================================
+Maps the extracted `body_swatch` and `border_strip` onto a 3D Nivi Saree silhouette using:
+  - Cylindrical 7-pleat foreshortening wave across the lower skirt
+  - Diagonal curve-warping of the Zari border along the shoulder pallu & lower pleat hem
+  - Real silk fold luminance multiplication
+"""
+
+from pathlib import Path
+from typing import Tuple, Dict, Any
+import numpy as np
+from PIL import Image, ImageFilter
+
+from .zone_splitter import extract_folded_saree_components
+
+STATIC_DIR = Path(__file__).resolve().parents[3] / "static"
+
+
+def _blur_2d(arr: np.ndarray, radius: float = 3.0) -> np.ndarray:
+    u8 = np.clip(arr * 255.0, 0, 255).astype(np.uint8)
+    pil = Image.fromarray(u8, mode="L").filter(ImageFilter.GaussianBlur(radius=radius))
+    return np.array(pil).astype(np.float32) / 255.0
+
+
+def _create_seamless_tile(swatch: np.ndarray, target_h: int, target_w: int, tile_scale: int = 150) -> np.ndarray:
+    pil_tile = Image.fromarray(swatch.astype(np.uint8)).resize((tile_scale, tile_scale), Image.Resampling.LANCZOS)
+    tile = np.array(pil_tile)
+    top_row = np.concatenate([tile, np.fliplr(tile)], axis=1)
+    full_tile = np.concatenate([top_row, np.flipud(top_row)], axis=0)
+
+    reps_y = int(np.ceil(target_h / full_tile.shape[0])) + 1
+    reps_x = int(np.ceil(target_w / full_tile.shape[1])) + 1
+    tiled = np.tile(full_tile, (reps_y, reps_x, 1))[:target_h, :target_w, :]
+    return tiled
+
+
+def _warp_border_along_diagonal_and_hem(border_strip: np.ndarray, H: int, W: int) -> np.ndarray:
+    strip_h, strip_w = 110, 240
+    norm_strip = np.array(
+        Image.fromarray(border_strip.astype(np.uint8)).resize((strip_w, strip_h), Image.Resampling.LANCZOS)
+    ).astype(np.float32)
+    long_strip = np.concatenate([norm_strip, np.fliplr(norm_strip)] * 4, axis=1)
+    lh, lw, _ = long_strip.shape
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    dx, dy = 325.0 - 485.0, 650.0 - 205.0
+    length = float(np.hypot(dx, dy))
+    ux, uy = dx / length, dy / length
+    nx, ny = -uy, ux
+
+    rx = xx - 485.0
+    ry = yy - 205.0
+    u_coord = rx * ux + ry * uy
+    v_coord = rx * nx + ry * ny
+
+    diag_u_idx = np.clip(u_coord * 1.4, 0, lw - 1).astype(np.int32)
+    diag_v_idx = np.clip(((v_coord + 55.0) / 110.0) * (lh - 1), 0, lh - 1).astype(np.int32)
+    diag_warped = long_strip[diag_v_idx, diag_u_idx]
+
+    pleat_wave = np.sin((xx - 280.0) / 18.0) * 8.0
+    hem_u_idx = np.clip((xx * 1.6), 0, lw - 1).astype(np.int32)
+    hem_v_idx = np.clip((((yy + pleat_wave) - 815.0) / 115.0) * (lh - 1), 0, lh - 1).astype(np.int32)
+    hem_warped = long_strip[hem_v_idx, hem_u_idx]
+
+    lower_weight = np.clip((yy - 730.0) / 40.0, 0.0, 1.0)[:, :, None]
+    return diag_warped * (1.0 - lower_weight) + hem_warped * lower_weight
+
+
+def unfold_saree_to_draped_reference(folded_pil: Image.Image) -> Tuple[Image.Image, Dict[str, Any]]:
+    """
+    Converts a FOLDED / UNOPENED saree photo into a full-body 768x1024 Draped Saree Reference
+    ready for Step 3 (16-Bit Virtual Try-On onto the target customer).
+    """
+    comp = extract_folded_saree_components(folded_pil)
+    body_swatch = comp["body_swatch"]
+    border_strip = comp["border_strip"]
+    border_rgb = np.array(comp["border_rgb"], dtype=np.float32)
+
+    base_path = STATIC_DIR / "catalog" / "SV-110.jpg"
+    if not base_path.exists():
+        return folded_pil.convert("RGB").resize((768, 1024)), comp
+
+    base_pil = Image.open(base_path).convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
+    base_rgb = np.array(base_pil).astype(np.float32)
+    H, W, _ = base_rgb.shape
+
+    hsv = np.array(base_pil.convert("HSV")).astype(np.float32)
+    hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+
+    yy, xx = np.mgrid[0:H, 0:W]
+    saree_zone = (yy >= 185) & (yy <= 955) & (xx >= 210) & (xx <= 555)
+
+    R, G, B = base_rgb[:, :, 0], base_rgb[:, :, 1], base_rgb[:, :, 2]
+    silk_body_mask = (
+        saree_zone
+        & ((hue <= 10) | (hue >= 232))
+        & (sat >= 135)
+        & (R > G * 2.05)
+        & ((R - G) > 46)
+    )
+
+    hands_zone = (yy >= 335) & (yy <= 500) & (xx >= 255) & (xx <= 350) | (
+        (yy >= 335) & (yy <= 495) & (xx >= 325) & (xx <= 490) & (sat < 148)
+    )
+    necklace_zone = (yy < 245) & (xx >= 330) & (xx <= 440)
+    zari_border_mask = (
+        saree_zone
+        & (~hands_zone)
+        & (~necklace_zone)
+        & (hue >= 15)
+        & (hue <= 44)
+        & (sat >= 115)
+        & (val >= 95)
+    )
+
+    body_alpha = _blur_2d(silk_body_mask.astype(np.float32), radius=2.5)[:, :, None]
+    border_alpha = _blur_2d(zari_border_mask.astype(np.float32), radius=2.5)[:, :, None]
+
+    lum = (0.299 * R + 0.587 * G + 0.114 * B) / 255.0
+    body_lums = lum[silk_body_mask]
+    ref_lum = float(np.percentile(body_lums, 62)) if body_lums.size > 0 else 0.42
+    shadow_map = np.clip(lum / max(ref_lum, 0.20), 0.28, 1.38)[:, :, None]
+
+    tiled_body = _create_seamless_tile(body_swatch, H, W, tile_scale=150).astype(np.float32)
+    gy, gx = np.gradient(lum)
+    pleat_phase = (xx - 310.0) / 19.0
+    cyl_compress_x = np.where(yy > 460, np.sin(pleat_phase) * 9.5, 0.0)
+    cyl_wave_y = np.where(yy > 460, np.cos(pleat_phase) * 4.5, 0.0)
+
+    map_x = np.clip((xx + gx * 24.0 + cyl_compress_x).astype(np.int32), 0, W - 1)
+    map_y = np.clip((yy + gy * 18.0 + cyl_wave_y).astype(np.int32), 0, H - 1)
+    warped_body = tiled_body[map_y, map_x]
+    shaded_body = np.clip(warped_body * shadow_map, 0, 255)
+
+    warped_border_tex = _warp_border_along_diagonal_and_hem(border_strip, H, W)
+    border_lums = lum[zari_border_mask]
+    ref_border_lum = float(np.percentile(border_lums, 55)) if border_lums.size > 0 else 0.65
+    border_shadow = np.clip(lum / max(ref_border_lum, 0.25), 0.42, 1.35)[:, :, None]
+
+    shaded_border = np.clip(
+        (0.62 * warped_border_tex + 0.38 * border_rgb[None, None, :]) * border_shadow,
+        0,
+        255,
+    )
+
+    out_rgb = base_rgb * (1.0 - body_alpha) + shaded_body * body_alpha
+    out_rgb = out_rgb * (1.0 - border_alpha) + shaded_border * border_alpha
+    out_pil = Image.fromarray(np.clip(out_rgb, 0, 255).astype(np.uint8))
+
+    return out_pil, comp
