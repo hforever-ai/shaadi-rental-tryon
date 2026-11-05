@@ -1442,8 +1442,8 @@ async def shaadi_stylist(
                 contents = [stylist_prompt]
                 if img_bytes:
                     contents.append(Image.open(io.BytesIO(img_bytes)))
-                res = client.models.generate_content(model="gemini-2.5-flash", contents=contents)
-                return {"success": True, "llm": "gemini-2.5-flash (16-Bit Vision Stylist)", "advice": res.text}
+                res = client.models.generate_content(model="gemini-3.8-flash", contents=contents)
+                return {"success": True, "llm": "gemini-3.8-flash (16-Bit Vision Stylist)", "advice": res.text}
             except Exception as e:
                 last_err = e
                 continue
