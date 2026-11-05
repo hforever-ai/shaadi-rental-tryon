@@ -528,6 +528,7 @@ async def virtual_tryon(
             garment_photo_type=garment_photo_type,
             preset_design_id=preset_design_id,
             effective_category=effective_category,
+            drape_style=drape_style,
         )
 
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

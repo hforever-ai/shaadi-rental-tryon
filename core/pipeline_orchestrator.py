@@ -95,6 +95,7 @@ def run_step2_if_folded_saree(
     garment_photo_type: Optional[str] = "model",
     preset_design_id: Optional[str] = None,
     effective_category: str = "one-pieces",
+    drape_style: Optional[str] = "Nivi Classic Drape",
 ) -> Tuple[List[Image.Image], str, str, Optional[Dict[str, Any]]]:
     """
     Runs Step 2 (`step2_saree_reconstruction`) when a folded/unopened saree is selected or scanned.
@@ -116,7 +117,9 @@ def run_step2_if_folded_saree(
             return images_list, "model", effective_category, None
 
         target_folded_type = preset_folded_type if (preset_folded_type and gtype == "model") else gtype
-        unfolded_pil, saree_comp = unfold_any_folded_garment(images_list[1], target_folded_type)
+        unfolded_pil, saree_comp = unfold_any_folded_garment(
+            images_list[1], target_folded_type, drape_style=drape_style or "Nivi Classic Drape"
+        )
         images_list[1] = unfolded_pil
         garment_photo_type = "model"
         effective_category = "one-pieces"

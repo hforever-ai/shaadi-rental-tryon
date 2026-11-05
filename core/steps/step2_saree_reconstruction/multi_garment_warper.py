@@ -297,10 +297,11 @@ def unfold_mens_shirting_suiting_to_reference(folded_pil: Image.Image) -> Tuple[
 def unfold_any_folded_garment(
     folded_pil: Image.Image,
     garment_photo_type: str = "folded-saree",
+    drape_style: str = "Nivi Classic Drape",
 ) -> Tuple[Image.Image, Dict[str, Any]]:
     """
     Universal Step-2 Dispatcher for all 5 Unstitched / Folded Garment Archetypes:
-      - `folded-saree` -> Women's 7-Pleat Nivi Saree + Pallu + Blouse (`SV-110`)
+      - `folded-saree` -> Women's 7-Pleat Nivi / Gujarati Seedha / Nauvari / Bengali Saree (`SV-110`)
       - `folded-salwar` -> Women's Salwar Kameez / Anarkali + Gala/Daman + Dupatta (`SV-107`)
       - `folded-lehenga` -> Women's Bridal Lehenga + Ghera Border + Choli (`SV-102`)
       - `folded-kurta` -> Men's Silk Kurta / Sherwani + Zari Placket + Churidar (`SV-105`)
@@ -315,5 +316,5 @@ def unfold_any_folded_garment(
         return unfold_mens_kurta_packet_to_reference(folded_pil)
     if gtype in ("folded-shirting", "folded-suiting"):
         return unfold_mens_shirting_suiting_to_reference(folded_pil)
-    return unfold_saree_to_draped_reference(folded_pil)
+    return unfold_saree_to_draped_reference(folded_pil, drape_style=drape_style)
 

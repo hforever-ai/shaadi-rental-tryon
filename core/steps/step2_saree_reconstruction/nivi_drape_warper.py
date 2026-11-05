@@ -97,14 +97,17 @@ def _warp_border_along_diagonal_and_hem(border_strip: np.ndarray, H: int, W: int
     return diag_warped * (1.0 - lower_weight) + hem_warped * lower_weight
 
 
-def unfold_saree_to_draped_reference(folded_pil: Image.Image) -> Tuple[Image.Image, Dict[str, Any]]:
+def unfold_saree_to_draped_reference(
+    folded_pil: Image.Image,
+    drape_style: str = "Nivi Classic Drape",
+) -> Tuple[Image.Image, Dict[str, Any]]:
     """
     Converts a FOLDED / UNOPENED saree photo into a full-body 768x1024 Draped Saree Reference
-    with:
-      - Cylindrical 7-pleat foreshortened main body
-      - Dedicated `pallu_panel` shoulder aanchal drape
-      - Curve-warped diagonal & bottom-hem Zari border
-      - Contrast border-matched Designer Blouse + Gold Zari Sleeve Cuff Kinari
+    supporting Regional Indian Saree Draping Geometries:
+      - `Nivi Classic Drape` (Default pan-India left-shoulder pallu + 7 pleats)
+      - `Gujarati Seedha Pallu` (Right-shoulder front-fan pallu with reverse diagonal border)
+      - `Maharashtrian Nauvari Kashta` (Center vertical Ochha border between lower pleats)
+      - `Bengali Athpourey Drape` (Double-shoulder broad border box-pleat drape)
     """
     comp = extract_folded_saree_components(folded_pil)
     body_swatch = comp["body_swatch"]
@@ -112,6 +115,7 @@ def unfold_saree_to_draped_reference(folded_pil: Image.Image) -> Tuple[Image.Ima
     pallu_panel = comp["pallu_panel"]
     dominant_rgb = np.array(comp["dominant_rgb"], dtype=np.float32)
     border_rgb = np.array(comp["border_rgb"], dtype=np.float32)
+    style_lower = (drape_style or "Nivi Classic Drape").lower()
 
     base_path = STATIC_DIR / "catalog" / "SV-110.jpg"
     if not base_path.exists():
@@ -170,6 +174,25 @@ def unfold_saree_to_draped_reference(folded_pil: Image.Image) -> Tuple[Image.Ima
         & ((xx <= 318) | (xx >= 468))
     )
     sleeve_kinari_mask = blouse_mask & (yy >= 304) & (yy <= 348)
+
+    # Regional Indian Drape Geometry Modifiers (Gujarati Seedha Pallu / Maharashtrian Nauvari / Bengali)
+    regional_drape = "nivi-classic"
+    if "gujarati" in style_lower or "seedha" in style_lower or "marwari" in style_lower:
+        regional_drape = "gujarati-seedha-pallu"
+        # Mirror pallu & diagonal border across vertical torso centerline (x=384) for Right-Shoulder Seedha Pallu!
+        pallu_aanchal_mask = np.fliplr(pallu_aanchal_mask) & silk_body_mask
+        zari_border_mask = (np.fliplr(zari_border_mask) | (zari_border_mask & (yy > 740))) & saree_zone & (~hands_zone)
+    elif "nauvari" in style_lower or "maharashtrian" in style_lower:
+        regional_drape = "maharashtrian-nauvari"
+        # Add center vertical Kashta/Ochha Zari border strip down the lower legs (x=362..406, y=540..940)
+        nauvari_center_strip = silk_body_mask & (yy >= 540) & (yy <= 940) & (xx >= 362) & (xx <= 406)
+        zari_border_mask = zari_border_mask | nauvari_center_strip
+    elif "bengali" in style_lower or "athpourey" in style_lower:
+        regional_drape = "bengali-athpourey"
+        # Broaden pallu across both shoulders + broad double border for Bengali Athpourey drape
+        pallu_aanchal_mask = silk_body_mask & (yy >= 195) & (yy <= 465) & (xx >= 275) & (xx <= 505) & (~necklace_zone)
+        bengali_upper_border = silk_body_mask & (yy >= 445) & (yy <= 485) & (xx >= 275) & (xx <= 490)
+        zari_border_mask = zari_border_mask | bengali_upper_border
 
     body_alpha = _blur_2d(silk_body_mask.astype(np.float32), radius=2.5)[:, :, None]
     pallu_alpha = _blur_2d(pallu_aanchal_mask.astype(np.float32), radius=4.5)[:, :, None]
@@ -232,5 +255,7 @@ def unfold_saree_to_draped_reference(folded_pil: Image.Image) -> Tuple[Image.Ima
     comp["pallu_aanchal_pixels"] = int(pallu_aanchal_mask.sum())
     comp["blouse_styled"] = True
     comp["blouse_pixels"] = int(blouse_mask.sum())
+    comp["regional_drape"] = regional_drape
+    comp["drape_style_applied"] = drape_style or "Nivi Classic Drape"
 
     return out_pil, comp

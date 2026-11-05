@@ -505,14 +505,14 @@
       <div>
         <h1 class="section-title">Virtual Fitting Studio</h1>
         <p class="section-subtitle">
-          Select a <strong>Full-Body Studio Model</strong> (or upload your photo) &amp; pair it with any <strong>Saree,
-            Lehenga, Sherwani, Suit, or Shirt-Pant</strong>—or click a 1-Click Use Case below.
+          Select a <strong>Full-Body Studio Model</strong> (Women, Men, or Kids — or upload your photo) &amp; pair it with any <strong>Saree,
+            Salwar, Lehenga, Sherwani, Suit, Shirt-Pant, or Kids Festive Outfit</strong>.
         </p>
       </div>
-      <a href="/catalog" class="btn-secondary">Explore Full Catalog (16)</a>
+      <a href="/catalog" class="btn-secondary">Explore Full Catalog (22)</a>
     </div>
 
-    <!-- 6 Curated One-Click Professional Use Cases -->
+    <!-- Curated One-Click Professional Use Cases -->
     <div class="usecase-bar">
       <div class="usecase-bar-header">
         <span class="usecase-title">⚡ 1-Click Ready Use Cases (Loads Full-Body Model + Outfit Together)</span>
@@ -521,9 +521,9 @@
       </div>
       <div class="usecase-grid" id="usecaseGrid">
         <button type="button" class="usecase-card" onclick="applyUseCase('foldedsaree', this)">
-          <span class="usecase-tag">Use Case 1 • Unopened Packet</span>
+          <span class="usecase-tag">Use Case 1 • Counter Packet</span>
           <span class="usecase-name">Folded Saree &rarr; Full Drape</span>
-          <span class="usecase-sub">3-Stage Unfold: Folded Cloth to 5.5m Saree</span>
+          <span class="usecase-sub">3-Stage Unfold: Nivi / Gujarati / Bengali</span>
         </button>
         <button type="button" class="usecase-card" onclick="applyUseCase('saree', this)">
           <span class="usecase-tag">Use Case 2 • Women Saree</span>
@@ -540,10 +540,10 @@
           <span class="usecase-name">Ivory Zardosi Sherwani</span>
           <span class="usecase-sub">Full-Body Groom + Sherwani &amp; Churidar</span>
         </button>
-        <button type="button" class="usecase-card" onclick="applyUseCase('shirtpant', this)">
-          <span class="usecase-tag">Use Case 5 • Men's Formal</span>
-          <span class="usecase-name">Wedding Shirt &amp; Pant</span>
-          <span class="usecase-sub">Full-Body Groom + Sky-Blue Shirt &amp; Pant</span>
+        <button type="button" class="usecase-card" onclick="applyUseCase('kids', this)">
+          <span class="usecase-tag">Use Case 5 • Kids Festive</span>
+          <span class="usecase-name">Pattu Pavadai &amp; Angrakha</span>
+          <span class="usecase-sub">Kids Studio Model + Kanjeevaram Lehenga</span>
         </button>
         <button type="button" class="usecase-card" onclick="applyUseCase('kiosk', this)">
           <span class="usecase-tag">Use Case 6 • Showroom Magic</span>
@@ -561,11 +561,13 @@
           <span class="step-label">1. Select Full-Body Model or Photo</span>
           <div class="model-gender-tabs">
             <button type="button" class="model-gender-tab active" id="modelTabAll"
-              onclick="filterStudioModels('ALL')">All (6)</button>
+              onclick="filterStudioModels('ALL')">All (8)</button>
             <button type="button" class="model-gender-tab" id="modelTabFemale"
               onclick="filterStudioModels('Bride')">Women (3)</button>
             <button type="button" class="model-gender-tab" id="modelTabMale" onclick="filterStudioModels('Groom')">Men
               (3)</button>
+            <button type="button" class="model-gender-tab" id="modelTabKids" onclick="filterStudioModels('Kids')">Kids
+              (2)</button>
           </div>
         </div>
 
@@ -695,7 +697,7 @@
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
           <button type="button" id="tabCatalogMode" class="btn-primary" style="padding:9px 8px; font-size:0.82rem;"
             onclick="switchStudioMode('catalog')">
-            👗 Studio Catalog (17 Outfits)
+            👗 Studio Catalog (22 Outfits)
           </button>
           <button type="button" id="tabKioskMode" class="btn-secondary" style="padding:9px 8px; font-size:0.82rem;"
             onclick="switchStudioMode('kiosk')">
@@ -707,16 +709,17 @@
           <!-- Category Filter Pills inside Studio -->
           <div class="catalog-filter-pills" id="studioCatalogPills">
             <button type="button" class="cat-pill active" onclick="setStudioCatalogFilter('ALL', this)">All
-              (17)</button>
+              (22)</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Saree', this)">Sarees (incl.
               Folded)</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Lehenga', this)">Lehengas</button>
-            <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Anarkali_Gown', this)">Anarkali
-              &amp; Gown</button>
+            <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Anarkali_Gown', this)">Salwar,
+              Anarkali &amp; Gown</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Sherwani_Kurta', this)">Sherwani
               &amp; Kurta</button>
             <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Shirt_Suit', this)">Men's Shirt,
               Pant &amp; Suit</button>
+            <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Kids', this)">👧👦 Kids Festive</button>
           </div>
 
           <!-- Professional 2-Column Visual Catalog Cards -->
@@ -735,6 +738,35 @@
               (Editable)</label>
             <input type="text" id="kioskCustomPrompt" class="text-input" style="font-size:0.82rem;"
               value="Remove the cloth held in hands and dress the person in a stitched Anarkali Suit tailored from that exact fabric color and sheen. Keep face and background unchanged." />
+          </div>
+        </div>
+
+        <!-- Indian Regional Drape & Jewellery Styling Selector -->
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; background:#FAF8F5; border:1px solid var(--border-hairline); border-radius:10px; padding:9px 10px;">
+          <div>
+            <label for="drapeSelect" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">
+              🇮🇳 Indian Drape / Styling
+            </label>
+            <select id="drapeSelect" class="select-input" style="font-size:0.76rem; padding:6px 8px;">
+              <option value="Nivi Classic Drape" selected>Nivi Classic Drape (Left Shoulder Pallu)</option>
+              <option value="Gujarati Seedha Pallu Drape">Gujarati / Marwari Seedha Pallu (Front Apron)</option>
+              <option value="Maharashtrian Nauvari Kashta">Maharashtrian Nauvari Kashta (9-Yard Royal)</option>
+              <option value="Bengali Athpourey Laal-Paar">Bengali Athpourey Drape (Double-Border)</option>
+              <option value="Royal Bridal Dupatta Drape">Bridal Double-Dupatta / Shoulder Stole</option>
+              <option value="Groom Royal Safa &amp; Dupatta">Groom Royal Stole &amp; Bespoke Fit</option>
+            </select>
+          </div>
+          <div>
+            <label for="accessoriesSelect" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;">
+              💎 Indian Bridal / Groom Add-Ons
+            </label>
+            <select id="accessoriesSelect" class="select-input" style="font-size:0.76rem; padding:6px 8px;">
+              <option value="Keep Original Accessories" selected>Keep Original Accessories</option>
+              <option value="Kundan Choker, Jhumkas &amp; Maang Tikka">Kundan Choker, Jhumkas &amp; Maang Tikka</option>
+              <option value="South Indian Temple GoldKasumalai &amp; Kamarbandh">South Indian Temple Gold &amp; Kamarbandh</option>
+              <option value="Rajasthani Polki Rani Haar, Nath &amp; Chooda">Rajasthani Polki Haar, Nath &amp; Chooda</option>
+              <option value="Groom Emerald Satlada Mala &amp; Kalgi Brooch">Groom Emerald Mala &amp; Kalgi Brooch</option>
+            </select>
           </div>
         </div>
 
@@ -808,7 +840,6 @@
             </div>
           </div>
 
-          <input type="hidden" id="drapeSelect" value="Classic Royal Wedding Drape" />
           <input type="hidden" id="backdropSelect" value="Keep Original Photo Background" />
           <input type="hidden" id="apiKeyInput" value="" />
 
@@ -975,7 +1006,9 @@
       { id: 'f3', url: '/static/models/model_female_3.jpg', name: 'Meera', meta: 'Curvy Plus • Size XL (5\'5")', gender: 'Bride' },
       { id: 'm1', url: '/static/models/model_male_1.jpg', name: 'Aarav', meta: 'Lean • Size 38 (5\'9")', gender: 'Groom' },
       { id: 'm2', url: '/static/models/model_male_2.jpg', name: 'Rohan', meta: 'Regular • Size 40 (5\'10")', gender: 'Groom' },
-      { id: 'm3', url: '/static/models/model_male_3.jpg', name: 'Vikram', meta: 'Broad Plus • Size 44 (6\'0")', gender: 'Groom' }
+      { id: 'm3', url: '/static/models/model_male_3.jpg', name: 'Vikram', meta: 'Broad Plus • Size 44 (6\'0")', gender: 'Groom' },
+      { id: 'k1', url: '/static/models/model_kid_girl_1.jpg', name: 'Diya (Kid Girl)', meta: 'Kids • 8 Yrs (4\'2")', gender: 'Kids' },
+      { id: 'k2', url: '/static/models/model_kid_boy_1.jpg', name: 'Aarav Jr. (Kid Boy)', meta: 'Kids • 8 Yrs (4\'3")', gender: 'Kids' }
     ];
 
     let activeModelFilter = 'ALL';
@@ -1028,6 +1061,8 @@
       document.getElementById('modelTabAll').classList.toggle('active', gender === 'ALL');
       document.getElementById('modelTabFemale').classList.toggle('active', gender === 'Bride');
       document.getElementById('modelTabMale').classList.toggle('active', gender === 'Groom');
+      const tabKids = document.getElementById('modelTabKids');
+      if (tabKids) tabKids.classList.toggle('active', gender === 'Kids');
       renderModelPresetGrid();
     }
 
@@ -1056,11 +1091,13 @@
       if (filterKey === 'ALL') return true;
       const gType = (item.garment_type || '').toLowerCase();
       const title = (item.title || '').toLowerCase();
+      const coll = (item.collection || '').toLowerCase();
       if (filterKey === 'Saree') return gType === 'saree' || title.includes('saree');
-      if (filterKey === 'Lehenga') return gType === 'lehenga' || title.includes('lehenga');
-      if (filterKey === 'Anarkali_Gown') return gType === 'anarkali' || gType === 'gown' || title.includes('anarkali') || title.includes('gown');
-      if (filterKey === 'Sherwani_Kurta') return gType === 'sherwani' || gType === 'bandhgala' || gType === 'kurta set';
+      if (filterKey === 'Lehenga') return (gType === 'lehenga' || title.includes('lehenga')) && !coll.includes('kids');
+      if (filterKey === 'Anarkali_Gown') return gType === 'anarkali' || gType === 'gown' || gType === 'salwar suit' || title.includes('anarkali') || title.includes('gown') || title.includes('salwar');
+      if (filterKey === 'Sherwani_Kurta') return (gType === 'sherwani' || gType === 'bandhgala' || gType === 'kurta set') && !coll.includes('kids');
       if (filterKey === 'Shirt_Suit') return gType === 'shirt & pant' || gType === 'suit & tuxedo' || title.includes('shirt') || title.includes('suit') || title.includes('tuxedo');
+      if (filterKey === 'Kids') return coll.includes('kids') || gType.includes('kids') || title.includes('kids') || title.includes('pattu pavadai');
       return true;
     }
 
@@ -1118,10 +1155,17 @@
 
       const autoSync = document.getElementById('autoSyncGenderToggle');
       if (!skipAutoModelSync && !customerFile && (!autoSync || autoSync.checked)) {
+        const isKidsItem = (d.collection || '').toLowerCase().includes('kids') || d.id === 'SV-121' || d.id === 'SV-122';
         const isCurrentModelFemale = activePresetModelUrl.includes('female') || activePresetModelUrl.includes('kiosk_cloth');
-        if (d.gender === 'Groom' && isCurrentModelFemale) {
+        if (isKidsItem) {
+          if (d.gender === 'Groom' || d.id === 'SV-122') {
+            selectPresetModel('/static/models/model_kid_boy_1.jpg', 'Aarav Jr. (Kid Boy • 8 Yrs)');
+          } else {
+            selectPresetModel('/static/models/model_kid_girl_1.jpg', 'Diya (Kid Girl • 8 Yrs)');
+          }
+        } else if (d.gender === 'Groom' && (isCurrentModelFemale || activePresetModelUrl.includes('model_kid_'))) {
           selectPresetModel('/static/models/model_male_1.jpg', 'Aarav (Groom • Full Body)');
-        } else if (d.gender === 'Bride' && (!isCurrentModelFemale || activePresetModelUrl.includes('kiosk_cloth'))) {
+        } else if (d.gender === 'Bride' && (!isCurrentModelFemale || activePresetModelUrl.includes('kiosk_cloth') || activePresetModelUrl.includes('model_kid_'))) {
           selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
         }
       }
@@ -1146,28 +1190,33 @@
 
       if (useCaseKey === 'foldedsaree') {
         switchStudioMode('catalog');
-        if (!customerFile && isCurrentMale) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
+        if (!customerFile && (isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
         selectStudioDesign('SV-117', true);
       } else if (useCaseKey === 'saree') {
         switchStudioMode('catalog');
-        if (!customerFile && isCurrentMale) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
+        if (!customerFile && (isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
         selectStudioDesign('SV-110', true);
       } else if (useCaseKey === 'lehenga') {
         switchStudioMode('catalog');
-        if (!customerFile && isCurrentMale) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
+        if (!customerFile && (isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
         selectStudioDesign('SV-102', true);
       } else if (useCaseKey === 'anarkali') {
         switchStudioMode('catalog');
-        if (!customerFile && isCurrentMale) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
+        if (!customerFile && (isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_female_1.jpg', 'Ananya (Bride • Full Body)');
         selectStudioDesign('SV-107', true);
       } else if (useCaseKey === 'sherwani') {
         switchStudioMode('catalog');
-        if (!customerFile && !isCurrentMale) selectPresetModel('/static/models/model_male_1.jpg', 'Aarav (Groom • Full Body)');
+        if (!customerFile && (!isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_male_1.jpg', 'Aarav (Groom • Full Body)');
         selectStudioDesign('SV-101', true);
       } else if (useCaseKey === 'shirtpant') {
         switchStudioMode('catalog');
-        if (!customerFile && !isCurrentMale) selectPresetModel('/static/models/model_male_1.jpg', 'Aarav (Groom • Full Body)');
+        if (!customerFile && (!isCurrentMale || activePresetModelUrl.includes('model_kid_'))) selectPresetModel('/static/models/model_male_1.jpg', 'Aarav (Groom • Full Body)');
         selectStudioDesign('SV-115', true);
+      } else if (useCaseKey === 'kids') {
+        switchStudioMode('catalog');
+        filterStudioModels('Kids');
+        if (!customerFile) selectPresetModel('/static/models/model_kid_girl_1.jpg', 'Diya (Kid Girl • 8 Yrs)');
+        selectStudioDesign('SV-121', true);
       } else if (useCaseKey === 'kiosk') {
         filterStudioModels('ALL');
         if (!customerFile) selectPresetModel('/static/models/model_kiosk_cloth.jpg', 'Meera (Holds Unstitched Cloth)');
@@ -1557,6 +1606,8 @@
         fd.append('garment_photo_type', document.getElementById('garmentPhotoType').value);
         fd.append('drape_style', document.getElementById('drapeSelect').value);
         fd.append('backdrop', document.getElementById('backdropSelect').value);
+        const accEl = document.getElementById('accessoriesSelect');
+        if (accEl) fd.append('accessories', accEl.value);
 
         const res = await fetch('/api/v1/virtual-tryon', { method: 'POST', body: fd });
         const data = await res.json();

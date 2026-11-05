@@ -1,9 +1,10 @@
 """
-ShaadiVastra — Diverse "Body Twin" Studio Model Registry
-========================================================
-Mirrors enterprise VTON standards (Myntra, Veesual, Lalaland.ai):
+ShaadiVastra — Diverse "Body Twin" Studio Model Registry (Women • Men • Kids)
+=============================================================================
+Mirrors enterprise Indian VTON standards (Myntra, Veesual, Manyavar/Mohey):
   - Women Body Twins: Slim/Petite (S), Regular/Medium (M), Curvy/Plus-Size (XL)
   - Men Body Twins: Lean/Slim (38), Regular/Classic (40), Broad/Plus-Size (44)
+  - Kids Body Twins: Diya (Kid Girl • 8 Yrs), Aarav Jr. (Kid Boy • 8 Yrs)
 """
 
 from typing import Dict, Any, List, Optional
@@ -68,6 +69,26 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "height": "6'0\"",
         "meta": "Broad Plus • Size 44 (6'0\")",
         "url": "/static/models/model_male_3.jpg",
+    },
+    {
+        "id": "k1",
+        "name": "Diya (Kid)",
+        "gender": "Bride",
+        "body_type": "Kids Girl",
+        "size": "8 Yrs",
+        "height": "4'2\"",
+        "meta": "Kid Girl • 8 Yrs (Pattu/Lehenga)",
+        "url": "/static/models/model_kid_girl_1.jpg",
+    },
+    {
+        "id": "k2",
+        "name": "Aarav Jr.",
+        "gender": "Groom",
+        "body_type": "Kids Boy",
+        "size": "8 Yrs",
+        "height": "4'3\"",
+        "meta": "Kid Boy • 8 Yrs (Kurta/Sherwani)",
+        "url": "/static/models/model_kid_boy_1.jpg",
     },
 ]
 

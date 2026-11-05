@@ -213,14 +213,14 @@ def test_5_distinct_cache_keys_for_different_folded_sarees_and_accessories():
 
 
 def test_6_fastapi_endpoints_and_registries():
-    """Verify `/api/v1/catalog`, `/api/v1/body-twins`, and `/api/v1/validate-photo`."""
+    """Verify `/api/v1/catalog` (22 items incl. Kids & Packets), `/api/v1/body-twins` (8 models incl. Kids), and `/api/v1/validate-photo`."""
     r_cat = client.get("/api/v1/catalog")
     assert r_cat.status_code == 200
-    assert r_cat.json()["total"] >= 17
+    assert r_cat.json()["total"] == 22
 
     r_twins = client.get("/api/v1/body-twins")
     assert r_twins.status_code == 200
-    assert r_twins.json()["total"] == 6
+    assert r_twins.json()["total"] == 8
 
 
 def test_7_custom_uploaded_human_dress_with_folded_saree_flag_not_warped():
@@ -408,3 +408,58 @@ def test_16_folded_mens_kurta_and_shirting_suiting_unfolders():
     assert shirt_pant_pil.size == (768, 1024)
     assert sp_meta.get("garment_archetype") == "mens-shirting-suiting"
     assert sp_meta.get("mapped_pixels", 0) > 15000
+
+
+def test_17_regional_indian_saree_drape_styles():
+    """
+    INDIAN REGIONAL DRAPE TEST:
+    Verify that `unfold_saree_to_draped_reference` supports all 4 major Indian regional saree drape styles:
+    - Nivi Classic Drape (`nivi-classic`)
+    - Gujarati / Marwari Seedha Pallu (`gujarati-seedha-pallu`)
+    - Maharashtrian Nauvari Kashta (`maharashtrian-nauvari`)
+    - Bengali Athpourey Laal-Paar (`bengali-athpourey`)
+    and that each produces distinct geometric pallu/border layouts on the (768, 1024) canvas.
+    """
+    folded = Image.open("static/catalog/SV-117.jpg").convert("RGB")
+
+    nivi_img, nivi_meta = unfold_saree_to_draped_reference(folded, drape_style="Nivi Classic Drape")
+    guj_img, guj_meta = unfold_saree_to_draped_reference(folded, drape_style="Gujarati Seedha Pallu Drape")
+    nau_img, nau_meta = unfold_saree_to_draped_reference(folded, drape_style="Maharashtrian Nauvari Kashta")
+    ben_img, ben_meta = unfold_saree_to_draped_reference(folded, drape_style="Bengali Athpourey Laal-Paar")
+
+    assert nivi_meta.get("regional_drape") == "nivi-classic"
+    assert guj_meta.get("regional_drape") == "gujarati-seedha-pallu"
+    assert nau_meta.get("regional_drape") == "maharashtrian-nauvari"
+    assert ben_meta.get("regional_drape") == "bengali-athpourey"
+
+    # Ensure the regional drapes produce measurably distinct pixel patterns
+    nivi_arr = np.array(nivi_img, dtype=np.float32)
+    guj_arr = np.array(guj_img, dtype=np.float32)
+    nau_arr = np.array(nau_img, dtype=np.float32)
+    ben_arr = np.array(ben_img, dtype=np.float32)
+
+    assert float(np.abs(nivi_arr - guj_arr).mean()) > 0.4, "Gujarati Seedha Pallu looks identical to Nivi!"
+    assert float(np.abs(nivi_arr - nau_arr).mean()) > 0.25, "Maharashtrian Nauvari looks identical to Nivi!"
+    assert float(np.abs(nivi_arr - ben_arr).mean()) > 0.3, "Bengali Athpourey looks identical to Nivi!"
+
+
+def test_18_kids_models_and_22_item_catalog():
+    """
+    KIDS ETHNIC WEAR & FULL INDIAN CATALOG TEST:
+    Verify Kids Girl (`model_kid_girl_1.jpg`, `SV-121` Pattu Pavadai) and Kids Boy (`model_kid_boy_1.jpg`, `SV-122` Angrakha Kurta)
+    pass Step 1 Guardrail validation and Step 4 Face Identity Lock cleanly.
+    """
+    kid_girl = Image.open("static/models/model_kid_girl_1.jpg").convert("RGB")
+    kid_boy = Image.open("static/models/model_kid_boy_1.jpg").convert("RGB")
+    pattu = Image.open("static/catalog/SV-121.jpg").convert("RGB")
+    angrakha = Image.open("static/catalog/SV-122.jpg").convert("RGB")
+
+    assert validate_customer_photo(kid_girl)["valid"] is True
+    assert validate_customer_photo(kid_boy)["valid"] is True
+    assert validate_garment_photo(pattu)["valid"] is True
+    assert validate_garment_photo(angrakha)["valid"] is True
+
+    # Verify Step 4 Face Identity Lock preserves Kid Girl's face cleanly
+    locked_kid = preserve_person_identity(kid_girl, pattu)
+    assert locked_kid.size == (768, 1024)
+

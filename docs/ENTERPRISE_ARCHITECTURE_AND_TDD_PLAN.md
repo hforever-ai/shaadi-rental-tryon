@@ -108,7 +108,7 @@ python3 -c "import tests.test_tdd_pipeline_edge_cases as t; [getattr(t, n)() for
 | `test_3c` | Step 2 Guard | Catalog human model (`SV-102` Lehenga) with `folded-saree` flag never warped into saree | ✅ PASS |
 | `test_4` | Step 4 (Identity Lock) | `0.0%` facial drift on aligned portrait while preserving new garment on torso | ✅ PASS |
 | `test_5` | Orchestrator Cache | Distinct cache keys across different folded packets, `accessories`, and `seed` | ✅ PASS |
-| `test_6` | FastAPI Contract | Live `/api/v1/catalog` (20 items) & `/api/v1/body-twins` (6 Body-Twin models) | ✅ PASS |
+| `test_6` | FastAPI Contract | Live `/api/v1/catalog` (22 items incl. Kids & Packets) & `/api/v1/body-twins` (8 Body-Twin models incl. Kids) | ✅ PASS |
 | `test_7` | Step 2 Custom Upload | Custom uploaded human dress photo with `folded-saree` flag skipped by face detector | ✅ PASS |
 | `test_8` | Step 1 (Image Modes) | Transparent `RGBA` PNG and `P` palette garment cutouts handled without crash | ✅ PASS |
 | `test_9` | Step 2B (Low Contrast) | Monochrome pastel Organza saree unfolds to `768x1024` with zero `NaN` | ✅ PASS |
@@ -119,3 +119,5 @@ python3 -c "import tests.test_tdd_pipeline_edge_cases as t; [getattr(t, n)() for
 | `test_14` | Step 2C (Salwar Suit) | `folded-salwar` maps Kameez body + Gala neckline + Daman border (`SV-107`) | ✅ PASS |
 | `test_15` | Step 2C (Lehenga Packet) | `folded-lehenga` maps Choli + Kalidar flare + Bottom Ghera border (`SV-102`) | ✅ PASS |
 | `test_16` | Step 2C (Men's Wear) | `folded-kurta` (`SV-105` + placket) & `folded-shirting` (`SV-115` Shirt + Pant combo) | ✅ PASS |
+| `test_17` | Step 2B (Regional Indian Drapes) | `Nivi Classic`, `Gujarati Seedha Pallu`, `Maharashtrian Nauvari Kashta`, `Bengali Athpourey` | ✅ PASS |
+| `test_18` | Kids Ethnic & Full Catalog | Kids Girl (`Diya`, `SV-121` Pattu Pavadai) & Kids Boy (`Aarav Jr.`, `SV-122` Angrakha Kurta) | ✅ PASS |
