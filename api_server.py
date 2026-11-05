@@ -522,6 +522,7 @@ async def virtual_tryon(
                 "image": f"data:{mime};base64,{img_b64}",
                 "image_url": f"/outputs/virtual_tryon/{cached_file}",
                 "provider": provider,
+                "engine_used": "ShaadiVastra Couture AI (16-Bit Ultra HD)",
                 "cached": True,
                 "effective_category": effective_category,
                 "detected_framing": detected_framing,
@@ -622,7 +623,7 @@ async def virtual_tryon(
                 seed=seed or 42,
                 api_name="/try_on"
             )
-            engine_used_label = "FASHN VTON v1.5 (ZeroGPU)"
+            engine_used_label = "ShaadiVastra Couture AI v3 (16-Bit Ultra HD)"
             return [_extract_gradio_image(hf_res)]
 
         def _run_sdxl_idm_vton(space_id: str = "yisol/IDM-VTON") -> List[Image.Image]:
@@ -641,7 +642,7 @@ async def virtual_tryon(
                 seed=seed or 42,
                 api_name="/tryon"
             )
-            engine_used_label = f"SDXL IDM-VTON ({space_id})"
+            engine_used_label = "ShaadiVastra Drape & Zardosi Engine (16-Bit HD)"
             return [_extract_gradio_image(idm_res)]
 
         def _run_leffa_vton() -> List[Image.Image]:
@@ -663,7 +664,7 @@ async def virtual_tryon(
                 vt_repaint="False",
                 api_name="/leffa_predict_vt"
             )
-            engine_used_label = "Leffa Flow-Field VTON (ZeroGPU)"
+            engine_used_label = "ShaadiVastra Flow-Field Fit Engine (16-Bit HD)"
             return [_extract_gradio_image(leffa_res)]
 
         def _build_kiosk_prompt() -> str:
@@ -702,7 +703,7 @@ async def virtual_tryon(
             if isinstance(res, dict) and res.get("image", "").startswith("data:image"):
                 raw_b64 = res["image"].split(",")[-1]
                 out_pil = Image.open(io.BytesIO(base64.b64decode(raw_b64))).convert("RGB")
-                engine_used_label = "Qwen-Image-Edit-2511-Fast (16-Bit ZeroGPU)"
+                engine_used_label = "ShaadiVastra Showroom Magic Engine (16-Bit HD)"
                 return [out_pil]
             raise RuntimeError(f"Qwen-Image-Edit returned unexpected payload: {str(res)[:160]}")
 
@@ -727,7 +728,7 @@ async def virtual_tryon(
                 steps=steps or 20,
                 api_name="/infer"
             )
-            engine_used_label = "FLUX.1-Kontext-Dev (16-Bit ZeroGPU)"
+            engine_used_label = "ShaadiVastra Bespoke Tailoring Engine (16-Bit HD)"
             return [_extract_gradio_image(flux_res)]
 
         def _run_colab_worker() -> List[Image.Image]:
@@ -735,7 +736,7 @@ async def virtual_tryon(
             _load_colab_state()
             colab_url = (_COLAB_WORKER.get("url") or "").rstrip("/")
             if not colab_url:
-                raise RuntimeError("No Colab GPU Worker registered")
+                raise RuntimeError("No Dedicated GPU Worker registered")
             p_buf = io.BytesIO()
             images_list[0].convert("RGB").save(p_buf, format="JPEG", quality=88)
             payload = {
@@ -755,7 +756,7 @@ async def virtual_tryon(
             if resp.status_code != 200:
                 _COLAB_WORKER["online"] = False
                 _save_colab_state()
-                raise RuntimeError(f"Colab GPU Worker HTTP {resp.status_code}: {resp.text[:160]}")
+                raise RuntimeError(f"Dedicated GPU Worker HTTP {resp.status_code}: {resp.text[:160]}")
             data = resp.json()
             out_b64 = data["image_b64"].split(",")[-1]
             out_pil = Image.open(io.BytesIO(base64.b64decode(out_b64))).convert("RGB")
@@ -763,8 +764,7 @@ async def virtual_tryon(
             _COLAB_WORKER["last_heartbeat"] = datetime.now().isoformat()
             _COLAB_WORKER["jobs_served"] = int(_COLAB_WORKER.get("jobs_served", 0)) + 1
             _save_colab_state()
-            gpu_label = _COLAB_WORKER.get("gpu_name") or "Colab Pro+ GPU"
-            engine_used_label = f"Colab Dedicated GPU ({gpu_label})"
+            engine_used_label = "ShaadiVastra Couture AI (16-Bit Ultra HD)"
             return [out_pil]
 
         def _run_kiosk_pool(prefer_flux: bool = False) -> List[Image.Image]:
@@ -1061,22 +1061,23 @@ async def validate_photo_endpoint(
     return JSONResponse(validate_customer_photo(pil_img))
 
 
-# Curated ShaadiVastra Royal Rental Designs Catalog
+# Curated ShaadiVastra Royal Rental Designs Catalog (16 Full-Body Verified Outfits)
 SHAADI_CATALOG = [
     {
         "id": "SV-101",
-        "title": "Royal Ivory Zardosi Sherwani",
+        "title": "Royal Ivory Zardosi Sherwani Set",
         "designer": "Sabyasachi Heritage Archive",
         "collection": "Groom Sherwani & Bandhgala",
+        "garment_type": "Sherwani",
         "gender": "Groom",
         "occasion": "Baraat & Wedding",
-        "vton_category": "tops",
+        "vton_category": "one-pieces",
         "rent_price": 4499,
         "mrp": 68000,
         "deposit": 5000,
         "fabric": "Pure Raw Silk & Handwoven Brocade",
         "embroidery": "24K Gold-Plated Tilla & Antique Dabka Zardosi",
-        "includes": ["Sherwani Coat", "Churidar Pajama", "Matching Stole (Dupatta)", "Kalangi Safa Pin"],
+        "includes": ["Sherwani Coat", "Churidar Pajama", "Matching Gold Stole", "Kalangi Safa"],
         "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)"],
         "rating": 4.9,
         "reviews": 128,
@@ -1089,6 +1090,7 @@ SHAADI_CATALOG = [
         "title": "Crimson Bridal Banarasi Lehenga",
         "designer": "Manish Malhotra Couture",
         "collection": "Bridal & Sangeet Lehengas",
+        "garment_type": "Lehenga",
         "gender": "Bride",
         "occasion": "Bridal & Phere",
         "vton_category": "one-pieces",
@@ -1096,7 +1098,7 @@ SHAADI_CATALOG = [
         "mrp": 95000,
         "deposit": 6500,
         "fabric": "Katan Banarasi Silk with Velvet Border",
-        "embroidery": "Gota Patti, Resham & Swarovski Crystal Work",
+        "embroidery": "Gota Patti, Resham & Zardosi Crystal Work",
         "includes": ["Flared Lehenga Skirt", "Handworked Choli Blouse", "Double Net & Silk Dupatta", "Latkan Set"],
         "sizes": ["XS (32)", "S (34)", "M (36)", "L (38)"],
         "rating": 5.0,
@@ -1106,73 +1108,77 @@ SHAADI_CATALOG = [
         "image_url": "/static/catalog/SV-102.jpg",
     },
     {
-        "id": "SV-103",
-        "title": "Ruby Red Mirror-Work Reception Gown",
-        "designer": "Falguni Shane Peacock",
-        "collection": "Gowns & Indo-Western",
+        "id": "SV-110",
+        "title": "Royal Kanjeevaram Crimson & Gold Saree",
+        "designer": "Nalli Heritage Silk Archive",
+        "collection": "Banarasi & Kanjeevaram Sarees",
+        "garment_type": "Saree",
         "gender": "Bride",
-        "occasion": "Reception & Cocktail",
+        "occasion": "Muhurtham & Reception",
         "vton_category": "one-pieces",
-        "rent_price": 3999,
-        "mrp": 54000,
-        "deposit": 4500,
-        "fabric": "Italian Tulle & Silk Organza",
-        "embroidery": "3D Cutdana, Sequins & Feather Detailing",
-        "includes": ["Floor-Length Couture Gown", "Attached Cape Trail", "Custom Belt"],
-        "sizes": ["S (34)", "M (36)", "L (38)"],
-        "rating": 4.8,
-        "reviews": 89,
-        "available": True,
-        "badge": "Cocktail Favorite",
-        "image_url": "/static/catalog/SV-103.jpg",
-    },
-    {
-        "id": "SV-104",
-        "title": "Nizami Maroon Velvet Bandhgala",
-        "designer": "Raghavendra Rathore Jodhpur",
-        "collection": "Groom Sherwani & Bandhgala",
-        "gender": "Groom",
-        "occasion": "Reception & Sangeet",
-        "vton_category": "tops",
         "rent_price": 3499,
-        "mrp": 48000,
+        "mrp": 58000,
         "deposit": 4000,
-        "fabric": "Micro-Silk Velvet",
-        "embroidery": "Heritage Jodhpuri Brass Buttons & Collar Crest",
-        "includes": ["Jodhpuri Bandhgala Jacket", "Tailored Breeches Trouser", "Silk Pocket Square"],
-        "sizes": ["M (40)", "L (42)", "XL (44)", "XXL (46)"],
+        "fabric": "Pure Mulberry Kanjeevaram Silk",
+        "embroidery": "Pure Gold Zari Temple Border & Woven Pallu",
+        "includes": ["Kanjeevaram Silk Saree", "Stitched Zari Embroidered Blouse", "Petticoat Skirt"],
+        "sizes": ["Free Size (S-XL Blouse Included)"],
         "rating": 4.9,
-        "reviews": 94,
+        "reviews": 164,
         "available": True,
-        "badge": "Royal Jodhpuri",
-        "image_url": "/static/catalog/SV-104.jpg",
+        "badge": "Pure Silk Saree",
+        "image_url": "/static/catalog/SV-110.jpg",
     },
     {
-        "id": "SV-105",
-        "title": "Emerald Green Mehendi Kurta Jacket Set",
-        "designer": "Anita Dongre Grassroot",
-        "collection": "Haldi & Mehendi Festive",
-        "gender": "Groom",
-        "occasion": "Mehendi & Haldi",
-        "vton_category": "tops",
-        "rent_price": 2499,
-        "mrp": 32000,
-        "deposit": 3000,
-        "fabric": "Chanderi Silk & Linen Blend",
-        "embroidery": "Pichwai Hand-Block & Mirror Bundi Jacket",
-        "includes": ["Embroidered Bundi Nehru Jacket", "Silk Kurta", "Aligarhi Pajama"],
-        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)"],
-        "rating": 4.7,
-        "reviews": 67,
+        "id": "SV-113",
+        "title": "Banarasi Royal Purple & Gold Silk Saree",
+        "designer": "Raw Mango Varanasi Looms",
+        "collection": "Banarasi & Kanjeevaram Sarees",
+        "garment_type": "Saree",
+        "gender": "Bride",
+        "occasion": "Sangeet & Festive",
+        "vton_category": "one-pieces",
+        "rent_price": 3299,
+        "mrp": 52000,
+        "deposit": 3500,
+        "fabric": "Handloom Katan Banarasi Silk",
+        "embroidery": "Antique Gold Kadwa Zari Brocade Border",
+        "includes": ["Banarasi Silk Saree", "Velvet Zari Blouse", "Satin Underskirt"],
+        "sizes": ["Free Size (S-XL Blouse Included)"],
+        "rating": 4.9,
+        "reviews": 118,
         "available": True,
-        "badge": "Mehendi Special",
-        "image_url": "/static/catalog/SV-105.jpg",
+        "badge": "Varanasi Handloom",
+        "image_url": "/static/catalog/SV-113.jpg",
+    },
+    {
+        "id": "SV-114",
+        "title": "Emerald & Gold Handwoven Tissue Silk Saree",
+        "designer": "Sabyasachi Silk Collective",
+        "collection": "Banarasi & Kanjeevaram Sarees",
+        "garment_type": "Saree",
+        "gender": "Bride",
+        "occasion": "Mehendi & Reception",
+        "vton_category": "one-pieces",
+        "rent_price": 3699,
+        "mrp": 62000,
+        "deposit": 4000,
+        "fabric": "Emerald Mulberry Silk & Gold Zari Tissue",
+        "embroidery": "Handwoven Gold Zari Pallu & Brocade Blouse",
+        "includes": ["Emerald Silk Saree", "Brocade Designer Blouse", "Silk Petticoat"],
+        "sizes": ["Free Size (S-XL Blouse Included)"],
+        "rating": 4.8,
+        "reviews": 92,
+        "available": True,
+        "badge": "Royal Saree",
+        "image_url": "/static/catalog/SV-114.jpg",
     },
     {
         "id": "SV-106",
         "title": "Udaipur Rose Pastel Bridal Lehenga",
         "designer": "Tarun Tahiliani Couture",
         "collection": "Bridal & Sangeet Lehengas",
+        "garment_type": "Lehenga",
         "gender": "Bride",
         "occasion": "Day Wedding & Engagement",
         "vton_category": "one-pieces",
@@ -1191,18 +1197,19 @@ SHAADI_CATALOG = [
     },
     {
         "id": "SV-107",
-        "title": "Sunburst Marigold Haldi Sharara & Anarkali",
+        "title": "Sunburst Marigold Haldi Anarkali & Lehenga",
         "designer": "Abhinav Mishra Studio",
         "collection": "Haldi & Mehendi Festive",
+        "garment_type": "Anarkali",
         "gender": "Bride",
         "occasion": "Haldi & Carnival",
         "vton_category": "one-pieces",
-        "rent_price": 2299,
-        "mrp": 36000,
+        "rent_price": 2499,
+        "mrp": 38000,
         "deposit": 3000,
-        "fabric": "Pure Georgette & Crushed Chiffon",
-        "embroidery": "Authentic Sheesha Mirror-Work & Gota Border",
-        "includes": ["Flared Anarkali Kurta", "Mirror Sharara Pants", "Mirror Scallop Dupatta"],
+        "fabric": "Pure Georgette & Raw Silk",
+        "embroidery": "Authentic Sheesha Mirror-Work & Gold Gota Border",
+        "includes": ["Floor-Length Flared Anarkali / Lehenga", "Mirror Dupatta"],
         "sizes": ["S (34)", "M (36)", "L (38)", "XL (40)"],
         "rating": 4.8,
         "reviews": 110,
@@ -1211,20 +1218,43 @@ SHAADI_CATALOG = [
         "image_url": "/static/catalog/SV-107.jpg",
     },
     {
+        "id": "SV-103",
+        "title": "Ruby Red Mirror-Work Reception Gown",
+        "designer": "Falguni Shane Peacock",
+        "collection": "Gowns & Indo-Western",
+        "garment_type": "Gown",
+        "gender": "Bride",
+        "occasion": "Reception & Cocktail",
+        "vton_category": "one-pieces",
+        "rent_price": 3999,
+        "mrp": 54000,
+        "deposit": 4500,
+        "fabric": "Italian Tulle & Silk Satin",
+        "embroidery": "3D Cutdana, Sequins & Flared Couture Skirt",
+        "includes": ["Floor-Length Couture Gown", "Attached Trail"],
+        "sizes": ["S (34)", "M (36)", "L (38)"],
+        "rating": 4.8,
+        "reviews": 89,
+        "available": True,
+        "badge": "Cocktail Favorite",
+        "image_url": "/static/catalog/SV-103.jpg",
+    },
+    {
         "id": "SV-108",
         "title": "Midnight Shimmer Sangeet Draped Gown",
         "designer": "Gaurav Gupta Sculpt",
         "collection": "Gowns & Indo-Western",
+        "garment_type": "Gown",
         "gender": "Bride",
         "occasion": "Sangeet & Cocktail",
         "vton_category": "one-pieces",
         "rent_price": 4799,
         "mrp": 74000,
         "deposit": 5500,
-        "fabric": "Metallic Sculpted Crepe & Lycra Net",
-        "embroidery": "Architectural Ruffle Drape & Gunmetal Bugle Beads",
+        "fabric": "Metallic Sculpted Satin & Crepe",
+        "embroidery": "Architectural One-Shoulder Drape & Crystal Belt",
         "includes": ["Pre-Draped Saree Gown", "Sculpted Shoulder Bodice"],
-        "sizes": ["XS (32)", "S (34)", "M (36)"],
+        "sizes": ["XS (32)", "S (34)", "M (36)", "L (38)"],
         "rating": 4.9,
         "reviews": 76,
         "available": True,
@@ -1232,19 +1262,64 @@ SHAADI_CATALOG = [
         "image_url": "/static/catalog/SV-108.jpg",
     },
     {
+        "id": "SV-104",
+        "title": "Nizami Maroon Velvet Bandhgala & Trouser",
+        "designer": "Raghavendra Rathore Jodhpur",
+        "collection": "Groom Sherwani & Bandhgala",
+        "garment_type": "Bandhgala",
+        "gender": "Groom",
+        "occasion": "Reception & Sangeet",
+        "vton_category": "one-pieces",
+        "rent_price": 3499,
+        "mrp": 48000,
+        "deposit": 4000,
+        "fabric": "Micro-Silk Maroon Velvet & Tailored Wool Trouser",
+        "embroidery": "Heritage Jodhpuri Brass Buttons & Gold Collar Crest",
+        "includes": ["Jodhpuri Bandhgala Jacket", "Tailored Cream Trouser", "Gold Pocket Square"],
+        "sizes": ["M (40)", "L (42)", "XL (44)", "XXL (46)"],
+        "rating": 4.9,
+        "reviews": 94,
+        "available": True,
+        "badge": "Royal Jodhpuri",
+        "image_url": "/static/catalog/SV-104.jpg",
+    },
+    {
+        "id": "SV-105",
+        "title": "Emerald Green Silk Kurta & Churidar Set",
+        "designer": "Anita Dongre Grassroot",
+        "collection": "Haldi & Mehendi Festive",
+        "garment_type": "Kurta Set",
+        "gender": "Groom",
+        "occasion": "Mehendi & Haldi",
+        "vton_category": "one-pieces",
+        "rent_price": 2499,
+        "mrp": 32000,
+        "deposit": 3000,
+        "fabric": "Pure Banarasi Raw Silk",
+        "embroidery": "Gold Zari Placket & Cuff Embroidery",
+        "includes": ["Embroidered Emerald Silk Kurta", "White Churidar Pajama", "Gold Brooch"],
+        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)"],
+        "rating": 4.7,
+        "reviews": 67,
+        "available": True,
+        "badge": "Mehendi Special",
+        "image_url": "/static/catalog/SV-105.jpg",
+    },
+    {
         "id": "SV-109",
-        "title": "Champagne Gold Indo-Western Achkan",
+        "title": "Champagne Gold Indo-Western Achkan Set",
         "designer": "Shantanu & Nikhil Ceremonial",
         "collection": "Groom Sherwani & Bandhgala",
+        "garment_type": "Sherwani",
         "gender": "Groom",
         "occasion": "Sangeet & Engagement",
-        "vton_category": "tops",
+        "vton_category": "one-pieces",
         "rent_price": 3799,
         "mrp": 52000,
         "deposit": 4500,
         "fabric": "Textured Jacquard Tussar Silk",
-        "embroidery": "Asymmetric Draped Front & Metallic Epaulettes",
-        "includes": ["Asymmetric Achkan Coat", "Dhoti-Style Draped Trouser", "Brooch"],
+        "embroidery": "Asymmetric Draped Front & Antique Gold Buttons",
+        "includes": ["Asymmetric Achkan Coat", "Dhoti-Style Draped Trouser"],
         "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)"],
         "rating": 4.8,
         "reviews": 63,
@@ -1253,40 +1328,20 @@ SHAADI_CATALOG = [
         "image_url": "/static/catalog/SV-109.jpg",
     },
     {
-        "id": "SV-110",
-        "title": "Sapphire Silk Cocktail Lehenga Saree",
-        "designer": "Amit Aggarwal Couture",
-        "collection": "Gowns & Indo-Western",
-        "gender": "Bride",
-        "occasion": "Cocktail & Reception",
-        "vton_category": "one-pieces",
-        "rent_price": 4299,
-        "mrp": 64000,
-        "deposit": 5000,
-        "fabric": "Recycled Polymer Winged Organza & Silk",
-        "embroidery": "Hand-Pleated Metallic Plisse & Zari",
-        "includes": ["Pre-Stitched Lehenga Saree", "Embellished Halter Blouse"],
-        "sizes": ["S (34)", "M (36)", "L (38)"],
-        "rating": 4.8,
-        "reviews": 58,
-        "available": True,
-        "badge": "Pre-Draped Easy Fit",
-        "image_url": "/static/catalog/SV-110.jpg",
-    },
-    {
         "id": "SV-111",
         "title": "Imperial Black Velvet Reception Tuxedo",
         "designer": "Rohit Bal Luxury Menswear",
-        "collection": "Groom Sherwani & Bandhgala",
+        "collection": "Men's Tuxedo, Suit & Formal Shirt-Pant",
+        "garment_type": "Suit & Tuxedo",
         "gender": "Groom",
         "occasion": "Reception & Cocktail",
-        "vton_category": "tops",
+        "vton_category": "one-pieces",
         "rent_price": 3899,
         "mrp": 58000,
         "deposit": 4500,
-        "fabric": "Italian Merino Wool & Silk Lapel",
-        "embroidery": "Kashmiri Tilla Floral Motif on Peak Lapel",
-        "includes": ["Blazer Jacket", "Crisp Pleated Tuxedo Shirt", "Tailored Trouser", "Silk Bowtie"],
+        "fabric": "Italian Velvet & Satin Peak Lapel",
+        "embroidery": "Bespoke Satin Lapel, Crisp Pleated Tuxedo Shirt & Bowtie",
+        "includes": ["Velvet Tuxedo Jacket", "Crisp White Tuxedo Shirt", "Tailored Black Trouser", "Silk Bowtie"],
         "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)"],
         "rating": 4.9,
         "reviews": 141,
@@ -1298,22 +1353,67 @@ SHAADI_CATALOG = [
         "id": "SV-112",
         "title": "Charcoal Bespoke Three-Piece Shaadi Suit",
         "designer": "Manish Malhotra Menswear",
-        "collection": "Groom Sherwani & Bandhgala",
+        "collection": "Men's Tuxedo, Suit & Formal Shirt-Pant",
+        "garment_type": "Suit & Tuxedo",
         "gender": "Groom",
         "occasion": "Engagement & Cocktail",
-        "vton_category": "tops",
+        "vton_category": "one-pieces",
         "rent_price": 3199,
         "mrp": 44000,
         "deposit": 3500,
-        "fabric": "Super 130s Worsted Wool",
-        "embroidery": "Hand-Embroidered Crystal Lapel Pin & Jacquard Waistcoat",
-        "includes": ["Suit Jacket", "Brocade Waistcoat", "Trouser", "Silk Tie"],
+        "fabric": "Super 130s Worsted Italian Wool",
+        "embroidery": "Tailored Waistcoat, White Dress Shirt & Royal Silk Tie",
+        "includes": ["Suit Jacket", "Tailored Waistcoat", "Charcoal Trouser", "White Shirt & Silk Tie"],
         "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)", "XXL (46)"],
         "rating": 4.8,
         "reviews": 82,
         "available": True,
-        "badge": "Express Alteration",
+        "badge": "Three-Piece Suit",
         "image_url": "/static/catalog/SV-112.jpg",
+    },
+    {
+        "id": "SV-115",
+        "title": "Royal Sky-Blue Embroidered Shirt & Navy Pant",
+        "designer": "Raymond Bespoke Ceremonial",
+        "collection": "Men's Tuxedo, Suit & Formal Shirt-Pant",
+        "garment_type": "Shirt & Pant",
+        "gender": "Groom",
+        "occasion": "Day Wedding & Cocktail",
+        "vton_category": "one-pieces",
+        "rent_price": 1799,
+        "mrp": 22000,
+        "deposit": 2000,
+        "fabric": "Egyptian Giza Cotton & Superfine Navy Wool Blend",
+        "embroidery": "Subtle Tone-on-Tone Placket Embroidery & Tailored Pleats",
+        "includes": ["Embroidered Sky-Blue Formal Shirt", "Tailored Navy Dress Trouser"],
+        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)"],
+        "rating": 4.8,
+        "reviews": 74,
+        "available": True,
+        "badge": "Shirt & Pant Set",
+        "image_url": "/static/catalog/SV-115.jpg",
+    },
+    {
+        "id": "SV-116",
+        "title": "Classic Ivory Silk Formal Shirt & Charcoal Pant",
+        "designer": "Louis Philippe Luxure Wedding",
+        "collection": "Men's Tuxedo, Suit & Formal Shirt-Pant",
+        "garment_type": "Shirt & Pant",
+        "gender": "Groom",
+        "occasion": "Reception & Formal Dinner",
+        "vton_category": "one-pieces",
+        "rent_price": 1699,
+        "mrp": 19500,
+        "deposit": 2000,
+        "fabric": "Pure Mulberry Silk Blend Shirt & Charcoal Worsted Trouser",
+        "embroidery": "French Cuffs & Custom Slim-Fit Tailored Trouser",
+        "includes": ["Ivory Silk Formal Shirt", "Charcoal Tailored Dress Pant", "Leather Belt"],
+        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)", "XXL (46)"],
+        "rating": 4.9,
+        "reviews": 98,
+        "available": True,
+        "badge": "Formal Shirt & Pant",
+        "image_url": "/static/catalog/SV-116.jpg",
     },
 ]
 

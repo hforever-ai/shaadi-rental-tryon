@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,7 +8,9 @@
   <title>Lookbook &amp; Photo Verification — ShaadiVastra</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="/static/shaadi_theme.css" />
   <style>
     .demo-showcase-grid {
@@ -16,9 +19,13 @@
       gap: 32px;
       margin-bottom: 64px;
     }
+
     @media (max-width: 860px) {
-      .demo-showcase-grid { grid-template-columns: 1fr; }
+      .demo-showcase-grid {
+        grid-template-columns: 1fr;
+      }
     }
+
     .demo-card {
       background: var(--bg-surface);
       border: 1px solid var(--border-color);
@@ -28,18 +35,20 @@
       flex-direction: column;
       gap: 18px;
     }
+
     .demo-pair {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 16px;
     }
+
     .demo-pair img {
       width: 100%;
       aspect-ratio: 3 / 4;
-      object-fit: cover;
+      object-fit: contain;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border-color);
-      background: var(--bg-muted);
+      background: #FAF8F5;
     }
 
     .lab-panel {
@@ -49,6 +58,7 @@
       padding: 32px;
       margin-bottom: 56px;
     }
+
     .lab-grid {
       display: grid;
       grid-template-columns: 1fr 1.2fr;
@@ -56,9 +66,13 @@
       margin-top: 24px;
       align-items: start;
     }
+
     @media (max-width: 920px) {
-      .lab-grid { grid-template-columns: 1fr; }
+      .lab-grid {
+        grid-template-columns: 1fr;
+      }
     }
+
     .test-case-btn {
       width: 100%;
       text-align: left;
@@ -75,12 +89,14 @@
       align-items: center;
       gap: 14px;
     }
+
     .test-case-btn:hover,
     .test-case-btn.active {
       border-color: var(--ink);
       background: #FFFFFF;
       box-shadow: var(--shadow-card);
     }
+
     .result-terminal {
       background: var(--bg-page);
       border: 1px solid var(--border-color);
@@ -91,9 +107,13 @@
       gap: 24px;
       align-items: start;
     }
+
     @media (max-width: 640px) {
-      .result-terminal { grid-template-columns: 1fr; }
+      .result-terminal {
+        grid-template-columns: 1fr;
+      }
     }
+
     .result-terminal img {
       width: 100%;
       aspect-ratio: 3 / 4;
@@ -102,6 +122,7 @@
       border: 1px solid var(--border-color);
       background: var(--bg-surface);
     }
+
     .json-dump {
       margin-top: 12px;
       background: var(--bg-surface);
@@ -116,6 +137,7 @@
     }
   </style>
 </head>
+
 <body>
   <div id="svGlobalHeader"></div>
 
@@ -142,8 +164,10 @@
         <h2 class="dress-title" style="font-size:1.35rem; margin:0;">Crimson Bridal Banarasi Lehenga</h2>
         <div class="demo-pair">
           <div>
-            <img src="/static/models/model_female_2.jpg" width="600" height="800" alt="Bride Model I" fetchpriority="high" />
-            <div style="font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-top:8px;">1. Bride Model I</div>
+            <img src="/static/models/model_female_2.jpg" width="600" height="800" alt="Bride Model I"
+              fetchpriority="high" />
+            <div style="font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-top:8px;">1. Bride Model
+              I</div>
           </div>
           <div>
             <img src="/static/catalog/SV-102.jpg" width="600" height="800" alt="Crimson Bridal Banarasi Lehenga" />
@@ -152,7 +176,8 @@
         </div>
         <div style="display:flex; gap:12px; margin-top:auto;">
           <a href="/studio?design=SV-102" class="btn-primary" style="flex:1;">Try On This Pairing</a>
-          <button type="button" class="btn-secondary" onclick="openGlobalInspectModal('SV-102')">Details &amp; Rent</button>
+          <button type="button" class="btn-secondary" onclick="openGlobalInspectModal('SV-102')">Details &amp;
+            Rent</button>
         </div>
       </div>
 
@@ -162,11 +187,12 @@
           <span class="dress-designer" style="margin:0;">GROOM COUTURE · SV-101</span>
           <span class="status-pill gold">Rent ₹4,499 / 3 Days</span>
         </div>
-        <h2 class="dress-title" style="font-size:1.35rem; margin:0;">Royal Ivory Zardosi Sherwani</h2>
+        <h2 class="dress-title" style="font-size:1.35rem; margin:0;">Royal Ivory Zardosi Sherwani Set</h2>
         <div class="demo-pair">
           <div>
             <img src="/static/models/model_male_1.jpg" width="600" height="800" alt="Groom Model I" />
-            <div style="font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-top:8px;">1. Groom Model I</div>
+            <div style="font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-top:8px;">1. Groom
+              Full-Body (Aarav)</div>
           </div>
           <div>
             <img src="/static/catalog/SV-101.jpg" width="600" height="800" alt="Royal Ivory Zardosi Sherwani" />
@@ -175,7 +201,61 @@
         </div>
         <div style="display:flex; gap:12px; margin-top:auto;">
           <a href="/studio?design=SV-101" class="btn-primary" style="flex:1;">Try On This Pairing</a>
-          <button type="button" class="btn-secondary" onclick="openGlobalInspectModal('SV-101')">Details &amp; Rent</button>
+          <button type="button" class="btn-secondary" onclick="openGlobalInspectModal('SV-101')">Details &amp;
+            Rent</button>
+        </div>
+      </div>
+
+      <!-- Pairing 3: Bridal Kanjeevaram Silk Saree -->
+      <div class="demo-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="dress-designer" style="margin:0;">SILK SAREE · SV-110</span>
+          <span class="status-pill gold">Rent ₹3,999 / 3 Days</span>
+        </div>
+        <h2 class="dress-title" style="font-size:1.35rem; margin:0;">Crimson &amp; Gold Kanjeevaram Silk Saree</h2>
+        <div class="demo-pair">
+          <div>
+            <img src="/static/models/model_female_1.jpg" width="600" height="800" alt="Bride Full-Body Model" />
+            <div style="font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-top:8px;">1. Bride
+              Full-Body (Ananya)</div>
+          </div>
+          <div>
+            <img src="/static/catalog/SV-110.jpg" width="600" height="800"
+              alt="Crimson & Gold Kanjeevaram Silk Saree" />
+            <div style="font-size:0.82rem; font-weight:700; color:var(--ink); margin-top:8px;">2. Outfit SV-110</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:12px; margin-top:auto;">
+          <a href="/studio?design=SV-110" class="btn-primary" style="flex:1;">Try On This Pairing</a>
+          <button type="button" class="btn-secondary" onclick="openGlobalInspectModal('SV-110')">Details &amp;
+            Rent</button>
+        </div>
+      </div>
+
+      <!-- Pairing 4: Men's Formal Wedding Shirt & Pant -->
+      <div class="demo-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="dress-designer" style="margin:0;">MEN'S SHIRT &amp; PANT · SV-115</span>
+          <span class="status-pill gold">Rent ₹1,999 / 3 Days</span>
+        </div>
+        <h2 class="dress-title" style="font-size:1.35rem; margin:0;">Royal Sky-Blue Embroidered Shirt &amp; Navy Pant
+        </h2>
+        <div class="demo-pair">
+          <div>
+            <img src="/static/models/model_male_2.jpg" width="600" height="800" alt="Groom Full-Body Model II" />
+            <div style="font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-top:8px;">1. Groom
+              Full-Body (Rohan)</div>
+          </div>
+          <div>
+            <img src="/static/catalog/SV-115.jpg" width="600" height="800"
+              alt="Royal Sky-Blue Embroidered Shirt & Navy Pant" />
+            <div style="font-size:0.82rem; font-weight:700; color:var(--ink); margin-top:8px;">2. Outfit SV-115</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:12px; margin-top:auto;">
+          <a href="/studio?design=SV-115" class="btn-primary" style="flex:1;">Try On This Pairing</a>
+          <button type="button" class="btn-secondary" onclick="openGlobalInspectModal('SV-115')">Details &amp;
+            Rent</button>
         </div>
       </div>
     </div>
@@ -186,7 +266,8 @@
         <span class="eyebrow-label">AUTOMATIC PHOTO QUALITY CHECK</span>
         <h2 class="section-title" style="font-size:1.65rem;">Photo Verification Test</h2>
         <p class="section-subtitle">
-          Click any test case below to see how our system approves real portraits and blocks documents or flat-lay photos before running AI Try-On.
+          Click any test case below to see how our system approves real portraits and blocks documents or flat-lay
+          photos before running AI Try-On.
         </p>
       </div>
 
@@ -194,24 +275,30 @@
         <div>
           <button type="button" class="test-case-btn active" onclick="runGuardrailDemo('real_selfie', this)">
             <div>
-              <strong style="font-size:0.98rem; display:block; margin-bottom:4px;">Test 1 — Valid Studio Model Photo</strong>
-              <span style="font-size:0.86rem; color:var(--text-secondary);">Detects real human face &amp; approves for Try-On</span>
+              <strong style="font-size:0.98rem; display:block; margin-bottom:4px;">Test 1 — Valid Studio Model
+                Photo</strong>
+              <span style="font-size:0.86rem; color:var(--text-secondary);">Detects real human face &amp; approves for
+                Try-On</span>
             </div>
             <span class="status-pill">Test</span>
           </button>
 
           <button type="button" class="test-case-btn" onclick="runGuardrailDemo('doc', this)">
             <div>
-              <strong style="font-size:0.98rem; display:block; margin-bottom:4px;">Test 2 — Document / Invoice Screenshot</strong>
-              <span style="font-size:0.86rem; color:var(--text-secondary);">Automatically blocks text documents &amp; screenshots</span>
+              <strong style="font-size:0.98rem; display:block; margin-bottom:4px;">Test 2 — Document / Invoice
+                Screenshot</strong>
+              <span style="font-size:0.86rem; color:var(--text-secondary);">Automatically blocks text documents &amp;
+                screenshots</span>
             </div>
             <span class="status-pill danger">Test</span>
           </button>
 
           <button type="button" class="test-case-btn" onclick="runGuardrailDemo('headless', this)">
             <div>
-              <strong style="font-size:0.98rem; display:block; margin-bottom:4px;">Test 3 — Headless Mannequin / Cloth Photo</strong>
-              <span style="font-size:0.86rem; color:var(--text-secondary);">Blocks photos without a visible person</span>
+              <strong style="font-size:0.98rem; display:block; margin-bottom:4px;">Test 3 — Headless Mannequin / Cloth
+                Photo</strong>
+              <span style="font-size:0.86rem; color:var(--text-secondary);">Blocks photos without a visible
+                person</span>
             </div>
             <span class="status-pill danger">Test</span>
           </button>
@@ -221,11 +308,14 @@
           <img id="demoPreviewImg" src="/static/models/model_female_2.jpg" alt="Guardrail test preview" />
           <div>
             <div id="demoVerdictBadge" class="status-pill" style="margin-bottom:12px;">Checking...</div>
-            <h3 id="demoVerdictTitle" style="font-family:var(--font-serif); font-size:1.5rem; font-weight:500; color:var(--ink); margin-bottom:8px;">Select a test case</h3>
+            <h3 id="demoVerdictTitle"
+              style="font-family:var(--font-serif); font-size:1.5rem; font-weight:500; color:var(--ink); margin-bottom:8px;">
+              Select a test case</h3>
             <p id="demoVerdictReason" style="font-size:0.95rem; color:var(--text-secondary); line-height:1.6;"></p>
 
             <details style="margin-top:16px;">
-              <summary style="font-size:0.84rem; font-weight:700; cursor:pointer; color:var(--ink);">View Technical Diagnostics (JSON)</summary>
+              <summary style="font-size:0.84rem; font-weight:700; cursor:pointer; color:var(--ink);">View Technical
+                Diagnostics (JSON)</summary>
               <pre class="json-dump" id="demoMetricsJson"></pre>
             </details>
           </div>
@@ -280,4 +370,5 @@
     window.addEventListener('DOMContentLoaded', () => runGuardrailDemo('real_selfie'));
   </script>
 </body>
+
 </html>

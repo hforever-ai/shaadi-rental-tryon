@@ -149,8 +149,8 @@ def validate_customer_photo(img: Image.Image) -> Dict[str, Any]:
         return res
 
     ratio = metrics["width"] / max(metrics["height"], 1)
-    is_closeup = ratio > 0.80 or metrics.get("face_skin_ratio", 0) > 0.11
-    framing = "CLOSEUP_SELFIE" if is_closeup else "WAIST_UP"
+    is_closeup = ratio > 0.92 and metrics.get("face_skin_ratio", 0) > 0.28
+    framing = "CLOSEUP_SELFIE" if is_closeup else "FULL_BODY"
 
     # Fast path: skip slow Ollama round-trip unless explicitly enabled for borderline photos
     if not ENABLE_OLLAMA_VISION or metrics.get("face_skin_ratio", 0) >= 0.032:
