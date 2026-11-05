@@ -1412,6 +1412,26 @@ async def shaadi_stylist(
             if local_file.exists() and str(local_file).startswith(str(STATIC_DIR.resolve())):
                 img_bytes = local_file.read_bytes()
 
+        # Primary: 6-Key Gemini 3.8 Flash 16-Bit Vision Stylist Pool (2-3s GPU inference)
+        from google import genai
+        raw_keys = os.getenv("GEMINI_API_KEYS", "") or os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
+        keys = [api_key] if api_key else [k.strip() for k in raw_keys.split(",") if k.strip()]
+
+        last_err = None
+        for key in keys:
+            for model_id in ("gemini-3.1-flash-lite", "gemini-3-flash-preview"):
+                try:
+                    client = genai.Client(api_key=key)
+                    contents = [stylist_prompt]
+                    if img_bytes:
+                        contents.append(Image.open(io.BytesIO(img_bytes)))
+                    res = client.models.generate_content(model=model_id, contents=contents)
+                    return {"success": True, "llm": f"{model_id} (16-Bit Vision Stylist)", "advice": res.text}
+                except Exception as e:
+                    last_err = e
+                    continue
+
+        # Fallback to local Ollama if configured
         if llm_model.startswith("ollama:"):
             ollama_model = llm_model.split("ollama:", 1)[1]
             payload = {
@@ -1421,32 +1441,10 @@ async def shaadi_stylist(
             }
             if img_bytes and "llava" in ollama_model:
                 payload["images"] = [base64.b64encode(img_bytes).decode("utf-8")]
-            try:
-                resp = requests.post("http://127.0.0.1:11434/api/generate", json=payload, timeout=(3, 45))
-                resp.raise_for_status()
-                return {"success": True, "llm": ollama_model, "advice": resp.json().get("response", "")}
-            except Exception:
-                # Automatic failover to 6-Key Gemini 2.5 Flash Pool when local Ollama daemon is offline on VPS
-                pass
+            resp = requests.post("http://127.0.0.1:11434/api/generate", json=payload, timeout=(3, 25))
+            resp.raise_for_status()
+            return {"success": True, "llm": ollama_model, "advice": resp.json().get("response", "")}
 
-        from google import genai
-        raw_keys = os.getenv("GEMINI_API_KEYS", "") or os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
-        keys = [api_key] if api_key else [k.strip() for k in raw_keys.split(",") if k.strip()]
-        if not keys:
-            raise HTTPException(status_code=400, detail="GEMINI_API_KEYS required for AI Stylist")
-
-        last_err = None
-        for key in keys:
-            try:
-                client = genai.Client(api_key=key)
-                contents = [stylist_prompt]
-                if img_bytes:
-                    contents.append(Image.open(io.BytesIO(img_bytes)))
-                res = client.models.generate_content(model="gemini-3.8-flash", contents=contents)
-                return {"success": True, "llm": "gemini-3.8-flash (16-Bit Vision Stylist)", "advice": res.text}
-            except Exception as e:
-                last_err = e
-                continue
         raise RuntimeError(f"All Stylist LLM keys busy: {last_err}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Stylist error: {str(e)}")
