@@ -276,30 +276,66 @@
           </button>
         </div>
 
-        <div class="upload-zone">
-          <input type="file" id="personInput" accept="image/*" onchange="handleCustomerUpload(event)" />
-          <div style="font-weight:700; font-size:0.9rem; color:var(--ink);">
-            + Or Upload Your Own Photo / Selfie
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="upload-zone">
+            <input type="file" id="personInput" accept="image/*" onchange="handleCustomerUpload(event)" />
+            <div style="font-weight:700; font-size:0.86rem; color:var(--ink);">
+              + Upload Photo / Selfie
+            </div>
+          </div>
+          <button type="button" class="btn-secondary" style="padding:12px 10px; font-size:0.86rem; font-weight:700;" onclick="openLiveKioskCamera()">
+            📷 Open Camera (5s Pose)
+          </button>
+        </div>
+
+        <div id="kioskCameraBox" style="display:none; margin-top:12px; background:#0F172A; border-radius:10px; padding:12px; text-align:center; color:#fff; position:relative;">
+          <video id="kioskVideo" autoplay playsinline muted style="width:100%; border-radius:8px; max-height:280px; object-fit:cover; transform:scaleX(-1);"></video>
+          <div id="kioskCountdown" style="display:none; position:absolute; inset:0; place-items:center; font-size:4rem; font-weight:900; color:#fff; text-shadow:0 4px 20px rgba(0,0,0,0.8); background:rgba(0,0,0,0.35); border-radius:10px;">5</div>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button type="button" class="btn-primary" style="flex:1; background:#0D9488; border-color:#0D9488;" onclick="captureKioskWithCountdown()">Start 5s Timer &amp; Capture</button>
+            <button type="button" class="btn-secondary" style="color:#fff; border-color:rgba(255,255,255,0.3);" onclick="closeLiveKioskCamera()">Cancel</button>
           </div>
         </div>
 
         <div id="personGuardrailStatus" class="guardrail-box"></div>
 
-        <!-- Step 2: Dress -->
+        <!-- Step 2: Mode Tabs (Catalog Dress vs Kiosk 'Hold the Cloth -> Do Magic') -->
         <div class="step-heading" style="margin-top:24px;">
-          <span class="step-label">2. Select Wedding Dress</span>
+          <span class="step-label">2. Choose Try-On Mode</span>
           <a href="/catalog" style="font-size:0.84rem; font-weight:700; color:var(--ink);">See All 12 &rarr;</a>
         </div>
 
-        <div class="quick-outfit-strip" id="quickOutfitStrip"></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px;">
+          <button type="button" id="tabCatalogMode" class="btn-primary" style="padding:10px 8px; font-size:0.84rem;" onclick="switchStudioMode('catalog')">
+            👗 Catalog Dress (2-Photo)
+          </button>
+          <button type="button" id="tabKioskMode" class="btn-secondary" style="padding:10px 8px; font-size:0.84rem;" onclick="switchStudioMode('kiosk')">
+            ✨ Kiosk "Hold Cloth" (Do Magic)
+          </button>
+        </div>
 
-        <div class="selected-design-bar">
-          <img id="selectedDesignThumb" src="/static/catalog/SV-102.jpg" alt="Selected Garment" />
-          <div style="flex:1; min-width:0;">
-            <h4 id="selectedDesignTitle" style="font-size:1.05rem; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Crimson Bridal Banarasi Lehenga</h4>
-            <p id="selectedDesignMeta" style="font-size:0.88rem; font-weight:600; color:var(--text-secondary); margin-top:2px;">₹5,999 Rent (MRP ₹95,000)</p>
+        <div id="catalogModeSection">
+          <div class="quick-outfit-strip" id="quickOutfitStrip"></div>
+
+          <div class="selected-design-bar">
+            <img id="selectedDesignThumb" src="/static/catalog/SV-102.jpg" alt="Selected Garment" />
+            <div style="flex:1; min-width:0;">
+              <h4 id="selectedDesignTitle" style="font-size:1.05rem; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Crimson Bridal Banarasi Lehenga</h4>
+              <p id="selectedDesignMeta" style="font-size:0.88rem; font-weight:600; color:var(--text-secondary); margin-top:2px;">₹5,999 Rent (MRP ₹95,000)</p>
+            </div>
+            <button type="button" class="btn-wishlist-heart" id="studioWishlistBtn" onclick="toggleWishlistDesign(selectedDesignId, this)"></button>
           </div>
-          <button type="button" class="btn-wishlist-heart" id="studioWishlistBtn" onclick="toggleWishlistDesign(selectedDesignId, this)"></button>
+        </div>
+
+        <div id="kioskModeSection" style="display:none;">
+          <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:10px;">
+            Hold any fabric/cloth in front of you (or use a selfie) and pick what outfit AI should stitch from it:
+          </div>
+          <div id="kioskStyleGrid" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px;"></div>
+          <div class="control-group" style="margin-bottom:8px;">
+            <label class="control-label" for="kioskCustomPrompt" style="font-size:0.78rem;">Auto-Filled Kiosk Prompt (Editable)</label>
+            <input type="text" id="kioskCustomPrompt" class="text-input" style="font-size:0.82rem;" value="Remove the cloth held in hands and dress the person in a stitched Anarkali Suit tailored from that exact fabric color and sheen. Keep face and background unchanged." />
+          </div>
         </div>
 
         <!-- Primary Action Button -->
@@ -325,11 +361,13 @@
           <div class="control-group">
             <label class="control-label" for="providerSelect">AI Try-On Model</label>
             <select id="providerSelect" class="select-input">
-              <option value="antigravity-nano-banana" selected>Free Cloud GPU Pool (FASHN VTON v1.5 + SDXL IDM-VTON Auto-Failover — ₹0)</option>
-              <option value="sdxl-idm-vton">SDXL IDM-VTON (Free Cloud GPU — Best for Heavy Embroidery — ₹0)</option>
-              <option value="fashn-vton-1.5-hf">FASHN VTON v1.5 (Free Cloud GPU — Maskless — ₹0)</option>
+              <option value="antigravity-nano-banana" selected>Free Cloud GPU Pool (16-Bit Auto-Failover — ₹0)</option>
+              <option value="qwen-image-edit">Qwen-Image-Edit-2511-Fast (16-Bit ZeroGPU — Kiosk "Do Magic" — ₹0)</option>
+              <option value="flux-kontext">FLUX.1-Kontext-Dev (16-Bit ZeroGPU — Selfie/Cloth to Outfit — ₹0)</option>
+              <option value="sdxl-idm-vton">SDXL IDM-VTON (16-Bit ZeroGPU — Best for Heavy Embroidery — ₹0)</option>
+              <option value="fashn-vton-1.5-hf">FASHN VTON v1.5 (16-Bit ZeroGPU — Maskless — ₹0)</option>
               <option value="leffa-vton">Leffa Flow-Field VTON (Free Cloud GPU — ₹0)</option>
-              <option value="fashn-vton-1.5-local">FASHN VTON v1.5 Local GPU Weights</option>
+              <option value="fashn-vton-1.5-local">FASHN VTON v1.5 Local Weights</option>
               <option value="nano-banana">Google Gemini 2.5 Flash Image (Requires API Key)</option>
               <option value="nano-banana-pro">Google Gemini 3 Pro Image 2K/4K (Requires API Key)</option>
               <option value="flux-2-pro">Black Forest Labs FLUX.2 Pro</option>
@@ -431,6 +469,15 @@
 
               <img id="resultImage" fetchpriority="high" style="display:none;" alt="Virtual Try-On Result" />
             </div>
+
+            <!-- Showroom Kiosk Scan-to-Download QR Code Panel -->
+            <div id="kioskQrPanel" style="display:none; margin-top:12px; padding:12px; background:var(--bg-surface); border:1px solid var(--border-hairline); border-radius:8px; align-items:center; gap:14px;">
+              <img id="kioskQrImg" src="" alt="Scan to Download QR" style="width:76px; height:76px; border-radius:6px; border:1px solid var(--border-hairline); background:#fff; padding:4px;" />
+              <div style="flex:1;">
+                <div style="font-weight:800; font-size:0.9rem; color:var(--ink);">📱 Scan to Download on Phone</div>
+                <div style="font-size:0.8rem; color:var(--text-secondary); margin-top:2px;">Point your mobile camera at this QR code to open &amp; save your HD Virtual Try-On photo instantly.</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -450,6 +497,129 @@
     let customGarmentFile = null;
     let customerPhotoValidated = true;
     let lastGeneratedResult = null;
+    let activeStudioMode = 'catalog'; // 'catalog' or 'kiosk'
+    let selectedKioskStyle = 'Anarkali Suit';
+    let kioskMediaStream = null;
+
+    const KIOSK_STYLES = [
+      'Anarkali Suit',
+      'Banarasi Saree',
+      'Bridal Lehenga Choli',
+      'Designer Gown',
+      'Salwar Kameez',
+      'Silk Kurti',
+      'Velvet Sherwani',
+      'Bandhgala Suit',
+      'Kurta Pajama',
+      'Indo-Western Suit',
+      'Blazer Suit',
+      'Polo T-Shirt'
+    ];
+
+    function renderKioskStyleGrid() {
+      const grid = document.getElementById('kioskStyleGrid');
+      if (!grid) return;
+      grid.innerHTML = KIOSK_STYLES.map((st) => `
+        <button
+          type="button"
+          class="${st === selectedKioskStyle ? 'btn-primary' : 'btn-secondary'}"
+          style="padding:8px 6px; font-size:0.78rem; font-weight:700; text-align:center;"
+          onclick="selectKioskStyle('${st}')"
+        >${st}</button>
+      `).join('');
+    }
+
+    function selectKioskStyle(styleName) {
+      selectedKioskStyle = styleName;
+      renderKioskStyleGrid();
+      const promptEl = document.getElementById('kioskCustomPrompt');
+      if (promptEl) {
+        promptEl.value = `Remove the cloth held in hands and dress the person in a stitched ${styleName} tailored from that exact fabric color, texture, and sheen. Keep face and background unchanged.`;
+      }
+    }
+
+    function switchStudioMode(mode) {
+      activeStudioMode = mode;
+      const tabCat = document.getElementById('tabCatalogMode');
+      const tabKiosk = document.getElementById('tabKioskMode');
+      const secCat = document.getElementById('catalogModeSection');
+      const secKiosk = document.getElementById('kioskModeSection');
+      const genBtn = document.getElementById('generateBtn');
+      const provSel = document.getElementById('providerSelect');
+
+      if (mode === 'kiosk') {
+        tabKiosk.className = 'btn-primary';
+        tabCat.className = 'btn-secondary';
+        secCat.style.display = 'none';
+        secKiosk.style.display = 'block';
+        genBtn.textContent = '✨ Do Magic (Stitch Outfit from Cloth)';
+        if (provSel.value === 'antigravity-nano-banana') {
+          provSel.value = 'qwen-image-edit';
+        }
+        renderKioskStyleGrid();
+      } else {
+        tabCat.className = 'btn-primary';
+        tabKiosk.className = 'btn-secondary';
+        secCat.style.display = 'block';
+        secKiosk.style.display = 'none';
+        genBtn.textContent = 'Generate Virtual Try-On';
+        if (provSel.value === 'qwen-image-edit') {
+          provSel.value = 'antigravity-nano-banana';
+        }
+      }
+    }
+
+    async function openLiveKioskCamera() {
+      const box = document.getElementById('kioskCameraBox');
+      const video = document.getElementById('kioskVideo');
+      try {
+        kioskMediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+        video.srcObject = kioskMediaStream;
+        box.style.display = 'block';
+      } catch (err) {
+        alert('Camera access failed: ' + err.message);
+      }
+    }
+
+    function closeLiveKioskCamera() {
+      if (kioskMediaStream) {
+        kioskMediaStream.getTracks().forEach((t) => t.stop());
+        kioskMediaStream = null;
+      }
+      document.getElementById('kioskCameraBox').style.display = 'none';
+      document.getElementById('kioskCountdown').style.display = 'none';
+    }
+
+    function captureKioskWithCountdown() {
+      const cd = document.getElementById('kioskCountdown');
+      const video = document.getElementById('kioskVideo');
+      let sec = 5;
+      cd.textContent = sec;
+      cd.style.display = 'grid';
+      const timer = setInterval(() => {
+        sec -= 1;
+        if (sec > 0) {
+          cd.textContent = sec;
+        } else {
+          clearInterval(timer);
+          cd.style.display = 'none';
+          const canvas = document.createElement('canvas');
+          canvas.width = video.videoWidth || 768;
+          canvas.height = video.videoHeight || 1024;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+          document.getElementById('beforeStageImg').src = dataUrl;
+          document.getElementById('framingBadge').textContent = 'Live Camera Capture';
+          canvas.toBlob((blob) => {
+            customerFile = new File([blob], 'kiosk_capture.jpg', { type: 'image/jpeg' });
+            customerPhotoValidated = true;
+            document.getElementById('generateBtn').disabled = false;
+            closeLiveKioskCamera();
+          }, 'image/jpeg', 0.9);
+        }
+      }, 1000);
+    }
 
     function selectPresetModel(modelUrl, label, btnEl) {
       activePresetModelUrl = modelUrl;
@@ -606,7 +776,11 @@
           fd.append('preset_model_path', activePresetModelUrl);
         }
 
-        if (customGarmentFile) {
+        if (activeStudioMode === 'kiosk') {
+          fd.append('kiosk_style', selectedKioskStyle);
+          const customKioskPrompt = document.getElementById('kioskCustomPrompt').value.trim();
+          if (customKioskPrompt) fd.append('prompt', customKioskPrompt);
+        } else if (customGarmentFile) {
           fd.append('garment_images', customGarmentFile);
         } else if (activeDesign) {
           fd.append('preset_design_id', activeDesign.id);
@@ -644,6 +818,14 @@
 
         const saveBtn = document.getElementById('saveLookBtn');
         saveBtn.style.display = 'inline-flex';
+
+        if (data.image_url) {
+          const fullPublicUrl = window.location.origin + data.image_url;
+          const qrPanel = document.getElementById('kioskQrPanel');
+          const qrImg = document.getElementById('kioskQrImg');
+          qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(fullPublicUrl)}`;
+          qrPanel.style.display = 'flex';
+        }
 
         lastGeneratedResult = {
           design_id: activeDesign ? activeDesign.id : 'SV-CUSTOM',

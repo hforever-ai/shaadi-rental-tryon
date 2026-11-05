@@ -41,17 +41,58 @@ from shaadi_guardrail_agent import (
     _image_fingerprint,
 )
 
+import asyncio
+
 # Singleton HuggingFace Gradio Client Pool & VTON result cache for fast repeat lookups
 _HF_CLIENTS = {}
 _POOL_COUNTER = 0
+_TOKEN_COUNTER = 0
 _VTON_CACHE_FILE = Path("outputs/vton_cache.json")
+_COLAB_STATE_FILE = Path("outputs/colab_worker.json")
+_COLAB_WORKER = {
+    "url": None,
+    "gpu_name": None,
+    "online": False,
+    "registered_at": None,
+    "last_heartbeat": None,
+    "heartbeat_count": 0,
+    "jobs_served": 0,
+}
+
+if _COLAB_STATE_FILE.exists():
+    try:
+        _COLAB_WORKER.update(json.loads(_COLAB_STATE_FILE.read_text()))
+    except Exception:
+        pass
+
+
+def _save_colab_state():
+    try:
+        _COLAB_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _COLAB_STATE_FILE.write_text(json.dumps(_COLAB_WORKER, indent=2))
+    except Exception:
+        pass
+
+
+def _get_hf_tokens() -> List[Optional[str]]:
+    raw = os.getenv("HF_TOKENS", "") or os.getenv("HF_TOKEN", "") or os.getenv("HUGGINGFACE_TOKEN", "")
+    tokens = [t.strip() for t in raw.split(",") if t.strip()]
+    return tokens if tokens else [None]
 
 
 def _get_hf_space_client(space_id: str = "fashn-ai/fashn-vton-1.5"):
-    if space_id not in _HF_CLIENTS:
+    global _TOKEN_COUNTER
+    tokens = _get_hf_tokens()
+    tok = tokens[_TOKEN_COUNTER % len(tokens)]
+    _TOKEN_COUNTER += 1
+    cache_key = f"{space_id}:{tok or 'anon'}"
+    if cache_key not in _HF_CLIENTS:
         from gradio_client import Client
-        _HF_CLIENTS[space_id] = Client(space_id)
-    return _HF_CLIENTS[space_id]
+        if tok:
+            _HF_CLIENTS[cache_key] = Client(space_id, hf_token=tok)
+        else:
+            _HF_CLIENTS[cache_key] = Client(space_id)
+    return _HF_CLIENTS[cache_key]
 
 
 def _get_hf_client():
@@ -232,7 +273,69 @@ async def api_info():
 @app.get("/health")
 async def health():
     """Health check endpoint."""
-    return {"status": "healthy"}
+    return {"status": "healthy", "colab_gpu_online": _COLAB_WORKER.get("online", False)}
+
+
+def _ping_colab_worker_sync() -> bool:
+    url = (_COLAB_WORKER.get("url") or "").rstrip("/")
+    if not url:
+        _COLAB_WORKER["online"] = False
+        return False
+    try:
+        resp = requests.post(
+            f"{url}/warmup",
+            json={"source": "shaadivastra-keepalive", "ts": datetime.now().isoformat()},
+            timeout=25,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            _COLAB_WORKER["online"] = True
+            _COLAB_WORKER["gpu_name"] = data.get("gpu_name") or _COLAB_WORKER.get("gpu_name")
+            _COLAB_WORKER["last_heartbeat"] = datetime.now().isoformat()
+            _COLAB_WORKER["heartbeat_count"] = int(_COLAB_WORKER.get("heartbeat_count", 0)) + 1
+            _save_colab_state()
+            return True
+    except Exception:
+        pass
+    _COLAB_WORKER["online"] = False
+    _save_colab_state()
+    return False
+
+
+async def _colab_keepalive_loop():
+    """Every 8 minutes (<10 mins), send a real GPU warmup job to the registered Colab worker so Colab never idles out."""
+    while True:
+        await asyncio.sleep(480)
+        if _COLAB_WORKER.get("url"):
+            await asyncio.to_thread(_ping_colab_worker_sync)
+
+
+@app.on_event("startup")
+async def _start_colab_keepalive():
+    asyncio.create_task(_colab_keepalive_loop())
+
+
+@app.post("/api/v1/colab-worker/register")
+async def register_colab_worker(payload: dict = Body(...)):
+    """Register or refresh a live Google Colab Pro+ GPU Worker URL."""
+    worker_url = (payload.get("url") or "").strip().rstrip("/")
+    if not worker_url.startswith("http"):
+        raise HTTPException(status_code=400, detail="Valid https:// worker URL is required")
+    _COLAB_WORKER["url"] = worker_url
+    _COLAB_WORKER["gpu_name"] = payload.get("gpu_name") or "Google Colab Pro+ GPU"
+    _COLAB_WORKER["online"] = True
+    _COLAB_WORKER["registered_at"] = datetime.now().isoformat()
+    _COLAB_WORKER["last_heartbeat"] = datetime.now().isoformat()
+    _save_colab_state()
+    return {"success": True, "worker": _COLAB_WORKER}
+
+
+@app.get("/api/v1/colab-worker/status")
+async def colab_worker_status():
+    """Inspect current Colab GPU Worker status and trigger a live heartbeat check if configured."""
+    if _COLAB_WORKER.get("url"):
+        await asyncio.to_thread(_ping_colab_worker_sync)
+    return {"success": True, "worker": _COLAB_WORKER}
 
 
 @app.post("/api/v1/virtual-tryon")
@@ -248,6 +351,7 @@ async def virtual_tryon(
     drape_style: Optional[str] = Form(default=None, description="Shaadi drape customization (dupatta/safa/pallu)"),
     backdrop: Optional[str] = Form(default=None, description="Shaadi venue backdrop customization"),
     accessories: Optional[str] = Form(default=None, description="Shaadi jewellery/accessories add-on"),
+    kiosk_style: Optional[str] = Form(default=None, description="Showroom Kiosk 'Hold the Cloth' garment style e.g. 'Anarkali Suit', 'Banarasi Saree'"),
     api_key: Optional[str] = Form(default=None, description="Optional runtime API key override"),
     resolution: Optional[str] = Form(default="1K", description="Resolution for nano-banana-pro: '1K', '2K', or '4K'"),
     aspect_ratio: Optional[str] = Form(default=None, description="Optional aspect ratio (e.g., '16:9')"),
@@ -292,6 +396,9 @@ async def virtual_tryon(
         valid_providers = [
             "antigravity-nano-banana",
             "free-gpu-pool",
+            "kiosk-do-magic",
+            "qwen-image-edit",
+            "flux-kontext",
             "sdxl-idm-vton",
             "leffa-vton",
             "nano-banana",
@@ -355,7 +462,8 @@ async def virtual_tryon(
         else:
             final_resolution = calculated_resolution
     
-        # Read garment images (either uploaded files or server-side catalog design ID)
+        # Read garment images (either uploaded files, server-side catalog design ID, or 1-image Kiosk 'Hold the Cloth' mode)
+        is_kiosk_single_image = bool(kiosk_style or provider in ("kiosk-do-magic", "qwen-image-edit", "flux-kontext"))
         images_list = [model_pil]
         if garment_images and len(garment_images) > 0 and getattr(garment_images[0], "filename", ""):
             for garment_file in garment_images:
@@ -377,15 +485,16 @@ async def virtual_tryon(
                 raise HTTPException(status_code=400, detail=f"Catalog design '{clean_id}' not found on server")
             garment_pil = Image.open(local_garment_file).convert("RGB")
             images_list.append(garment_pil)
-        else:
-            raise HTTPException(status_code=400, detail="At least one garment image or catalog design is required")
+        elif not is_kiosk_single_image:
+            raise HTTPException(status_code=400, detail="At least one garment image, catalog design, or Kiosk style is required")
 
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
         # Check fast VTON result cache first (< 10ms instant response on repeat model + garment pair)
+        g_fp = _image_fingerprint(images_list[1], 'g') if len(images_list) > 1 else f"kiosk:{kiosk_style or 'default'}|{(prompt or '')[:80]}"
         cache_key = (
             f"{_image_fingerprint(images_list[0], 'm')}|"
-            f"{_image_fingerprint(images_list[1], 'g')}|"
+            f"{g_fp}|"
             f"{provider}|{effective_category}|{drape_style or ''}|{backdrop or ''}"
         )
         vton_cache = {}
@@ -546,9 +655,123 @@ async def virtual_tryon(
             engine_used_label = "Leffa Flow-Field VTON (ZeroGPU)"
             return [_extract_gradio_image(leffa_res)]
 
+        def _build_kiosk_prompt() -> str:
+            target_style = (kiosk_style or "Anarkali Suit").strip()
+            if prompt and len(prompt.strip()) > 10 and "CRITICAL REQUIREMENTS" not in prompt:
+                return prompt.strip()
+            return (
+                f"Look at the person in the image. If they are holding a piece of fabric/cloth in their hands, "
+                f"remove the held cloth and dress the person in a realistic, custom-stitched {target_style} "
+                f"tailored from that exact fabric's color, texture, and sheen. If no cloth is held, dress the person "
+                f"in a royal Indian wedding {target_style} with intricate zari embroidery. "
+                f"Keep the person's exact face, smile, hair, and background completely unchanged."
+            )
+
+        def _run_qwen_image_edit() -> List[Image.Image]:
+            nonlocal engine_used_label
+            p_img = images_list[0].convert("RGB")
+            if max(p_img.size) > 896:
+                p_img = p_img.copy()
+                p_img.thumbnail((896, 896), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            p_img.save(buf, format="JPEG", quality=88)
+            b64_uri = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("utf-8")
+            qwen_client = _get_hf_space_client("prithivMLmods/Qwen-Image-Edit-2511-LoRAs-Fast")
+            edit_prompt = _build_kiosk_prompt()
+            res = qwen_client.predict(
+                json.dumps([b64_uri]),
+                edit_prompt,
+                "Anything2Real",
+                seed or 42,
+                False,
+                1.0,
+                4,
+                api_name="/edit_image"
+            )
+            if isinstance(res, dict) and res.get("image", "").startswith("data:image"):
+                raw_b64 = res["image"].split(",")[-1]
+                out_pil = Image.open(io.BytesIO(base64.b64decode(raw_b64))).convert("RGB")
+                engine_used_label = "Qwen-Image-Edit-2511-Fast (16-Bit ZeroGPU)"
+                return [out_pil]
+            raise RuntimeError(f"Qwen-Image-Edit returned unexpected payload: {str(res)[:160]}")
+
+        def _run_flux_kontext() -> List[Image.Image]:
+            nonlocal engine_used_label
+            from gradio_client import handle_file
+            p_img = images_list[0].convert("RGB")
+            if max(p_img.size) > 896:
+                p_img = p_img.copy()
+                p_img.thumbnail((896, 896), Image.Resampling.LANCZOS)
+            pf = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
+            p_img.save(pf.name, format="JPEG", quality=88)
+            pf.close()
+            flux_client = _get_hf_space_client("black-forest-labs/FLUX.1-Kontext-Dev")
+            edit_prompt = _build_kiosk_prompt()
+            flux_res = flux_client.predict(
+                input_image=handle_file(pf.name),
+                prompt=edit_prompt,
+                seed=seed or 42,
+                randomize_seed=False,
+                guidance_scale=2.5,
+                steps=steps or 20,
+                api_name="/infer"
+            )
+            engine_used_label = "FLUX.1-Kontext-Dev (16-Bit ZeroGPU)"
+            return [_extract_gradio_image(flux_res)]
+
+        def _run_colab_worker() -> List[Image.Image]:
+            nonlocal engine_used_label
+            colab_url = (_COLAB_WORKER.get("url") or "").rstrip("/")
+            if not colab_url:
+                raise RuntimeError("No Colab GPU Worker registered")
+            p_buf = io.BytesIO()
+            images_list[0].convert("RGB").save(p_buf, format="JPEG", quality=88)
+            payload = {
+                "person_b64": base64.b64encode(p_buf.getvalue()).decode("utf-8"),
+                "category": effective_category,
+                "garment_photo_type": garment_photo_type or "model",
+                "kiosk_style": kiosk_style or "",
+                "prompt": _build_kiosk_prompt() if (kiosk_style or len(images_list) < 2) else (prompt or ""),
+                "steps": steps or 16,
+                "seed": seed or 42,
+            }
+            if len(images_list) > 1:
+                g_buf = io.BytesIO()
+                images_list[1].convert("RGB").save(g_buf, format="JPEG", quality=88)
+                payload["garment_b64"] = base64.b64encode(g_buf.getvalue()).decode("utf-8")
+            resp = requests.post(f"{colab_url}/tryon", json=payload, timeout=90)
+            if resp.status_code != 200:
+                _COLAB_WORKER["online"] = False
+                _save_colab_state()
+                raise RuntimeError(f"Colab GPU Worker HTTP {resp.status_code}: {resp.text[:160]}")
+            data = resp.json()
+            out_b64 = data["image_b64"].split(",")[-1]
+            out_pil = Image.open(io.BytesIO(base64.b64decode(out_b64))).convert("RGB")
+            _COLAB_WORKER["online"] = True
+            _COLAB_WORKER["last_heartbeat"] = datetime.now().isoformat()
+            _COLAB_WORKER["jobs_served"] = int(_COLAB_WORKER.get("jobs_served", 0)) + 1
+            _save_colab_state()
+            gpu_label = _COLAB_WORKER.get("gpu_name") or "Colab Pro+ GPU"
+            engine_used_label = f"Colab Dedicated GPU ({gpu_label})"
+            return [out_pil]
+
+        def _run_kiosk_pool(prefer_flux: bool = False) -> List[Image.Image]:
+            base_runners = [_run_flux_kontext, _run_qwen_image_edit] if prefer_flux else [_run_qwen_image_edit, _run_flux_kontext]
+            runners = ([_run_colab_worker] + base_runners) if _COLAB_WORKER.get("url") else base_runners
+            last_err = None
+            for fn in runners:
+                try:
+                    return fn()
+                except Exception as e:
+                    last_err = e
+                    continue
+            raise RuntimeError(f"Kiosk Free GPU Pool busy: {last_err}")
+
         def _run_free_gpu_pool(prefer_sdxl: bool = False) -> List[Image.Image]:
             global _POOL_COUNTER
             _POOL_COUNTER += 1
+            if len(images_list) < 2 or kiosk_style:
+                return _run_kiosk_pool()
             if prefer_sdxl:
                 runners = [
                     lambda: _run_sdxl_idm_vton("yisol/IDM-VTON"),
@@ -567,6 +790,9 @@ async def virtual_tryon(
                 start_idx = (_POOL_COUNTER - 1) % 2  # Alternate between FASHN VTON v1.5 and SDXL IDM-VTON
                 runners = primary_runners[start_idx:] + primary_runners[:start_idx]
 
+            if _COLAB_WORKER.get("url"):
+                runners = [_run_colab_worker] + runners
+
             last_err = None
             for fn in runners:
                 try:
@@ -577,7 +803,13 @@ async def virtual_tryon(
             raise RuntimeError(f"All Free Cloud GPU Spaces busy: {last_err}")
 
         # Initialize adapter and generate
-        if provider == "fashn-vton-1.5-hf":
+        if provider == "qwen-image-edit":
+            result_images = _run_kiosk_pool(prefer_flux=False)
+        elif provider in ("flux-kontext", "kiosk-do-magic"):
+            result_images = _run_kiosk_pool(prefer_flux=(provider == "flux-kontext"))
+        elif kiosk_style and len(images_list) < 2:
+            result_images = _run_kiosk_pool(prefer_flux=False)
+        elif provider == "fashn-vton-1.5-hf":
             try:
                 result_images = _run_hf_vton()
             except Exception:
