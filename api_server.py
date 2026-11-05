@@ -59,11 +59,15 @@ _COLAB_WORKER = {
     "jobs_served": 0,
 }
 
-if _COLAB_STATE_FILE.exists():
-    try:
-        _COLAB_WORKER.update(json.loads(_COLAB_STATE_FILE.read_text()))
-    except Exception:
-        pass
+def _load_colab_state():
+    if _COLAB_STATE_FILE.exists():
+        try:
+            _COLAB_WORKER.update(json.loads(_COLAB_STATE_FILE.read_text()))
+        except Exception:
+            pass
+
+
+_load_colab_state()
 
 
 def _save_colab_state():
@@ -273,10 +277,12 @@ async def api_info():
 @app.get("/health")
 async def health():
     """Health check endpoint."""
+    _load_colab_state()
     return {"status": "healthy", "colab_gpu_online": _COLAB_WORKER.get("online", False)}
 
 
 def _ping_colab_worker_sync() -> bool:
+    _load_colab_state()
     url = (_COLAB_WORKER.get("url") or "").rstrip("/")
     if not url:
         _COLAB_WORKER["online"] = False
@@ -306,6 +312,7 @@ async def _colab_keepalive_loop():
     """Every 8 minutes (<10 mins), send a real GPU warmup job to the registered Colab worker so Colab never idles out."""
     while True:
         await asyncio.sleep(480)
+        _load_colab_state()
         if _COLAB_WORKER.get("url"):
             await asyncio.to_thread(_ping_colab_worker_sync)
 
@@ -318,6 +325,7 @@ async def _start_colab_keepalive():
 @app.post("/api/v1/colab-worker/register")
 async def register_colab_worker(payload: dict = Body(...)):
     """Register or refresh a live Google Colab Pro+ GPU Worker URL."""
+    _load_colab_state()
     worker_url = (payload.get("url") or "").strip().rstrip("/")
     if not worker_url.startswith("http"):
         raise HTTPException(status_code=400, detail="Valid https:// worker URL is required")
@@ -333,6 +341,7 @@ async def register_colab_worker(payload: dict = Body(...)):
 @app.get("/api/v1/colab-worker/status")
 async def colab_worker_status():
     """Inspect current Colab GPU Worker status and trigger a live heartbeat check if configured."""
+    _load_colab_state()
     if _COLAB_WORKER.get("url"):
         await asyncio.to_thread(_ping_colab_worker_sync)
     return {"success": True, "worker": _COLAB_WORKER}
@@ -570,7 +579,9 @@ async def virtual_tryon(
             prompt = f"{prompt}\n\nSHAADI RENTAL CUSTOMIZATIONS:\n" + "\n".join(shaadi_extras)
 
         user_gemini_key = (api_key or "").strip()
-        resolved_gemini_key = (user_gemini_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+        raw_gemini_pool = [k.strip() for k in (os.getenv("GEMINI_API_KEYS") or "").split(",") if k.strip()]
+        pool_gemini_key = raw_gemini_pool[_POOL_COUNTER % len(raw_gemini_pool)] if raw_gemini_pool else ""
+        resolved_gemini_key = (user_gemini_key or pool_gemini_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
         engine_used_label = provider
 
         def _prepare_temp_pair():
@@ -721,6 +732,7 @@ async def virtual_tryon(
 
         def _run_colab_worker() -> List[Image.Image]:
             nonlocal engine_used_label
+            _load_colab_state()
             colab_url = (_COLAB_WORKER.get("url") or "").rstrip("/")
             if not colab_url:
                 raise RuntimeError("No Colab GPU Worker registered")
@@ -756,6 +768,7 @@ async def virtual_tryon(
             return [out_pil]
 
         def _run_kiosk_pool(prefer_flux: bool = False) -> List[Image.Image]:
+            _load_colab_state()
             base_runners = [_run_flux_kontext, _run_qwen_image_edit] if prefer_flux else [_run_qwen_image_edit, _run_flux_kontext]
             runners = ([_run_colab_worker] + base_runners) if _COLAB_WORKER.get("url") else base_runners
             last_err = None
@@ -770,6 +783,7 @@ async def virtual_tryon(
         def _run_free_gpu_pool(prefer_sdxl: bool = False) -> List[Image.Image]:
             global _POOL_COUNTER
             _POOL_COUNTER += 1
+            _load_colab_state()
             if len(images_list) < 2 or kiosk_style:
                 return _run_kiosk_pool()
             if prefer_sdxl:
