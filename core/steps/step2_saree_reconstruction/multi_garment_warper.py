@@ -27,6 +27,7 @@ from PIL import Image
 
 from .zone_splitter import extract_folded_saree_components
 from .nivi_drape_warper import (
+    _get_coord_grid,
     _blur_2d,
     _create_seamless_tile,
     _warp_border_along_diagonal_and_hem,
@@ -60,7 +61,7 @@ def unfold_salwar_material_to_reference(folded_pil: Image.Image) -> Tuple[Image.
 
     hsv = np.array(base_pil.convert("HSV")).astype(np.float32)
     hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
-    yy, xx = np.mgrid[0:H, 0:W]
+    yy, xx = _get_coord_grid(H, W)
 
     # Marigold/Gold Anarkali dress region in SV-107 (strictly excluding face, bare chest & bare arms/hands)
     # In SV-107.jpg, skin has hue <= 19 and sat <= 145, whereas yellow Anarkali has hue >= 21 OR sat >= 175
@@ -136,7 +137,7 @@ def unfold_lehenga_packet_to_reference(folded_pil: Image.Image) -> Tuple[Image.I
 
     hsv = np.array(base_pil.convert("HSV")).astype(np.float32)
     hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
-    yy, xx = np.mgrid[0:H, 0:W]
+    yy, xx = _get_coord_grid(H, W)
     R, G, B = base_rgb[:, :, 0], base_rgb[:, :, 1], base_rgb[:, :, 2]
 
     lehenga_mask = (
@@ -197,7 +198,7 @@ def unfold_mens_kurta_packet_to_reference(folded_pil: Image.Image) -> Tuple[Imag
 
     hsv = np.array(base_pil.convert("HSV")).astype(np.float32)
     hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
-    yy, xx = np.mgrid[0:H, 0:W]
+    yy, xx = _get_coord_grid(H, W)
     R, G, B = base_rgb[:, :, 0], base_rgb[:, :, 1], base_rgb[:, :, 2]
 
     # Emerald green silk kurta + gold embroidery region in SV-105 (y=172..695)
@@ -268,7 +269,7 @@ def unfold_mens_shirting_suiting_to_reference(folded_pil: Image.Image) -> Tuple[
 
     hsv = np.array(base_pil.convert("HSV")).astype(np.float32)
     hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
-    yy, xx = np.mgrid[0:H, 0:W]
+    yy, xx = _get_coord_grid(H, W)
     R, G, B = base_rgb[:, :, 0], base_rgb[:, :, 1], base_rgb[:, :, 2]
 
     # Sky-blue formal shirt in SV-115 (y=190..548, bright blue val >= 115 so navy waistband is never touched)

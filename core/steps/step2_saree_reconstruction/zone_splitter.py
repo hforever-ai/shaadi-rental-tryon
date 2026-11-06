@@ -51,15 +51,43 @@ def extract_folded_saree_components(folded_pil: Image.Image) -> Dict[str, Any]:
     fg_mask = fg_dist > 28.0
     fg_area_ratio = float(np.mean(fg_mask))
 
-    # Only crop to `fg_mask` if the outer border is genuinely distinct from the center cloth
-    # AND the foreground cloth occupies a substantial region (>= 38% of frame)
+    # 2. Deskew rotated/tilted counter packets via Minimum-Area Bounding Box angle sweep
+    skew_angle_deg = 0.0
     saree_crop = img_rgb
-    if bg_to_center_dist > 34.0 and fg_area_ratio >= 0.38:
+    if bg_to_center_dist > 34.0 and fg_area_ratio >= 0.22:
         ys, xs = np.where(fg_mask)
+        if ys.size > 400:
+            # Subsample foreground points for fast (<1.5ms) vectorized angle search in [-38°, +38°]
+            step = max(1, ys.size // 2500)
+            sx = (xs[::step] - (w * 0.5)).astype(np.float32)
+            sy = (ys[::step] - (h * 0.5)).astype(np.float32)
+            angles = np.linspace(-38.0, 38.0, 77, dtype=np.float32)
+            rads = np.deg2rad(angles)[:, None]
+            cos_a = np.cos(rads)
+            sin_a = np.sin(rads)
+            rx = cos_a * sx[None, :] - sin_a * sy[None, :]
+            ry = sin_a * sx[None, :] + cos_a * sy[None, :]
+            w_span = np.percentile(rx, 96, axis=1) - np.percentile(rx, 4, axis=1)
+            h_span = np.percentile(ry, 96, axis=1) - np.percentile(ry, 4, axis=1)
+            areas = w_span * h_span
+            zero_idx = 38  # 0.0 deg
+            best_idx = int(np.argmin(areas))
+            best_angle = float(angles[best_idx])
+            if abs(best_angle) >= 3.0 and areas[best_idx] < areas[zero_idx] * 0.93:
+                skew_angle_deg = best_angle
+                fill_bg = tuple(int(v) for v in bg_rgb)
+                deskewed_pil = folded_pil.convert("RGB").rotate(
+                    -best_angle, resample=Image.Resampling.BILINEAR, expand=False, fillcolor=fill_bg
+                )
+                img_rgb = np.array(deskewed_pil)
+                fg_dist = np.linalg.norm(img_rgb.astype(np.float32) - bg_rgb[None, None, :], axis=2)
+                fg_mask = fg_dist > 28.0
+                ys, xs = np.where(fg_mask)
+
         if ys.size > 200:
             ymin, ymax = int(np.percentile(ys, 6)), int(np.percentile(ys, 94))
             xmin, xmax = int(np.percentile(xs, 6)), int(np.percentile(xs, 94))
-            if (ymax - ymin) >= int(h * 0.42) and (xmax - xmin) >= int(w * 0.42):
+            if (ymax - ymin) >= int(h * 0.36) and (xmax - xmin) >= int(w * 0.36):
                 saree_crop = img_rgb[ymin:ymax, xmin:xmax]
 
     ch, cw, _ = saree_crop.shape
@@ -77,9 +105,11 @@ def extract_folded_saree_components(folded_pil: Image.Image) -> Dict[str, Any]:
 
     def _border_score(strip: np.ndarray) -> float:
         color_diff = float(np.linalg.norm(np.median(strip.reshape(-1, 3), axis=0) - core_median))
-        gy, gx = np.gradient(strip.mean(axis=2).astype(np.float32))
+        gray = strip.mean(axis=2).astype(np.float32)
+        gy, gx = np.gradient(gray)
         edge_energy = float(np.hypot(gx, gy).mean())
-        return color_diff * 1.6 + edge_energy
+        texture_std = float(np.std(gray)) * 0.15
+        return color_diff * 1.6 + edge_energy + texture_std
 
     best_side = max(candidates.keys(), key=lambda k: _border_score(candidates[k]))
     border_strip = candidates[best_side]
@@ -100,11 +130,16 @@ def extract_folded_saree_components(folded_pil: Image.Image) -> Dict[str, Any]:
         body_swatch = saree_crop[int(ch * 0.08) : int(ch * 0.55), int(cw * 0.28) : int(cw * 0.94), :]
         pallu_panel = border_strip
 
-    # Guarantee non-empty swatches even on extreme aspect ratios
+    # Guarantee non-empty C-contiguous swatches even on extreme aspect ratios
     if body_swatch.size == 0 or body_swatch.shape[0] < 16 or body_swatch.shape[1] < 16:
         body_swatch = core
     if pallu_panel.size == 0 or pallu_panel.shape[0] < 16 or pallu_panel.shape[1] < 16:
         pallu_panel = border_strip
+
+    saree_crop = np.ascontiguousarray(saree_crop)
+    body_swatch = np.ascontiguousarray(body_swatch)
+    border_strip = np.ascontiguousarray(border_strip)
+    pallu_panel = np.ascontiguousarray(pallu_panel)
 
     dominant_rgb = tuple(int(v) for v in np.median(body_swatch.reshape(-1, 3), axis=0))
     border_rgb = tuple(int(v) for v in np.median(border_strip.reshape(-1, 3), axis=0))
@@ -117,4 +152,5 @@ def extract_folded_saree_components(folded_pil: Image.Image) -> Dict[str, Any]:
         "border_side": best_side,
         "dominant_rgb": dominant_rgb,
         "border_rgb": border_rgb,
+        "skew_angle_deg": skew_angle_deg,
     }

@@ -60,6 +60,24 @@ PRESET_FOLDED_MAP = {
 }
 
 
+def enforce_garment_category(
+    preset_design_id: Optional[str],
+    garment_photo_type: Optional[str],
+    requested_category: Optional[str],
+) -> str:
+    """
+    Server-side cross-validation between `preset_design_id`, `garment_photo_type`, and `category`.
+    Prevents a client from sending `category='tops'` or `'bottoms'` when a full-ensemble catalog
+    garment (Saree, Lehenga, Anarkali, Sherwani, Suit, Shirt+Pant, Kids) or folded packet is selected.
+    """
+    clean_id = (preset_design_id or "").strip().upper()
+    gtype = (garment_photo_type or "model").strip().lower()
+    if clean_id.startswith("SV-") or gtype in FOLDED_GARMENT_TYPES:
+        return "one-pieces"
+    cat = (requested_category or "one-pieces").strip().lower()
+    return cat if cat in ("one-pieces", "tops", "bottoms") else "one-pieces"
+
+
 def compute_tryon_cache_key(
     person_img: Image.Image,
     garment_img: Optional[Image.Image] = None,

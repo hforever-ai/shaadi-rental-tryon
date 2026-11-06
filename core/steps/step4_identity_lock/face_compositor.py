@@ -100,7 +100,7 @@ def detect_dynamic_head_bounds(orig_rgb_pil: Image.Image) -> Tuple[int, int, int
     head_left_x = int(np.clip(min(h_xmin, face_xmin) - pad_x, int(W * 0.26), int(W * 0.44)))
     head_right_x = int(np.clip(max(h_xmax, face_xmax) + pad_x, int(W * 0.56), int(W * 0.74)))
 
-    return 0, chin_y, head_left_x, head_right_x
+    return hair_top_y, chin_y, head_left_x, head_right_x
 
 
 def preserve_person_identity(orig_person_pil: Image.Image, vton_result_pil: Image.Image) -> Image.Image:
@@ -136,6 +136,18 @@ def preserve_person_identity(orig_person_pil: Image.Image, vton_result_pil: Imag
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
         if head_patch_diff <= 42.0:
             head_mask = (yy < float(chin_y)) & (xx > float(head_left_x)) & (xx < float(head_right_x))
+            # Preserve lateral long hair falling along left/right sides of neck while protecting central throat/collar
+            box_w = max(40.0, float(head_right_x - head_left_x))
+            orig_luma = 0.299 * orig_arr[:, :, 0] + 0.587 * orig_arr[:, :, 1] + 0.114 * orig_arr[:, :, 2]
+            lateral_band = (
+                (yy >= float(chin_y))
+                & (yy <= float(chin_y + int(H * 0.038)))
+                & (xx > float(head_left_x))
+                & (xx < float(head_right_x))
+                & ((xx < float(head_left_x) + 0.24 * box_w) | (xx > float(head_right_x) - 0.24 * box_w))
+                & (orig_luma < 58.0)
+            )
+            head_mask = head_mask | lateral_band
         else:
             # Backdrop shifted moderately: use a tight elliptical head+hair contour so background corners are not pasted
             cx = 0.5 * (head_left_x + head_right_x)

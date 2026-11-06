@@ -6,7 +6,9 @@ with automatic model-wise failover across `FASHN VTON v1.5`, `SDXL IDM-VTON`, `L
 `Qwen-Image-Edit-2511`, and `FLUX.1-Kontext-Dev` (Zero Gemini API calls).
 """
 
-from typing import List, Optional, Tuple
+import time
+from typing import Dict, List, Optional, Tuple
+import numpy as np
 from PIL import Image
 
 from .colab_l4_engine import load_colab_state, run_colab_l4_vton
@@ -16,6 +18,54 @@ from .leffa_engine import run_leffa_vton
 from .kiosk_fabric_engine import build_kiosk_prompt, run_qwen_image_edit, run_flux_kontext
 
 _POOL_COUNTER = 0
+_ENGINE_FAIL_TIMESTAMPS: Dict[str, float] = {}
+_CIRCUIT_BREAKER_COOLDOWN_SEC = 45.0
+
+
+def reset_engine_circuit_breakers() -> None:
+    _ENGINE_FAIL_TIMESTAMPS.clear()
+
+
+def validate_vton_output_image(pil_img: Optional[Image.Image]) -> bool:
+    """
+    Validates that a VTON engine returned a real, non-corrupted, non-blank portrait image.
+    Rejects `< 64x64` thumbnails or solid black/white/NaN outputs (`std < 3.0`).
+    """
+    if not isinstance(pil_img, Image.Image):
+        return False
+    w, h = pil_img.size
+    if w < 64 or h < 64:
+        return False
+    thumb = np.asarray(pil_img.convert("RGB").resize((64, 64), Image.Resampling.BILINEAR), dtype=np.float32)
+    if np.isnan(thumb).any():
+        return False
+    if float(thumb.std()) < 3.0:
+        return False
+    return True
+
+
+def try_dedicated_l4_worker(
+    images_list: List[Image.Image],
+    effective_category: str,
+    garment_photo_type: str,
+    kiosk_style: Optional[str],
+    prompt: Optional[str],
+    steps: Optional[int],
+    seed: Optional[int],
+) -> Optional[Tuple[List[Image.Image], str]]:
+    colab_state = load_colab_state()
+    if not colab_state.get("url"):
+        return None
+    k_prompt = build_kiosk_prompt(kiosk_style, prompt) if (kiosk_style or len(images_list) < 2) else (prompt or "")
+    return run_colab_l4_vton(
+        images_list=images_list,
+        effective_category=effective_category,
+        garment_photo_type=garment_photo_type,
+        kiosk_style=kiosk_style or "",
+        prompt=k_prompt,
+        steps=steps or 16,
+        seed=seed or 42,
+    )
 
 
 def dispatch_vton_engine(
@@ -30,7 +80,8 @@ def dispatch_vton_engine(
     seed: Optional[int] = None,
 ) -> Tuple[List[Image.Image], str]:
     """
-    Execute the requested VTON model with Dedicated L4 16-Bit priority and resilient failover.
+    Execute the requested VTON model with Dedicated L4 16-Bit priority, output validation,
+    circuit-breaker cooldowns, and a 75s wall-clock failover budget.
     Returns `(result_images, engine_used_label)`.
     """
     global _POOL_COUNTER
@@ -39,16 +90,18 @@ def dispatch_vton_engine(
     has_l4 = bool(colab_state.get("url"))
 
     def _l4_call():
-        k_prompt = build_kiosk_prompt(kiosk_style, prompt) if (kiosk_style or len(images_list) < 2) else (prompt or "")
-        return run_colab_l4_vton(
+        res = try_dedicated_l4_worker(
             images_list=images_list,
             effective_category=effective_category,
             garment_photo_type=garment_photo_type,
-            kiosk_style=kiosk_style or "",
-            prompt=k_prompt,
-            steps=steps or 16,
-            seed=seed or 42,
+            kiosk_style=kiosk_style,
+            prompt=prompt,
+            steps=steps,
+            seed=seed,
         )
+        if res is None:
+            raise RuntimeError("Dedicated L4 worker not configured")
+        return res
 
     def _fashn_call():
         return run_fashn_vton_15(
@@ -96,10 +149,22 @@ def dispatch_vton_engine(
         runners = ([_l4_call] + rotated) if has_l4 else rotated
 
     last_err = None
-    for fn in runners:
+    t_start = time.monotonic()
+    for idx, fn in enumerate(runners):
+        fn_name = getattr(fn, "__name__", f"engine_{idx}")
+        last_fail = _ENGINE_FAIL_TIMESTAMPS.get(fn_name, 0.0)
+        if idx < len(runners) - 1 and (time.monotonic() - last_fail) < _CIRCUIT_BREAKER_COOLDOWN_SEC:
+            continue
+        if idx > 0 and (time.monotonic() - t_start) > 75.0:
+            break
         try:
-            return fn()
+            imgs, label = fn()
+            if not imgs or not validate_vton_output_image(imgs[0]):
+                raise RuntimeError(f"Engine {fn_name} returned invalid/blank output image")
+            _ENGINE_FAIL_TIMESTAMPS.pop(fn_name, None)
+            return imgs, label
         except Exception as e:
+            _ENGINE_FAIL_TIMESTAMPS[fn_name] = time.monotonic()
             last_err = e
             continue
     raise RuntimeError(f"All Couture GPU Engines busy: {last_err}")

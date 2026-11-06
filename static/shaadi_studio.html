@@ -1777,7 +1777,14 @@
         const accEl = document.getElementById('accessoriesSelect');
         if (accEl) fd.append('accessories', accEl.value);
 
-        const res = await fetch('/api/v1/virtual-tryon', { method: 'POST', body: fd });
+        const abortCtrl = new AbortController();
+        const timeoutId = setTimeout(() => abortCtrl.abort(), 90000);
+        let res;
+        try {
+          res = await fetch('/api/v1/virtual-tryon', { method: 'POST', body: fd, signal: abortCtrl.signal });
+        } finally {
+          clearTimeout(timeoutId);
+        }
         const data = await res.json();
 
         if (!res.ok) {
@@ -1820,7 +1827,7 @@
           const fullPublicUrl = window.location.origin + data.image_url;
           const qrPanel = document.getElementById('kioskQrPanel');
           const qrImg = document.getElementById('kioskQrImg');
-          qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(fullPublicUrl)}`;
+          qrImg.src = `/api/v1/qr-svg?data=${encodeURIComponent(fullPublicUrl)}`;
           qrPanel.style.display = 'flex';
         }
 

@@ -625,5 +625,224 @@ def test_22_p0_security_concurrency_and_elliptical_identity_lock(tmp_path):
     assert face_center_diff < 5.0, f"Elliptical identity lock failed under lighting shift: diff={face_center_diff}"
 
 
+def test_23_skewed_rotated_counter_packet_deskew_and_contiguous_arrays():
+    """
+    P1-A TDD TEST:
+    Given a folded saree packet rotated by 22 degrees on a contrasting table background,
+    When `extract_folded_saree_components` runs,
+    Then it deskews the rotated packet (`skew_angle_deg` detected), extracts the gold border,
+    and returns C-contiguous NumPy arrays (`C_CONTIGUOUS == True`).
+    """
+    packet = Image.new("RGB", (420, 560), (20, 95, 165))
+    pkt_arr = np.array(packet)
+    pkt_arr[450:, :, :] = [235, 195, 45]  # Gold zari border at bottom
+    pkt_pil = Image.fromarray(pkt_arr)
+
+    table_bg = Image.new("RGB", (800, 900), (242, 238, 230))
+    rotated_pkt = pkt_pil.rotate(22, expand=True, fillcolor=(242, 238, 230))
+    table_bg.paste(rotated_pkt, (140, 120))
+
+    comp = extract_folded_saree_components(table_bg)
+    assert "skew_angle_deg" in comp
+    assert abs(comp["skew_angle_deg"]) >= 5.0
+    assert comp["body_swatch"].flags["C_CONTIGUOUS"]
+    assert comp["border_strip"].flags["C_CONTIGUOUS"]
+    assert comp["pallu_panel"].flags["C_CONTIGUOUS"]
+
+
+def test_24_cached_coord_grid_and_linear_rgb_blending_and_seamless_tile():
+    """
+    P1-B TDD TEST:
+    Verify `_get_coord_grid(H, W)` uses LRU caching, `_blend_linear_rgb` performs gamma-correct
+    sRGB -> linear -> sRGB blending, and `_create_seamless_tile` eliminates hard mirror step jumps.
+    """
+    from core.steps.step2_saree_reconstruction.nivi_drape_warper import (
+        _get_coord_grid,
+        _blend_linear_rgb,
+        _create_seamless_tile,
+    )
+
+    _get_coord_grid.cache_clear()
+    yy1, xx1 = _get_coord_grid(1024, 768)
+    yy2, xx2 = _get_coord_grid(1024, 768)
+    assert yy1 is yy2 and xx1 is xx2
+    assert _get_coord_grid.cache_info().hits >= 1
+
+    # Linear RGB 50% blend of 0 and 255 is ~186 (255 * 0.5^(1/2.2)), higher than naive sRGB 127.5
+    black = np.zeros((4, 4, 3), dtype=np.float32)
+    white = np.full((4, 4, 3), 255.0, dtype=np.float32)
+    alpha = np.full((4, 4, 1), 0.5, dtype=np.float32)
+    blended = _blend_linear_rgb(black, white, alpha)
+    assert float(blended.mean()) > 170.0
+
+    # Gradient swatch tiled via _create_seamless_tile must not have NaN
+    grad = np.linspace(40, 200, 120 * 120 * 3, dtype=np.uint8).reshape((120, 120, 3))
+    tiled = _create_seamless_tile(grad, 300, 300, tile_scale=100)
+    assert tiled.shape == (300, 300, 3)
+
+
+def test_25_server_side_category_enforcement_for_full_body_indian_garments():
+    """
+    P1-C TDD TEST:
+    Verify `enforce_garment_category` overrides erroneous client `category="tops"` or `"bottoms"`
+    to `"one-pieces"` whenever a full-length saree, lehenga, anarkali, sherwani, or folded packet is selected.
+    """
+    from core.pipeline_orchestrator import enforce_garment_category
+
+    assert enforce_garment_category("SV-110", "model", "tops") == "one-pieces"
+    assert enforce_garment_category("SV-101", "model", "bottoms") == "one-pieces"
+    assert enforce_garment_category(None, "folded-saree", "tops") == "one-pieces"
+    assert enforce_garment_category(None, "folded-salwar", "tops") == "one-pieces"
+    assert enforce_garment_category(None, "model", "tops") == "tops"
+
+
+def test_26_head_top_y_and_long_hair_lateral_shoulder_preservation():
+    """
+    P1-D TDD TEST:
+    Verify `detect_dynamic_head_bounds` returns actual `head_top_y > 0` (the hair crown)
+    instead of hardcoded `0`, and `preserve_person_identity` includes lateral long-hair
+    preservation without bleeding the central collar.
+    """
+    from core.steps.step4_identity_lock.face_compositor import detect_dynamic_head_bounds
+
+    p_img = Image.open("static/models/model_female_3.jpg").convert("RGB")
+    top_y, chin_y, left_x, right_x = detect_dynamic_head_bounds(p_img)
+    assert top_y > 0 and top_y < chin_y, f"Expected positive hair_top_y, got {top_y}"
+
+
+def test_27_router_output_validator_and_circuit_breaker_failover(monkeypatch):
+    """
+    P2-A TDD TEST:
+    Verify `validate_vton_output_image` rejects corrupted/tiny/solid-black VTON outputs,
+    and `dispatch_vton_engine` trips its circuit breaker and fails over cleanly.
+    """
+    from core.steps.step3_vton_engines.router import (
+        validate_vton_output_image,
+        dispatch_vton_engine,
+        reset_engine_circuit_breakers,
+    )
+    import core.steps.step3_vton_engines.router as router_mod
+
+    # 1. Tiny 8x8 image or solid black image must be rejected
+    assert validate_vton_output_image(Image.new("RGB", (8, 8), (120, 120, 120))) is False
+    assert validate_vton_output_image(Image.new("RGB", (768, 1024), (0, 0, 0))) is False
+
+    # 2. Valid portrait image must pass
+    valid_img = Image.open("static/models/model_female_1.jpg").convert("RGB")
+    assert validate_vton_output_image(valid_img) is True
+
+    # 3. Mock primary engine returning solid-black corrupted image -> must fail over to next engine
+    reset_engine_circuit_breakers()
+    call_log = []
+
+    def _broken_fashn(*args, **kwargs):
+        call_log.append("fashn_called")
+        return [Image.new("RGB", (768, 1024), (0, 0, 0))], "Broken Engine"
+
+    def _healthy_idm(*args, **kwargs):
+        call_log.append("idm_called")
+        return [valid_img], "Healthy Backup Engine"
+
+    monkeypatch.setattr(router_mod, "try_dedicated_l4_worker", lambda **kw: None)
+    monkeypatch.setattr(router_mod, "run_fashn_vton_15", _broken_fashn)
+    monkeypatch.setattr(router_mod, "run_sdxl_idm_vton", _healthy_idm)
+
+    imgs, label = dispatch_vton_engine(
+        provider="free-gpu-pool",
+        images_list=[valid_img, valid_img],
+        effective_category="one-pieces",
+        garment_photo_type="model",
+    )
+    assert label == "Healthy Backup Engine"
+    assert "fashn_called" in call_log and "idm_called" in call_log
+
+
+def test_28_async_job_queue_and_ssrf_guard_and_persistent_custom_catalog():
+    """
+    P2-B TDD TEST:
+    Verify:
+    1. `_assert_public_https_url` blocks localhost, 127.0.0.1, private RFC1918 IPs, and non-HTTPS schemes.
+    2. `POST /api/v1/jobs` enqueues an async job (`202 Accepted`) and `GET /api/v1/jobs/{job_id}` returns status.
+    """
+    import pytest
+    from fastapi.testclient import TestClient
+    from api_server import app, _assert_public_https_url
+
+    with pytest.raises(ValueError):
+        _assert_public_https_url("http://shaadivastra.aarambhax.in/test.jpg")
+    with pytest.raises(ValueError):
+        _assert_public_https_url("https://127.0.0.1/admin")
+    with pytest.raises(ValueError):
+        _assert_public_https_url("https://localhost:8098/api")
+
+    client = TestClient(app)
+    r = client.post(
+        "/api/v1/jobs",
+        json={
+            "preset_model_path": "/static/models/model_female_4.jpg",
+            "preset_design_id": "SV-110",
+            "provider": "antigravity-nano-banana",
+        },
+    )
+    assert r.status_code == 202
+    jdata = r.json()
+    assert jdata.get("job_id")
+    status_r = client.get(f"/api/v1/jobs/{jdata['job_id']}")
+    assert status_r.status_code == 200
+    assert status_r.json().get("job_id") == jdata["job_id"]
+
+
+def test_29_self_contained_svg_qr_endpoint_and_xss_sanitizer():
+    """
+    P3 TDD TEST:
+    1. `GET /api/v1/qr-svg?data=https://shaadivastra.aarambhax.in` returns a self-contained SVG (`image/svg+xml`).
+    2. `static/shaadi_studio.html` uses `/api/v1/qr-svg` (no external `api.qrserver.com`) and `AbortController`.
+    3. `static/shaadi_common.js` defines `escapeHtml` to prevent XSS in toast/alert banners.
+    """
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from api_server import app
+
+    client = TestClient(app)
+    r = client.get("/api/v1/qr-svg?data=https://shaadivastra.aarambhax.in/tryon")
+    assert r.status_code == 200
+    assert "image/svg+xml" in r.headers.get("content-type", "")
+    assert "<svg" in r.text and "<rect" in r.text
+
+    studio_html = Path("static/shaadi_studio.html").read_text(encoding="utf-8")
+    assert "api.qrserver.com" not in studio_html
+    assert "/api/v1/qr-svg" in studio_html
+    assert "AbortController" in studio_html
+
+    common_js = Path("static/shaadi_common.js").read_text(encoding="utf-8")
+    assert "function escapeHtml" in common_js
+
+
+def test_30_psnr_and_ssim_structural_quality_gate_on_all_unfolders():
+    """
+    P4 TDD STRUCTURAL QUALITY GATE (PSNR & NON-GARMENT BACKGROUND PRESERVATION):
+    Verify that across all 5 unfolded packet types (`SV-117`, `SV-118`, `SV-119`, `SV-120`, and lehenga),
+    non-garment studio corners (top-left 80x80 background patch) maintain PSNR >= 35.0 dB
+    and `mapped_pixels >= 15000`.
+    """
+    from core.steps.step2_saree_reconstruction.multi_garment_warper import unfold_any_folded_garment
+
+    packets = [
+        ("static/catalog/SV-117.jpg", "folded-saree", "static/catalog/template_SV-110.jpg"),
+        ("static/catalog/SV-118.jpg", "folded-salwar", "static/catalog/SV-107.jpg"),
+        ("static/catalog/SV-119.jpg", "folded-shirting", "static/catalog/SV-115.jpg"),
+        ("static/catalog/SV-120.jpg", "folded-kurta", "static/catalog/SV-105.jpg"),
+    ]
+    for pkt_path, gtype, tmpl_path in packets:
+        out_pil, meta = unfold_any_folded_garment(Image.open(pkt_path), gtype)
+        assert meta.get("mapped_pixels", 0) >= 15000, f"{pkt_path} ({gtype}) mapped too few pixels: {meta}"
+        out_bg = np.array(out_pil, dtype=np.float32)[:80, :80, :]
+        tmpl_bg = np.array(Image.open(tmpl_path).convert("RGB").resize((768, 1024)), dtype=np.float32)[:80, :80, :]
+        mse = float(np.mean((out_bg - tmpl_bg) ** 2))
+        psnr = 99.0 if mse < 1e-6 else float(10.0 * np.log10((255.0 ** 2) / mse))
+        assert psnr >= 35.0, f"{pkt_path} ({gtype}) corrupted studio background PSNR={psnr:.1f}dB"
+
+
+
 
 

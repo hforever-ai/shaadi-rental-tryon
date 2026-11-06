@@ -193,10 +193,19 @@ function closeSVDialog(id) {
   if (dlg && dlg.open) dlg.close();
 }
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function showSVToast(message) {
   const toast = document.getElementById('svToast');
   if (!toast) return;
-  toast.innerHTML = message;
+  toast.textContent = String(message ?? '');
   toast.style.display = 'inline-flex';
   clearTimeout(window._svToastTimer);
   window._svToastTimer = setTimeout(() => {
@@ -503,7 +512,7 @@ async function submitGlobalNewDesign(event) {
     if (!res.ok) {
       const detail = data.detail || {};
       errBox.style.display = 'block';
-      errBox.innerHTML = `<strong>${detail.title || 'Invalid Dress Photo'}</strong><br/>${detail.reason || JSON.stringify(detail)}`;
+      errBox.innerHTML = `<strong>${escapeHtml(detail.title || 'Invalid Dress Photo')}</strong><br/>${escapeHtml(detail.reason || JSON.stringify(detail))}`;
       return;
     }
     window.SVState.catalog.unshift(data.design);

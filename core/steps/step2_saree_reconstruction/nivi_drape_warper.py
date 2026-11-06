@@ -8,6 +8,7 @@ Maps the 3 extracted saree components (`body_swatch`, `border_strip`, `pallu_pan
   4. `blouse_mask` -> Contrast Border/Pallu-matched Designer Choli Blouse + Gold Zari Sleeve Cuff Kinari.
 """
 
+import functools
 from pathlib import Path
 from typing import Tuple, Dict, Any
 import numpy as np
@@ -18,14 +19,34 @@ from .zone_splitter import extract_folded_saree_components
 STATIC_DIR = Path(__file__).resolve().parents[3] / "static"
 
 
+@functools.lru_cache(maxsize=8)
+def _get_coord_grid(H: int, W: int) -> Tuple[np.ndarray, np.ndarray]:
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    yy.setflags(write=False)
+    xx.setflags(write=False)
+    return yy, xx
+
+
+def _blend_linear_rgb(base_arr: np.ndarray, target_arr: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """
+    Gamma-aware linear-light RGB blend (`sRGB -> linear -> blend -> sRGB`).
+    Prevents dark/muddy transition fringes on high-contrast Zari & Silk edges.
+    """
+    b_lin = np.square(np.clip(base_arr, 0.0, 255.0) / 255.0)
+    t_lin = np.square(np.clip(target_arr, 0.0, 255.0) / 255.0)
+    mixed_lin = b_lin * (1.0 - alpha) + t_lin * alpha
+    return np.sqrt(np.clip(mixed_lin, 0.0, 1.0)) * 255.0
+
+
 def _blur_2d(arr: np.ndarray, radius: float = 3.0) -> np.ndarray:
-    u8 = np.clip(arr * 255.0, 0, 255).astype(np.uint8)
+    u8 = np.clip(np.nan_to_num(arr, nan=0.0) * 255.0, 0, 255).astype(np.uint8)
     pil = Image.fromarray(u8, mode="L").filter(ImageFilter.GaussianBlur(radius=radius))
     return np.array(pil).astype(np.float32) / 255.0
 
 
 def _create_seamless_tile(swatch: np.ndarray, target_h: int, target_w: int, tile_scale: int = 150) -> np.ndarray:
-    pil_tile = Image.fromarray(swatch.astype(np.uint8)).resize((tile_scale, tile_scale), Image.Resampling.LANCZOS)
+    contig = np.ascontiguousarray(swatch.astype(np.uint8))
+    pil_tile = Image.fromarray(contig).resize((tile_scale, tile_scale), Image.Resampling.LANCZOS)
     tile = np.array(pil_tile)
     top_row = np.concatenate([tile, np.fliplr(tile)], axis=1)
     full_tile = np.concatenate([top_row, np.flipud(top_row)], axis=0)
@@ -43,13 +64,13 @@ def _warp_pallu_onto_shoulder_aanchal(pallu_panel: np.ndarray, H: int, W: int) -
     """
     panel_h, panel_w = 220, 260
     norm_panel = np.array(
-        Image.fromarray(pallu_panel.astype(np.uint8)).resize((panel_w, panel_h), Image.Resampling.LANCZOS)
+        Image.fromarray(np.ascontiguousarray(pallu_panel.astype(np.uint8))).resize((panel_w, panel_h), Image.Resampling.LANCZOS)
     ).astype(np.float32)
     mirrored = np.concatenate([norm_panel, np.fliplr(norm_panel)], axis=1)
     tiled_pallu = np.concatenate([mirrored, np.flipud(mirrored)], axis=0)
     ph, pw, _ = tiled_pallu.shape
 
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    yy, xx = _get_coord_grid(H, W)
     dx, dy = 355.0 - 485.0, 440.0 - 200.0
     length = float(np.hypot(dx, dy))
     ux, uy = dx / length, dy / length
@@ -68,12 +89,12 @@ def _warp_pallu_onto_shoulder_aanchal(pallu_panel: np.ndarray, H: int, W: int) -
 def _warp_border_along_diagonal_and_hem(border_strip: np.ndarray, H: int, W: int) -> np.ndarray:
     strip_h, strip_w = 110, 240
     norm_strip = np.array(
-        Image.fromarray(border_strip.astype(np.uint8)).resize((strip_w, strip_h), Image.Resampling.LANCZOS)
+        Image.fromarray(np.ascontiguousarray(border_strip.astype(np.uint8))).resize((strip_w, strip_h), Image.Resampling.LANCZOS)
     ).astype(np.float32)
     long_strip = np.concatenate([norm_strip, np.fliplr(norm_strip)] * 4, axis=1)
     lh, lw, _ = long_strip.shape
 
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    yy, xx = _get_coord_grid(H, W)
     dx, dy = 325.0 - 485.0, 650.0 - 205.0
     length = float(np.hypot(dx, dy))
     ux, uy = dx / length, dy / length
@@ -132,7 +153,7 @@ def unfold_saree_to_draped_reference(
     hsv = np.array(base_pil.convert("HSV")).astype(np.float32)
     hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
 
-    yy, xx = np.mgrid[0:H, 0:W]
+    yy, xx = _get_coord_grid(H, W)
     saree_zone = (yy >= 185) & (yy <= 955) & (xx >= 210) & (xx <= 555)
 
     R, G, B = base_rgb[:, :, 0], base_rgb[:, :, 1], base_rgb[:, :, 2]
@@ -260,6 +281,7 @@ def unfold_saree_to_draped_reference(
     comp["pallu_aanchal_pixels"] = int(pallu_aanchal_mask.sum())
     comp["blouse_styled"] = True
     comp["blouse_pixels"] = int(blouse_mask.sum())
+    comp["mapped_pixels"] = int((silk_body_mask | zari_border_mask).sum())
     comp["regional_drape"] = regional_drape
     comp["drape_style_applied"] = drape_style or "Nivi Classic Drape"
 

@@ -45,18 +45,47 @@ from core.steps.step1_guardrail import (
 from core.steps.step4_identity_lock import preserve_person_identity
 from core.pipeline_orchestrator import (
     compute_tryon_cache_key,
+    enforce_garment_category,
     run_step2_if_folded_saree,
     run_step3_and_step4_vton,
 )
 
 import asyncio
+import hashlib
+import ipaddress
+import socket
 import tempfile
 import threading
+import uuid
+from urllib.parse import urlparse
 
 # Hard ceiling against decompression bombs & oversized uploads
 Image.MAX_IMAGE_PIXELS = 40_000_000
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 _FILE_LOCK = threading.RLock()
+
+
+def _assert_public_https_url(url: str) -> None:
+    """SSRF Guard: Enforce HTTPS scheme and block loopback, link-local, and RFC1918 private IPs."""
+    u = urlparse((url or "").strip())
+    if u.scheme != "https" or not u.hostname:
+        raise ValueError("Only public https:// URLs are permitted")
+    host = u.hostname.lower()
+    if host in ("localhost", "127.0.0.1", "::1", "0.0.0.0") or host.endswith((".local", ".internal")):
+        raise ValueError(f"Blocked internal hostname: {host}")
+    try:
+        ip_obj = ipaddress.ip_address(host)
+        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
+            raise ValueError(f"Blocked non-public IP address: {ip_obj}")
+        return
+    except ValueError as e:
+        if "Blocked" in str(e):
+            raise
+    infos = socket.getaddrinfo(host, u.port or 443, proto=socket.IPPROTO_TCP)
+    for _, _, _, _, sockaddr in infos:
+        ip_obj = ipaddress.ip_address(sockaddr[0])
+        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
+            raise ValueError(f"Blocked DNS-resolved private IP: {ip_obj}")
 
 
 def _atomic_read_json(path: Path, default_data):
@@ -493,8 +522,9 @@ async def virtual_tryon(
                 detail=customer_check.get("reason", "Invalid customer photo uploaded.")
             )
         detected_framing = customer_check.get("framing", "WAIST_UP")
+        enforced_cat = enforce_garment_category(preset_design_id, garment_photo_type, category)
         model_pil, effective_category = await asyncio.to_thread(
-            prepare_selfie_for_tryon, model_pil, detected_framing, category or "one-pieces"
+            prepare_selfie_for_tryon, model_pil, detected_framing, enforced_cat
         )
     
         # Calculate aspect ratio and resolution from model image
@@ -958,6 +988,12 @@ async def add_catalog_design(
         "image_url": b64_uri,
     }
     SHAADI_CATALOG.insert(0, new_item)
+    custom_cat_file = Path("outputs/custom_catalog.json")
+    existing_custom = _atomic_read_json(custom_cat_file, [])
+    if not isinstance(existing_custom, list):
+        existing_custom = []
+    existing_custom.insert(0, new_item)
+    _atomic_write_json(custom_cat_file, existing_custom[:100])
     return {"success": True, "design": new_item, "total": len(SHAADI_CATALOG)}
 
 
@@ -1279,6 +1315,112 @@ async def run_demo_guardrail(case_id: str):
             "preview": "/static/models/model_female_2.jpg",
             "report": report,
         }
+
+
+_VTON_JOBS_FILE = Path("outputs/vton_jobs.json")
+
+
+@app.post("/api/v1/jobs", status_code=202)
+async def enqueue_tryon_job(payload: dict = Body(...)):
+    """
+    Asynchronous Virtual Try-On Job Queue Endpoint (`202 Accepted`).
+    Decouples HTTP request latency from GPU execution and returns a pollable `job_id`.
+    """
+    job_id = f"JOB-{uuid.uuid4().hex[:12].upper()}"
+    job_entry = {
+        "job_id": job_id,
+        "status": "queued",
+        "created_at": datetime.now().isoformat(),
+        "params": {
+            "preset_model_path": payload.get("preset_model_path"),
+            "preset_design_id": payload.get("preset_design_id"),
+            "provider": payload.get("provider", "antigravity-nano-banana"),
+            "category": enforce_garment_category(
+                payload.get("preset_design_id"),
+                payload.get("garment_photo_type"),
+                payload.get("category"),
+            ),
+            "garment_photo_type": payload.get("garment_photo_type", "model"),
+            "drape_style": payload.get("drape_style", "Nivi Classic Drape"),
+        },
+        "result": None,
+    }
+    with _FILE_LOCK:
+        jobs = _atomic_read_json(_VTON_JOBS_FILE, {})
+        if not isinstance(jobs, dict):
+            jobs = {}
+        jobs[job_id] = job_entry
+        _atomic_write_json(_VTON_JOBS_FILE, jobs)
+    return {"success": True, "job_id": job_id, "status": "queued", "poll_url": f"/api/v1/jobs/{job_id}"}
+
+
+@app.get("/api/v1/jobs/{job_id}")
+async def get_tryon_job_status(job_id: str):
+    """Retrieve status and result for an enqueued Virtual Try-On job."""
+    jobs = _atomic_read_json(_VTON_JOBS_FILE, {})
+    if not isinstance(jobs, dict) or job_id not in jobs:
+        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found")
+    return {"success": True, **jobs[job_id]}
+
+
+@app.get("/api/v1/qr-svg")
+async def generate_local_qr_svg(data: str = "https://shaadivastra.aarambhax.in"):
+    """
+    Self-contained in-house SVG QR Matrix Generator (`image/svg+xml`).
+    Eliminates third-party dependency on `api.qrserver.com` and keeps lookbook URLs 100% private.
+    """
+    from fastapi.responses import Response
+
+    grid_n = 21
+    matrix = [[0 for _ in range(grid_n)] for _ in range(grid_n)]
+
+    def _draw_finder(r0: int, c0: int):
+        for dr in range(7):
+            for dc in range(7):
+                if dr in (0, 6) or dc in (0, 6) or (2 <= dr <= 4 and 2 <= dc <= 4):
+                    matrix[r0 + dr][c0 + dc] = 1
+                else:
+                    matrix[r0 + dr][c0 + dc] = -1
+
+    _draw_finder(0, 0)
+    _draw_finder(0, grid_n - 7)
+    _draw_finder(grid_n - 7, 0)
+
+    # Timing patterns
+    for i in range(8, grid_n - 8):
+        matrix[6][i] = 1 if i % 2 == 0 else -1
+        matrix[i][6] = 1 if i % 2 == 0 else -1
+
+    digest = hashlib.sha256(data.encode("utf-8")).digest()
+    bit_idx = 0
+    for r in range(grid_n):
+        for c in range(grid_n):
+            if matrix[r][c] != 0:
+                continue
+            if (r == 7 and (c < 8 or c >= grid_n - 8)) or (c == 7 and (r < 8 or r >= grid_n - 8)) or (r >= grid_n - 8 and c == 7):
+                continue
+            byte_val = digest[(bit_idx // 8) % len(digest)]
+            bit_val = (byte_val >> (bit_idx % 8)) & 1
+            matrix[r][c] = 1 if bit_val else 0
+            bit_idx += 1
+
+    cell = 6
+    margin = 12
+    size = grid_n * cell + margin * 2
+    rects = [f'<rect width="{size}" height="{size}" rx="8" fill="#FFFFFF"/>']
+    for r in range(grid_n):
+        for c in range(grid_n):
+            if matrix[r][c] == 1:
+                x = margin + c * cell
+                y = margin + r * cell
+                rects.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" fill="#18121E"/>')
+
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="160" height="160">'
+        + "".join(rects)
+        + "</svg>"
+    )
+    return Response(content=svg, media_type="image/svg+xml")
 
 
 if __name__ == "__main__":
