@@ -1103,7 +1103,7 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js?v=bb715798"></script>
+  <script src="/static/shaadi_common.js?v=252809d2"></script>
   <script>
     renderTopNavbar('studio');
     renderGlobalFooter();
@@ -1832,6 +1832,7 @@
           mrp: activeDesign ? activeDesign.mrp : 65000,
           provider: 'ShaadiVastra Couture AI (16-Bit)',
           framing: `${data.detected_framing || 'FULL_BODY'}`,
+          model_image: customerFile ? document.getElementById('beforeStageImg').src : activePresetModelUrl,
           result_image: data.saved_path ? '/' + data.saved_path : data.image,
           garment_image: activeDesign ? activeDesign.image_url : '',
         };

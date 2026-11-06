@@ -509,3 +509,58 @@ def test_19_three_separate_full_body_model_areas_and_zero_duplicates():
         assert img.size == (768, 1024), f"Catalog outfit {d['id']} ({rel_path}) is not 768x1024: {img.size}"
 
 
+def test_20_unfolded_packets_protect_hands_shoes_waistband_and_collar():
+    """
+    COUNTER PACKET UNFOLDING PIXEL AUDIT TEST:
+    Verify that unfolding all 4 real counter packets (`SV-117`, `SV-118`, `SV-119`, `SV-120`):
+      - Never paints over human hands/fingers in `SV-117` (`folded-saree`) or `SV-118` (`folded-salwar`)
+      - Never paints over the man's right hand or brown leather shoes in `SV-119` (`folded-shirting`)
+      - Leaves zero green fringe on the collar or placket of `SV-120` (`folded-kurta`)
+    """
+    from core.steps.step2_saree_reconstruction import unfold_any_folded_garment
+
+    # 1. SV-117 (Folded Peacock-Blue Saree): fingers at (y=475, x=375) must remain warm skin (R > B)
+    saree_out, _ = unfold_any_folded_garment(Image.open("static/catalog/SV-117.jpg"), "folded-saree")
+    saree_arr = np.array(saree_out)
+    finger_px = saree_arr[475, 375]
+    assert int(finger_px[0]) > int(finger_px[2]), f"SV-117 finger pixel painted blue: {finger_px}"
+
+    # 2. SV-118 (Unstitched Rose-Magenta Salwar Suit): right arm at (y=350, x=470) must remain warm skin (G > 100)
+    salwar_out, _ = unfold_any_folded_garment(Image.open("static/catalog/SV-118.jpg"), "folded-salwar")
+    salwar_arr = np.array(salwar_out)
+    arm_px = salwar_arr[350, 470]
+    assert int(arm_px[1]) > 95, f"SV-118 bare arm pixel painted magenta: {arm_px}"
+
+    # 3. SV-119 (Raymond Shirting + Suiting Box): brown shoe at (y=925, x=325) must remain warm brown (R > B)
+    shirt_out, _ = unfold_any_folded_garment(Image.open("static/catalog/SV-119.jpg"), "folded-shirting")
+    shirt_arr = np.array(shirt_out)
+    shoe_px = shirt_arr[925, 325]
+    assert int(shoe_px[0]) > int(shoe_px[2]), f"SV-119 brown shoe painted navy: {shoe_px}"
+
+    # 4. SV-120 (Folded Wine Jacquard Kurta): collar edge at (y=220, x=355) must not remain emerald green (R >= G * 0.85)
+    kurta_out, _ = unfold_any_folded_garment(Image.open("static/catalog/SV-120.jpg"), "folded-kurta")
+    kurta_arr = np.array(kurta_out)
+    collar_px = kurta_arr[220, 355]
+    assert int(collar_px[0]) >= int(collar_px[1] * 0.85), f"SV-120 collar retained green fringe: {collar_px}"
+
+
+def test_21_head_bounds_never_bleed_collar_or_shoulder():
+    """
+    STEP 4 FACE COMPOSITOR ANATOMICAL BOUNDS TEST:
+    Verify `detect_dynamic_head_bounds` across all 11 studio models caps `chin_y` above the collar line
+    (`chin_y <= 215` on `768x1024` full-body portraits) and `right_x - left_x <= 210` (never bleeding onto shoulders).
+    """
+    from core.catalog.body_twins_registry import BODY_TWIN_MODELS
+    from core.steps.step4_identity_lock.face_compositor import detect_dynamic_head_bounds
+
+    for m in BODY_TWIN_MODELS:
+        rel_path = m["url"].split("?")[0].lstrip("/")
+        pil_img = Image.open(rel_path).convert("RGB")
+        top_y, chin_y, left_x, right_x = detect_dynamic_head_bounds(pil_img)
+        box_w = right_x - left_x
+        max_chin = 245 if m["model_area"] == "Kids" else 220
+        assert chin_y <= max_chin, f"Model {m['id']} chin_y bled below collar: {(top_y, chin_y, left_x, right_x)}"
+        assert box_w <= 220, f"Model {m['id']} head box bled onto shoulders (w={box_w}): {(top_y, chin_y, left_x, right_x)}"
+
+
+

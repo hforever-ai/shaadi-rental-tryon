@@ -1137,6 +1137,7 @@ async def save_tryon_look(payload: dict = Body(...)):
         "framing": payload.get("framing", "HUMAN_PHOTO"),
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "notes": payload.get("notes", "Saved from AI Virtual Trial Room"),
+        "model_image": payload.get("model_image", "/static/models/model_female_4.jpg"),
         "result_image": payload.get("result_image", ""),
         "garment_image": payload.get("garment_image", ""),
     }

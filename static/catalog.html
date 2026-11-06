@@ -108,7 +108,7 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js?v=bb715798"></script>
+  <script src="/static/shaadi_common.js?v=252809d2"></script>
   <script>
     renderTopNavbar('catalog');
     renderGlobalFooter();
@@ -127,11 +127,17 @@
       const query = (document.getElementById('searchBox').value || '').trim().toLowerCase();
 
       const list = (window.SVState.catalog || []).filter((d) => {
+        const gType = (d.garment_type || '').toLowerCase();
+        const coll = (d.collection || '').toLowerCase();
+        const title = (d.title || '').toLowerCase();
+        const isKids = coll.includes('kids') || gType.includes('kids');
         const matchCat =
           activeCategory === 'ALL' ||
           (activeCategory === 'WISHLIST' && window.SVState.wishlistIds.includes(d.id)) ||
-          (activeCategory === 'Saree' && ((d.garment_type || '').toLowerCase() === 'saree' || (d.collection || '').toLowerCase().includes('saree'))) ||
-          d.gender === activeCategory ||
+          (activeCategory === 'Saree' && (gType === 'saree' || coll.includes('saree'))) ||
+          (activeCategory === 'Gowns & Indo-Western' && (d.collection === 'Gowns & Indo-Western' || gType === 'anarkali' || gType === 'gown' || title.includes('salwar') || title.includes('anarkali'))) ||
+          (activeCategory === 'Kids Festive & Wedding' && isKids) ||
+          (activeCategory === 'Groom' && d.gender === 'Groom' && !isKids) ||
           d.collection === activeCategory;
         const matchQuery =
           !query ||

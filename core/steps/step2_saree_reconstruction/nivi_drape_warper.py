@@ -136,18 +136,21 @@ def unfold_saree_to_draped_reference(
     saree_zone = (yy >= 185) & (yy <= 955) & (xx >= 210) & (xx <= 555)
 
     R, G, B = base_rgb[:, :, 0], base_rgb[:, :, 1], base_rgb[:, :, 2]
+    # Protect bare forearms, wrists, and fingers holding the pleats (where skin has G > B * 1.12 and R < G * 2.35)
+    hands_zone = (
+        ((yy >= 310) & (yy <= 435) & (xx >= 245) & (xx <= 355) & (sat < 195))
+        | ((yy >= 310) & (yy <= 415) & (xx >= 420) & (xx <= 525) & (sat < 195))
+        | ((yy >= 340) & (yy <= 515) & (xx >= 320) & (xx <= 490) & ((sat < 168) | (G > B * 1.15)))
+    )
+    necklace_zone = (yy < 245) & (xx >= 330) & (xx <= 440)
     silk_body_mask = (
         saree_zone
+        & (~hands_zone)
         & ((hue <= 10) | (hue >= 232))
         & (sat >= 135)
         & (R > G * 2.05)
         & ((R - G) > 46)
     )
-
-    hands_zone = (yy >= 335) & (yy <= 500) & (xx >= 255) & (xx <= 350) | (
-        (yy >= 335) & (yy <= 495) & (xx >= 325) & (xx <= 490) & (sat < 148)
-    )
-    necklace_zone = (yy < 245) & (xx >= 330) & (xx <= 440)
     zari_border_mask = (
         saree_zone
         & (~hands_zone)

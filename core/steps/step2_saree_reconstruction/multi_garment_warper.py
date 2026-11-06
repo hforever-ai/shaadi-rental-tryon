@@ -48,9 +48,9 @@ def unfold_salwar_material_to_reference(folded_pil: Image.Image) -> Tuple[Image.
     border_strip = comp["border_strip"]
     border_rgb = np.array(comp["border_rgb"], dtype=np.float32)
 
-    base_path = STATIC_DIR / "catalog" / "template_SV-107.jpg"
+    base_path = STATIC_DIR / "catalog" / "SV-107.jpg"
     if not base_path.exists():
-        base_path = STATIC_DIR / "catalog" / "SV-107.jpg"
+        base_path = STATIC_DIR / "catalog" / "template_SV-107.jpg"
     if not base_path.exists():
         return folded_pil.convert("RGB").resize((768, 1024)), comp
 
@@ -62,24 +62,30 @@ def unfold_salwar_material_to_reference(folded_pil: Image.Image) -> Tuple[Image.
     hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
     yy, xx = np.mgrid[0:H, 0:W]
 
-    # Marigold/Gold Anarkali dress region in SV-107 (strictly excluding face & bare hands)
-    # Note: lower saturation threshold (sat >= 42) so white-on-yellow chikankari bodice & hem are 100% included!
-    hands_exclude = (yy >= 340) & (yy <= 490) & (xx >= 255) & (xx <= 295) & (sat < 120)
+    # Marigold/Gold Anarkali dress region in SV-107 (strictly excluding face, bare chest & bare arms/hands)
+    # In SV-107.jpg, skin has hue <= 19 and sat <= 145, whereas yellow Anarkali has hue >= 21 OR sat >= 175
+    skin_arms_exclude = (
+        ((yy < 232) & (xx >= 330))
+        | ((xx >= 445) & (yy <= 545) & (sat < 185))
+        | ((yy >= 330) & (yy <= 535) & (xx >= 270) & (xx <= 328) & (hue <= 20) & (sat < 165))
+        | ((yy >= 895) & (xx >= 335) & (xx <= 435) & (hue <= 20) & (sat < 170))
+    )
     kameez_mask = (
-        (yy >= 190)
-        & (yy <= 948)
-        & (xx >= 185)
-        & (xx <= 585)
-        & (~hands_exclude)
-        & (hue >= 10)
+        (yy >= 188)
+        & (yy <= 912)
+        & (xx >= 240)
+        & (xx <= 520)
+        & (~skin_arms_exclude)
+        & (hue >= 12)
         & (hue <= 48)
-        & (sat >= 42)
+        & ((hue >= 21) | (sat >= 175))
+        & (sat >= 55)
         & (val >= 85)
     )
-    # Embroidered Gala (Neckline yoke) + Lower Daman Ghera Border
+    # Embroidered Waist Belt + Dupatta Kinari + Lower Daman Ghera Border (no boxy chest rectangle)
     gala_and_daman_mask = kameez_mask & (
-        ((yy >= 205) & (yy <= 285) & (xx >= 325) & (xx <= 450))
-        | ((yy >= 845) & (yy <= 948))
+        ((yy >= 316) & (yy <= 338) & (xx >= 340) & (xx <= 440))
+        | ((yy >= 818) & (yy <= 912))
     )
 
     body_alpha = _blur_2d(kameez_mask.astype(np.float32), radius=3.0)[:, :, None]
@@ -194,23 +200,31 @@ def unfold_mens_kurta_packet_to_reference(folded_pil: Image.Image) -> Tuple[Imag
     yy, xx = np.mgrid[0:H, 0:W]
     R, G, B = base_rgb[:, :, 0], base_rgb[:, :, 1], base_rgb[:, :, 2]
 
-    # Emerald green silk kurta region in SV-105 (y=190..690)
+    # Emerald green silk kurta + gold embroidery region in SV-105 (y=172..695)
+    # Exclude neck skin (y<212, x in 360..410, hue<22) and bare hands (y>=500, x<=315 or x>=460, hue<22)
+    skin_exclude = (
+        ((yy < 215) & (xx >= 355) & (xx <= 415) & (hue < 24))
+        | ((yy >= 498) & ((xx <= 318) | (xx >= 455)) & (hue < 24) & (R > G * 1.15))
+    )
     kurta_mask = (
-        (yy >= 190)
+        (yy >= 172)
         & (yy <= 695)
         & (xx >= 195)
         & (xx <= 570)
-        & (hue >= 95)
-        & (hue <= 155)
-        & (sat >= 90)
+        & (~skin_exclude)
+        & (hue >= 24)
+        & (hue <= 165)
+        & (sat >= 38)
     )
+    # All gold/zari embroidery pixels on collar, center placket, cuffs, and brooch (hue in 24..108 or placket strip)
     placket_and_cuff_mask = kurta_mask & (
-        ((yy >= 195) & (yy <= 435) & (xx >= 364) & (xx <= 404))
-        | ((yy >= 520) & (yy <= 585) & ((xx <= 265) | (xx >= 500)))
+        (hue <= 108)
+        | ((yy >= 172) & (yy <= 610) & (xx >= 356) & (xx <= 412) & (sat < 190))
+        | ((yy >= 465) & (yy <= 525) & ((xx <= 285) | (xx >= 485)))
     )
 
     body_alpha = _blur_2d(kurta_mask.astype(np.float32), radius=2.5)[:, :, None]
-    placket_alpha = _blur_2d(placket_and_cuff_mask.astype(np.float32), radius=2.0)[:, :, None]
+    placket_alpha = _blur_2d(placket_and_cuff_mask.astype(np.float32), radius=1.8)[:, :, None]
 
     lum = (0.299 * R + 0.587 * G + 0.114 * B) / 255.0
     ref_lum = float(np.percentile(lum[kurta_mask], 62)) if kurta_mask.any() else 0.38
@@ -223,7 +237,8 @@ def unfold_mens_kurta_packet_to_reference(folded_pil: Image.Image) -> Tuple[Imag
     shaded_body = np.clip(tiled_body[map_y, map_x] * shadow_map, 0, 255)
 
     warped_border = _warp_border_along_diagonal_and_hem(border_strip, H, W)
-    shaded_placket = np.clip((0.55 * warped_border + 0.45 * border_rgb[None, None, :]) * shadow_map, 0, 255)
+    gold_lum = np.clip(lum / 0.52, 0.55, 1.35)[:, :, None]
+    shaded_placket = np.clip((0.35 * warped_border + 0.65 * border_rgb[None, None, :]) * gold_lum, 0, 255)
 
     out_rgb = base_rgb * (1.0 - body_alpha) + shaded_body * body_alpha
     out_rgb = out_rgb * (1.0 - placket_alpha) + shaded_placket * placket_alpha
@@ -236,8 +251,8 @@ def unfold_mens_shirting_suiting_to_reference(folded_pil: Image.Image) -> Tuple[
     """
     Unfolds a Men's Shirting + Suiting 2-Piece Combo Box (e.g., Raymond Shirt & Trouser Fabric Packet)
     onto `SV-115`:
-      - `body_swatch` (Shirting fabric) -> Tailored Formal Shirt (`y=190..525`)
-      - `border_strip` (Suiting fabric) -> Tailored Dress Trouser Pant (`y=515..940`)
+      - `body_swatch` (Shirting fabric) -> Tailored Formal Shirt (`y=190..545`)
+      - `border_strip` (Suiting fabric) -> Tailored Dress Trouser Pant (`y=460..892`)
     """
     comp = extract_folded_saree_components(folded_pil)
     shirt_swatch = comp["body_swatch"]
@@ -256,25 +271,31 @@ def unfold_mens_shirting_suiting_to_reference(folded_pil: Image.Image) -> Tuple[
     yy, xx = np.mgrid[0:H, 0:W]
     R, G, B = base_rgb[:, :, 0], base_rgb[:, :, 1], base_rgb[:, :, 2]
 
-    # Sky-blue formal shirt in SV-115 (y=190..525, blue-dominant hue 125..165)
+    # Sky-blue formal shirt in SV-115 (y=190..548, bright blue val >= 115 so navy waistband is never touched)
     shirt_mask = (
         (yy >= 190)
-        & (yy <= 525)
+        & (yy <= 548)
         & (xx >= 200)
         & (xx <= 565)
         & (hue >= 120)
         & (hue <= 168)
-        & (sat >= 42)
+        & (sat >= 38)
+        & (val >= 115)
         & (B > R * 1.08)
     )
-    # Dark navy formal trouser in SV-115 (y=500..940, dark low-value wool)
+    # Dark navy formal trouser in SV-115 (y=460..892, blue-dominant B > R * 1.12, excluding right hand & brown shoes)
+    hand_exclude = (yy >= 515) & (yy <= 635) & (xx <= 306)
     pant_mask = (
-        (yy >= 500)
-        & (yy <= 940)
-        & (xx >= 245)
-        & (xx <= 520)
-        & (val <= 95)
-        & (sat >= 35)
+        (yy >= 460)
+        & (yy <= 892)
+        & (xx >= 275)
+        & (xx <= 515)
+        & (~hand_exclude)
+        & (hue >= 125)
+        & (hue <= 175)
+        & (val <= 112)
+        & (sat >= 40)
+        & (B > R * 1.12)
     )
 
     shirt_alpha = _blur_2d(shirt_mask.astype(np.float32), radius=2.5)[:, :, None]
