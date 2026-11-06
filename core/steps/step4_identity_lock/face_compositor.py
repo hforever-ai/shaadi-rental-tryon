@@ -21,58 +21,84 @@ def _blur_2d(arr: np.ndarray, radius: float = 6.0) -> np.ndarray:
 def detect_dynamic_head_bounds(orig_rgb_pil: Image.Image) -> Tuple[int, int, int, int]:
     """
     Dynamically locates `(head_top_y, chin_y, head_left_x, head_right_x)` in pixel coordinates.
-    Works for both standard studio framing (`chin_y ~ 0.192*H`) and customer smartphone photos
-    with extra wall/ceiling headroom above the head (`chin_y` up to `0.35*H`).
+    Uses dark hair crown (`Yf < 68`) to isolate the true head/hair column from warm studio
+    backdrops and stops strictly at the chin tip (`face_top_y + 1.24 * face_width` for full-body
+    shots) so original shirt/blouse collars and shoulders never bleed onto VTON garments.
     """
     W, H = orig_rgb_pil.size
-    default_chin = int(H * 0.192)
-    default_left, default_right = int(W * 0.26), int(W * 0.74)
+    default_chin = int(H * 0.178)
+    default_left, default_right = int(W * 0.38), int(W * 0.62)
 
     ycbcr = np.asarray(orig_rgb_pil.convert("YCbCr"), dtype=np.float32)
     rgb = np.asarray(orig_rgb_pil, dtype=np.float32)
 
     search_h = int(H * 0.38)
-    w1, w2 = int(W * 0.22), int(W * 0.78)
+    w1, w2 = int(W * 0.28), int(W * 0.72)
     sub_ycbcr = ycbcr[:search_h, w1:w2]
     sub_rgb = rgb[:search_h, w1:w2]
 
     Yf, Cbf, Crf = sub_ycbcr[:, :, 0], sub_ycbcr[:, :, 1], sub_ycbcr[:, :, 2]
     R, G, B = sub_rgb[:, :, 0], sub_rgb[:, :, 1], sub_rgb[:, :, 2]
 
-    skin_mask = (
-        (Yf >= 28)
-        & (Yf <= 240)
-        & (Cbf >= 72)
-        & (Cbf <= 133)
-        & (Crf >= 131)
-        & (Crf <= 184)
-        & ((Crf - Cbf) >= 14)
-        & (R > G)
+    # 1. Locate dark hair crown to constrain horizontal head span (avoids warm studio wall backdrops)
+    hair_mask = (Yf < 68) & (np.abs(R - G) < 30) & (np.abs(G - B) < 30)
+    h_rows = np.where(hair_mask.sum(axis=1) >= 6)[0]
+    if h_rows.size >= 4:
+        hair_top_y = int(h_rows[0])
+        hy, hx = np.where(hair_mask[hair_top_y : min(search_h, hair_top_y + int(H * 0.13)), :])
+        if hx.size >= 12:
+            h_xmin = w1 + int(np.percentile(hx, 2))
+            h_xmax = w1 + int(np.percentile(hx, 98))
+        else:
+            h_xmin, h_xmax = int(W * 0.34), int(W * 0.66)
+    else:
+        hair_top_y = 0
+        h_xmin, h_xmax = w1, w2
+
+    # 2. Detect facial skin strictly inside the hair-anchored head box
+    skin_full = (
+        (ycbcr[:search_h, :, 0] >= 28)
+        & (ycbcr[:search_h, :, 0] <= 240)
+        & (ycbcr[:search_h, :, 1] >= 72)
+        & (ycbcr[:search_h, :, 1] <= 133)
+        & (ycbcr[:search_h, :, 2] >= 131)
+        & (ycbcr[:search_h, :, 2] <= 184)
+        & ((ycbcr[:search_h, :, 2] - ycbcr[:search_h, :, 1]) >= 14)
+        & (rgb[:search_h, :, 0] > rgb[:search_h, :, 1])
     )
+    box_y1 = hair_top_y
+    box_y2 = min(search_h, hair_top_y + int(H * 0.165)) if hair_top_y > 0 else search_h
+    skin_box = skin_full[box_y1:box_y2, h_xmin:h_xmax]
 
-    row_counts = skin_mask.sum(axis=1)
-    min_row_px = max(6, int((w2 - w1) * 0.06))
-    valid_rows = np.where(row_counts >= min_row_px)[0]
-    if valid_rows.size < 8:
+    row_counts = skin_box.sum(axis=1)
+    valid_rows = np.where(row_counts >= 5)[0]
+    if valid_rows.size < 6:
         return 0, default_chin, default_left, default_right
 
-    face_top_y = int(valid_rows[0])
-    # A human face from forehead to chin spans at most ~14.5% of full portrait height
-    max_chin_search_y = min(search_h, face_top_y + int(H * 0.145))
-    face_band = skin_mask[face_top_y:max_chin_search_y, :]
+    face_top_y = box_y1 + int(valid_rows[0])
+    max_chin_search_y = min(search_h, face_top_y + int(H * 0.135))
+    face_band = skin_full[face_top_y:max_chin_search_y, h_xmin:h_xmax]
     ys, xs = np.where(face_band)
-    if ys.size < 20:
+    if ys.size < 16:
         return 0, default_chin, default_left, default_right
 
-    chin_y = face_top_y + int(np.percentile(ys, 96)) + int(H * 0.008)
-    chin_y = int(np.clip(chin_y, int(H * 0.185), int(H * 0.355)))
+    face_xmin = h_xmin + int(np.percentile(xs, 3))
+    face_xmax = h_xmin + int(np.percentile(xs, 97))
+    face_w = max(32, face_xmax - face_xmin)
 
-    # Horizontal bounds padded generously for hair/ears
-    face_xmin = w1 + int(np.percentile(xs, 4))
-    face_xmax = w1 + int(np.percentile(xs, 96))
-    pad_x = int(W * 0.075)
-    head_left_x = int(np.clip(face_xmin - pad_x, int(W * 0.18), int(W * 0.32)))
-    head_right_x = int(np.clip(face_xmax + pad_x, int(W * 0.68), int(W * 0.82)))
+    # Anatomical chin limit: prevents neck/chest skin from pulling chin_y down onto the collar!
+    skin_chin_y = face_top_y + int(np.percentile(ys, 95)) + int(H * 0.004)
+    anatomical_chin_y = face_top_y + int(face_w * 1.24)
+    if face_w <= int(W * 0.145):
+        chin_y = min(skin_chin_y, anatomical_chin_y)
+    else:
+        chin_y = skin_chin_y
+    chin_y = int(np.clip(chin_y, int(H * 0.148), int(H * 0.345)))
+
+    # Tight horizontal bounds around hair + ears (never reaching left/right shoulders!)
+    pad_x = int(W * 0.022)
+    head_left_x = int(np.clip(min(h_xmin, face_xmin) - pad_x, int(W * 0.26), int(W * 0.44)))
+    head_right_x = int(np.clip(max(h_xmax, face_xmax) + pad_x, int(W * 0.56), int(W * 0.74)))
 
     return 0, chin_y, head_left_x, head_right_x
 

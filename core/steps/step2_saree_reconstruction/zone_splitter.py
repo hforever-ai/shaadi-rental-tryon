@@ -87,11 +87,11 @@ def extract_folded_saree_components(folded_pil: Image.Image) -> Dict[str, Any]:
         border_strip = np.rot90(border_strip)
 
     if best_side == "bottom":
-        body_swatch = saree_crop[int(ch * 0.06) : int(ch * 0.46), int(cw * 0.08) : int(cw * 0.88), :]
-        pallu_panel = saree_crop[int(ch * 0.56) :, int(cw * 0.50) :, :]
+        body_swatch = saree_crop[int(ch * 0.08) : int(ch * 0.52), int(cw * 0.08) : int(cw * 0.88), :]
+        pallu_panel = saree_crop[int(ch * 0.36) : int(ch * 0.76), int(cw * 0.48) : int(cw * 0.94), :]
     elif best_side == "top":
-        body_swatch = saree_crop[int(ch * 0.52) : int(ch * 0.92), int(cw * 0.08) : int(cw * 0.88), :]
-        pallu_panel = saree_crop[: int(ch * 0.44), int(cw * 0.50) :, :]
+        body_swatch = saree_crop[int(ch * 0.48) : int(ch * 0.92), int(cw * 0.08) : int(cw * 0.88), :]
+        pallu_panel = saree_crop[int(ch * 0.24) : int(ch * 0.64), int(cw * 0.48) : int(cw * 0.94), :]
     elif best_side == "right":
         body_swatch = saree_crop[int(ch * 0.08) : int(ch * 0.55), int(cw * 0.06) : int(cw * 0.72), :]
         pallu_panel = border_strip

@@ -197,7 +197,7 @@ def unfold_saree_to_draped_reference(
         zari_border_mask = zari_border_mask | bengali_upper_border
 
     body_alpha = _blur_2d(silk_body_mask.astype(np.float32), radius=2.5)[:, :, None]
-    pallu_alpha = _blur_2d(pallu_aanchal_mask.astype(np.float32), radius=4.5)[:, :, None]
+    pallu_alpha = _blur_2d(pallu_aanchal_mask.astype(np.float32), radius=6.5)[:, :, None]
     blouse_alpha = _blur_2d(blouse_mask.astype(np.float32), radius=3.0)[:, :, None]
     kinari_alpha = _blur_2d(sleeve_kinari_mask.astype(np.float32), radius=2.0)[:, :, None]
     border_alpha = _blur_2d(zari_border_mask.astype(np.float32), radius=2.5)[:, :, None]
@@ -221,7 +221,7 @@ def unfold_saree_to_draped_reference(
 
     # Step B: Dedicated `pallu_panel` Warped onto Shoulder Aanchal
     warped_pallu_tex = _warp_pallu_onto_shoulder_aanchal(pallu_panel, H, W)
-    shaded_pallu = np.clip((0.72 * warped_pallu_tex + 0.28 * warped_body) * shadow_map, 0, 255)
+    shaded_pallu = np.clip((0.48 * warped_pallu_tex + 0.52 * warped_body) * shadow_map, 0, 255)
 
     # Step C: Contrast Border-Matched Designer Blouse + Gold Zari Sleeve Cuff Kinari
     # Rich royal brocade blouse: deepened body silk woven with 38% Zari border sheen

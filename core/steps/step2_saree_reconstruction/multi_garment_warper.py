@@ -63,22 +63,23 @@ def unfold_salwar_material_to_reference(folded_pil: Image.Image) -> Tuple[Image.
     yy, xx = np.mgrid[0:H, 0:W]
 
     # Marigold/Gold Anarkali dress region in SV-107 (strictly excluding face & bare hands)
-    hands_exclude = (yy >= 340) & (yy <= 490) & (xx >= 260) & (xx <= 500) & (sat < 145)
+    # Note: lower saturation threshold (sat >= 42) so white-on-yellow chikankari bodice & hem are 100% included!
+    hands_exclude = (yy >= 340) & (yy <= 490) & (xx >= 255) & (xx <= 295) & (sat < 120)
     kameez_mask = (
-        (yy >= 205)
-        & (yy <= 945)
+        (yy >= 190)
+        & (yy <= 948)
         & (xx >= 185)
         & (xx <= 585)
         & (~hands_exclude)
-        & (hue >= 14)
-        & (hue <= 42)
-        & (sat >= 110)
-        & (val >= 90)
+        & (hue >= 10)
+        & (hue <= 48)
+        & (sat >= 42)
+        & (val >= 85)
     )
     # Embroidered Gala (Neckline yoke) + Lower Daman Ghera Border
     gala_and_daman_mask = kameez_mask & (
-        ((yy >= 210) & (yy <= 315) & (xx >= 315) & (xx <= 455))
-        | ((yy >= 815) & (yy <= 945))
+        ((yy >= 205) & (yy <= 285) & (xx >= 325) & (xx <= 450))
+        | ((yy >= 845) & (yy <= 948))
     )
 
     body_alpha = _blur_2d(kameez_mask.astype(np.float32), radius=3.0)[:, :, None]
