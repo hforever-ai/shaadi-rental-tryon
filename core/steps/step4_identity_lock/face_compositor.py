@@ -40,8 +40,8 @@ def detect_dynamic_head_bounds(orig_rgb_pil: Image.Image) -> Tuple[int, int, int
     Yf, Cbf, Crf = sub_ycbcr[:, :, 0], sub_ycbcr[:, :, 1], sub_ycbcr[:, :, 2]
     R, G, B = sub_rgb[:, :, 0], sub_rgb[:, :, 1], sub_rgb[:, :, 2]
 
-    # 1. Locate dark hair crown to constrain horizontal head span (avoids warm studio wall backdrops)
-    hair_mask = (Yf < 68) & (np.abs(R - G) < 30) & (np.abs(G - B) < 30)
+    # 1. Locate dark hair crown to constrain horizontal head span (excludes skin where Cr - Cb >= 12)
+    hair_mask = (Yf < 68) & (np.abs(R - G) < 30) & (np.abs(G - B) < 30) & ((Crf - Cbf) < 12)
     h_rows = np.where(hair_mask.sum(axis=1) >= 6)[0]
     if h_rows.size >= 4:
         hair_top_y = int(h_rows[0])
@@ -55,15 +55,15 @@ def detect_dynamic_head_bounds(orig_rgb_pil: Image.Image) -> Tuple[int, int, int
         hair_top_y = 0
         h_xmin, h_xmax = w1, w2
 
-    # 2. Detect facial skin strictly inside the hair-anchored head box
+    # 2. Detect facial skin strictly inside the hair-anchored head box (calibrated for Fitzpatrick II-VI Indian skin tones)
     skin_full = (
-        (ycbcr[:search_h, :, 0] >= 28)
-        & (ycbcr[:search_h, :, 0] <= 240)
-        & (ycbcr[:search_h, :, 1] >= 72)
-        & (ycbcr[:search_h, :, 1] <= 133)
-        & (ycbcr[:search_h, :, 2] >= 131)
-        & (ycbcr[:search_h, :, 2] <= 184)
-        & ((ycbcr[:search_h, :, 2] - ycbcr[:search_h, :, 1]) >= 14)
+        (ycbcr[:search_h, :, 0] >= 24)
+        & (ycbcr[:search_h, :, 0] <= 242)
+        & (ycbcr[:search_h, :, 1] >= 68)
+        & (ycbcr[:search_h, :, 1] <= 138)
+        & (ycbcr[:search_h, :, 2] >= 126)
+        & (ycbcr[:search_h, :, 2] <= 188)
+        & ((ycbcr[:search_h, :, 2] - ycbcr[:search_h, :, 1]) >= 8)
         & (rgb[:search_h, :, 0] > rgb[:search_h, :, 1])
     )
     box_y1 = hair_top_y
@@ -124,16 +124,28 @@ def preserve_person_identity(orig_person_pil: Image.Image, vton_result_pil: Imag
         orig_arr = np.array(orig_resized).astype(np.float32)
         vton_arr = np.array(vton_result_pil.convert("RGB")).astype(np.float32)
 
-        _, chin_y, head_left_x, head_right_x = detect_dynamic_head_bounds(orig_resized)
+        head_top_y, chin_y, head_left_x, head_right_x = detect_dynamic_head_bounds(orig_resized)
 
-        # Verify structural alignment in the upper background/head zone
-        head_patch_diff = float(np.abs(orig_arr[:chin_y, :, :] - vton_arr[:chin_y, :, :]).mean())
-        if head_patch_diff > 40.0:
+        # Verify structural alignment in the head zone (instead of full backdrop width)
+        head_roi_orig = orig_arr[head_top_y:chin_y, head_left_x:head_right_x, :]
+        head_roi_vton = vton_arr[head_top_y:chin_y, head_left_x:head_right_x, :]
+        head_patch_diff = float(np.abs(head_roi_orig - head_roi_vton).mean()) if head_roi_orig.size > 0 else 999.0
+        if head_patch_diff > 85.0:
             return vton_result_pil
 
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-        head_mask = (yy < float(chin_y)) & (xx > float(head_left_x)) & (xx < float(head_right_x))
-        alpha = _blur_2d(head_mask.astype(np.float32), radius=6.0)[:, :, None]
+        if head_patch_diff <= 42.0:
+            head_mask = (yy < float(chin_y)) & (xx > float(head_left_x)) & (xx < float(head_right_x))
+        else:
+            # Backdrop shifted moderately: use a tight elliptical head+hair contour so background corners are not pasted
+            cx = 0.5 * (head_left_x + head_right_x)
+            cy = 0.5 * (head_top_y + chin_y)
+            rx = max(20.0, 0.48 * (head_right_x - head_left_x))
+            ry = max(24.0, 0.52 * (chin_y - head_top_y))
+            head_mask = (((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1.0) & (yy < float(chin_y))
+
+        feather_r = float(np.clip((head_right_x - head_left_x) * 0.035, 3.5, 6.5))
+        alpha = _blur_2d(head_mask.astype(np.float32), radius=feather_r)[:, :, None]
 
         locked = vton_arr * (1.0 - alpha) + orig_arr * alpha
         return Image.fromarray(np.clip(locked, 0, 255).astype(np.uint8))

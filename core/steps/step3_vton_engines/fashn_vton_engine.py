@@ -7,18 +7,30 @@ using maskless pixel-space garment conditioning.
 
 import os
 import tempfile
+import threading
 from typing import Dict, Any, List, Tuple
 from PIL import Image
 
 _HF_SPACE_CLIENTS: Dict[str, Any] = {}
+_HF_LOCK = threading.RLock()
 
 
 def get_hf_space_client(space_id: str):
-    if space_id not in _HF_SPACE_CLIENTS:
-        from gradio_client import Client
-        hf_tok = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_TOKEN") or "").strip() or None
-        _HF_SPACE_CLIENTS[space_id] = Client(space_id, token=hf_tok)
-    return _HF_SPACE_CLIENTS[space_id]
+    with _HF_LOCK:
+        if space_id not in _HF_SPACE_CLIENTS:
+            from gradio_client import Client
+            hf_tok = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_TOKEN") or "").strip() or None
+            _HF_SPACE_CLIENTS[space_id] = Client(space_id, token=hf_tok)
+        return _HF_SPACE_CLIENTS[space_id]
+
+
+def cleanup_temp_files(*paths: str) -> None:
+    for p in paths:
+        if p:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
 
 
 def prepare_temp_pair(images_list: List[Image.Image]) -> Tuple[str, str]:
@@ -43,7 +55,8 @@ def extract_gradio_image(res_obj: Any) -> Image.Image:
     out_path = res_obj[0] if isinstance(res_obj, (list, tuple)) else res_obj
     if isinstance(out_path, dict) and "path" in out_path:
         out_path = out_path["path"]
-    return Image.open(out_path).convert("RGB")
+    with Image.open(out_path) as im:
+        return im.convert("RGB").copy()
 
 
 def run_fashn_vton_15(
@@ -56,15 +69,18 @@ def run_fashn_vton_15(
 ) -> Tuple[List[Image.Image], str]:
     from gradio_client import handle_file
     pf_name, gf_name = prepare_temp_pair(images_list)
-    hf_client = get_hf_space_client("fashn-ai/fashn-vton-1.5")
-    hf_res = hf_client.predict(
-        person_image=handle_file(pf_name),
-        garment_image=handle_file(gf_name),
-        category=effective_category,
-        garment_photo_type=garment_photo_type or "model",
-        num_timesteps=steps or 16,
-        guidance_scale=guidance or 1.5,
-        seed=seed or 42,
-        api_name="/try_on",
-    )
-    return [extract_gradio_image(hf_res)], "ShaadiVastra Couture AI v3 (16-Bit Ultra HD)"
+    try:
+        hf_client = get_hf_space_client("fashn-ai/fashn-vton-1.5")
+        hf_res = hf_client.predict(
+            person_image=handle_file(pf_name),
+            garment_image=handle_file(gf_name),
+            category=effective_category,
+            garment_photo_type=garment_photo_type or "model",
+            num_timesteps=steps or 16,
+            guidance_scale=guidance or 1.5,
+            seed=seed or 42,
+            api_name="/try_on",
+        )
+        return [extract_gradio_image(hf_res)], "ShaadiVastra Couture AI v3 (16-Bit Ultra HD)"
+    finally:
+        cleanup_temp_files(pf_name, gf_name)

@@ -11,7 +11,7 @@ import json
 import tempfile
 from typing import List, Optional, Tuple
 from PIL import Image
-from .fashn_vton_engine import get_hf_space_client, extract_gradio_image
+from .fashn_vton_engine import get_hf_space_client, extract_gradio_image, cleanup_temp_files
 
 
 def build_kiosk_prompt(kiosk_style: Optional[str] = None, custom_prompt: Optional[str] = None) -> str:
@@ -74,15 +74,18 @@ def run_flux_kontext(
     pf = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
     p_img.save(pf.name, format="JPEG", quality=88)
     pf.close()
-    flux_client = get_hf_space_client("black-forest-labs/FLUX.1-Kontext-Dev")
-    edit_prompt = build_kiosk_prompt(kiosk_style, custom_prompt)
-    flux_res = flux_client.predict(
-        input_image=handle_file(pf.name),
-        prompt=edit_prompt,
-        seed=seed or 42,
-        randomize_seed=False,
-        guidance_scale=2.5,
-        steps=steps or 20,
-        api_name="/infer",
-    )
-    return [extract_gradio_image(flux_res)], "ShaadiVastra Bespoke Tailoring Engine (16-Bit HD)"
+    try:
+        flux_client = get_hf_space_client("black-forest-labs/FLUX.1-Kontext-Dev")
+        edit_prompt = build_kiosk_prompt(kiosk_style, custom_prompt)
+        flux_res = flux_client.predict(
+            input_image=handle_file(pf.name),
+            prompt=edit_prompt,
+            seed=seed or 42,
+            randomize_seed=False,
+            guidance_scale=2.5,
+            steps=steps or 20,
+            api_name="/infer",
+        )
+        return [extract_gradio_image(flux_res)], "ShaadiVastra Bespoke Tailoring Engine (16-Bit HD)"
+    finally:
+        cleanup_temp_files(pf.name)

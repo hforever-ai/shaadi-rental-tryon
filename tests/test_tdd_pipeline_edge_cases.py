@@ -563,4 +563,67 @@ def test_21_head_bounds_never_bleed_collar_or_shoulder():
         assert box_w <= 220, f"Model {m['id']} head box bled onto shoulders (w={box_w}): {(top_y, chin_y, left_x, right_x)}"
 
 
+def test_22_p0_security_concurrency_and_elliptical_identity_lock(tmp_path):
+    """
+    DUAL-MODEL ARCHITECTURE REVIEW (PRO + DEEPSEEK) P0 REGRESSION SUITE:
+    1. Path traversal via sibling prefix (`/static_evil/foo.jpg`) is blocked with HTTP 400.
+    2. `_atomic_write_json` & `_atomic_read_json` never corrupt under 10 concurrent threads.
+    3. `prepare_temp_pair` + `cleanup_temp_files` leaves zero orphaned `/tmp` files.
+    4. `preserve_person_identity` locks the face via elliptical contour even when backdrop shifts by +50 L1 units.
+    """
+    import os
+    import threading
+    from fastapi.testclient import TestClient
+    from api_server import app, _atomic_read_json, _atomic_write_json
+    from core.steps.step3_vton_engines.fashn_vton_engine import prepare_temp_pair, cleanup_temp_files
+
+    client = TestClient(app)
+
+    # 1. Sibling path traversal check (`/static_evil/hack.jpg` must return 400)
+    resp = client.post(
+        "/api/v1/virtual-tryon",
+        data={
+            "preset_model_path": "/static_evil/hack.jpg",
+            "preset_design_id": "SV-102",
+            "provider": "antigravity-nano-banana",
+        },
+    )
+    assert resp.status_code == 400
+
+    # 2. Thread-safe atomic JSON writes under 10 concurrent threads
+    shared_json = tmp_path / "concurrent_state.json"
+    _atomic_write_json(shared_json, {"count": 0})
+
+    def _worker(idx: int):
+        data = _atomic_read_json(shared_json, {})
+        data[f"k_{idx}"] = idx
+        _atomic_write_json(shared_json, data)
+
+    threads = [threading.Thread(target=_worker, args=(i,)) for i in range(10)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    final_data = _atomic_read_json(shared_json, {})
+    assert isinstance(final_data, dict) and "count" in final_data
+
+    # 3. Temp file cleanup leaves zero orphaned files
+    p1 = Image.open("static/models/model_female_1.jpg").convert("RGB")
+    p2 = Image.open("static/catalog/SV-102.jpg").convert("RGB")
+    f1, f2 = prepare_temp_pair([p1, p2])
+    assert os.path.exists(f1) and os.path.exists(f2)
+    cleanup_temp_files(f1, f2)
+    assert not os.path.exists(f1) and not os.path.exists(f2)
+
+    # 4. Step 4 identity lock still restores face center when VTON shifts lighting/backdrop by +50 L1 units
+    orig_arr = np.array(p1, dtype=np.float32)
+    shifted_vton = Image.fromarray(np.clip(orig_arr + 52.0, 0, 255).astype(np.uint8))
+    locked_pil = preserve_person_identity(p1, shifted_vton)
+    locked_arr = np.array(locked_pil, dtype=np.float32)
+    # Center of face (y=130, x=384) must match original face within 5 L1 units (not +52 shifted!)
+    face_center_diff = float(np.abs(locked_arr[130, 384] - orig_arr[130, 384]).mean())
+    assert face_center_diff < 5.0, f"Elliptical identity lock failed under lighting shift: diff={face_center_diff}"
+
+
+
 

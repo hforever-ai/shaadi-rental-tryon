@@ -50,6 +50,41 @@ from core.pipeline_orchestrator import (
 )
 
 import asyncio
+import tempfile
+import threading
+
+# Hard ceiling against decompression bombs & oversized uploads
+Image.MAX_IMAGE_PIXELS = 40_000_000
+MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+_FILE_LOCK = threading.RLock()
+
+
+def _atomic_read_json(path: Path, default_data):
+    with _FILE_LOCK:
+        if path.exists():
+            try:
+                return json.loads(path.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        return default_data
+
+
+def _atomic_write_json(path: Path, data) -> None:
+    with _FILE_LOCK:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(data, indent=2)
+        fd, tmp_path = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(payload)
+            os.replace(tmp_path, path)
+        except Exception:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
+
 
 # Singleton HuggingFace Gradio Client Pool & VTON result cache for fast repeat lookups
 _HF_CLIENTS = {}
@@ -68,11 +103,10 @@ _COLAB_WORKER = {
 }
 
 def _load_colab_state():
-    if _COLAB_STATE_FILE.exists():
-        try:
-            _COLAB_WORKER.update(json.loads(_COLAB_STATE_FILE.read_text()))
-        except Exception:
-            pass
+    data = _atomic_read_json(_COLAB_STATE_FILE, None)
+    if isinstance(data, dict):
+        with _FILE_LOCK:
+            _COLAB_WORKER.update(data)
 
 
 _load_colab_state()
@@ -80,8 +114,8 @@ _load_colab_state()
 
 def _save_colab_state():
     try:
-        _COLAB_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        _COLAB_STATE_FILE.write_text(json.dumps(_COLAB_WORKER, indent=2))
+        with _FILE_LOCK:
+            _atomic_write_json(_COLAB_STATE_FILE, dict(_COLAB_WORKER))
     except Exception:
         pass
 
@@ -435,26 +469,32 @@ async def virtual_tryon(
         # Resolve model image (either uploaded file or local studio model path)
         if model_image and getattr(model_image, "filename", ""):
             model_image_bytes = await model_image.read()
+            if len(model_image_bytes) > MAX_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="Uploaded model photo exceeds 15MB limit")
             model_pil = Image.open(io.BytesIO(model_image_bytes))
         elif preset_model_path:
             safe_rel = preset_model_path.split("?")[0].lstrip("/")
-            local_model_file = (Path(__file__).parent / safe_rel).resolve()
-            if not local_model_file.exists() or not str(local_model_file).startswith(str(STATIC_DIR.resolve())):
+            candidate = Path(__file__).parent / safe_rel
+            if candidate.is_symlink():
+                raise HTTPException(status_code=400, detail="Invalid preset studio model path")
+            local_model_file = candidate.resolve()
+            static_root = STATIC_DIR.resolve()
+            if not local_model_file.exists() or not local_model_file.is_relative_to(static_root):
                 raise HTTPException(status_code=400, detail="Invalid preset studio model path")
             model_pil = Image.open(local_model_file)
         else:
             raise HTTPException(status_code=400, detail="Model image or studio preset is required")
 
-        # 1. PRE-FLIGHT GUARDRAIL: Reject bogus, document, screenshot, or non-human photos
-        customer_check = validate_customer_photo(model_pil)
+        # 1. PRE-FLIGHT GUARDRAIL: Reject bogus, document, screenshot, or non-human photos (offloaded to thread)
+        customer_check = await asyncio.to_thread(validate_customer_photo, model_pil)
         if not customer_check.get("valid", False):
             raise HTTPException(
                 status_code=400,
                 detail=customer_check.get("reason", "Invalid customer photo uploaded.")
             )
         detected_framing = customer_check.get("framing", "WAIST_UP")
-        model_pil, effective_category = prepare_selfie_for_tryon(
-            model_pil, detected_framing, category or "one-pieces"
+        model_pil, effective_category = await asyncio.to_thread(
+            prepare_selfie_for_tryon, model_pil, detected_framing, category or "one-pieces"
         )
     
         # Calculate aspect ratio and resolution from model image
@@ -485,8 +525,12 @@ async def virtual_tryon(
         if garment_images and len(garment_images) > 0 and getattr(garment_images[0], "filename", ""):
             for garment_file in garment_images:
                 garment_bytes = await garment_file.read()
-                garment_pil = normalize_exif_orientation(Image.open(io.BytesIO(garment_bytes))).convert("RGB")
-                garment_check = validate_garment_photo(garment_pil)
+                if len(garment_bytes) > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="Uploaded garment photo exceeds 15MB limit")
+                garment_pil = await asyncio.to_thread(
+                    lambda b=garment_bytes: normalize_exif_orientation(Image.open(io.BytesIO(b))).convert("RGB")
+                )
+                garment_check = await asyncio.to_thread(validate_garment_photo, garment_pil)
                 if not garment_check.get("valid", False):
                     raise HTTPException(
                         status_code=400,
@@ -497,8 +541,8 @@ async def virtual_tryon(
                 images_list.append(garment_pil)
         elif preset_design_id:
             clean_id = Path(preset_design_id.strip()).name
-            local_garment_file = STATIC_DIR / "catalog" / f"{clean_id}.jpg"
-            if not local_garment_file.exists():
+            local_garment_file = (STATIC_DIR / "catalog" / f"{clean_id}.jpg").resolve()
+            if not local_garment_file.exists() or not local_garment_file.is_relative_to(STATIC_DIR.resolve()):
                 raise HTTPException(status_code=400, detail=f"Catalog design '{clean_id}' not found on server")
             garment_pil = Image.open(local_garment_file).convert("RGB")
             images_list.append(garment_pil)
@@ -507,39 +551,38 @@ async def virtual_tryon(
 
         # Compute collision-free VTON cache key BEFORE Step 2 saree unfolding
         raw_garment_for_key = images_list[1] if len(images_list) > 1 else None
-        cache_key = compute_tryon_cache_key(
-            person_img=images_list[0],
-            garment_img=raw_garment_for_key,
-            provider=provider,
-            category=effective_category,
-            garment_photo_type=garment_photo_type or "model",
-            drape_style=drape_style,
-            backdrop=backdrop,
-            accessories=accessories,
-            kiosk_style=kiosk_style,
-            prompt=prompt,
-            seed=seed,
+        cache_key = await asyncio.to_thread(
+            compute_tryon_cache_key,
+            images_list[0],
+            raw_garment_for_key,
+            provider,
+            effective_category,
+            garment_photo_type or "model",
+            drape_style,
+            backdrop,
+            accessories,
+            kiosk_style,
+            prompt,
+            seed,
         )
 
         # Step 2 (`core.steps.step2_saree_reconstruction`):
         # Automatically unfolds & curve-warps folded/unopened sarees into a 3D cylindrical 7-pleat Nivi drape reference
-        images_list, garment_photo_type, effective_category, _ = run_step2_if_folded_saree(
-            images_list=images_list,
-            garment_photo_type=garment_photo_type,
-            preset_design_id=preset_design_id,
-            effective_category=effective_category,
-            drape_style=drape_style,
+        images_list, garment_photo_type, effective_category, _ = await asyncio.to_thread(
+            run_step2_if_folded_saree,
+            images_list,
+            garment_photo_type,
+            preset_design_id,
+            effective_category,
+            drape_style,
         )
 
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
         # Check fast VTON result cache first (< 10ms instant response on repeat model + garment pair)
-        vton_cache = {}
-        if _VTON_CACHE_FILE.exists():
-            try:
-                vton_cache = json.loads(_VTON_CACHE_FILE.read_text())
-            except Exception:
-                vton_cache = {}
+        vton_cache = _atomic_read_json(_VTON_CACHE_FILE, {})
+        if not isinstance(vton_cache, dict):
+            vton_cache = {}
         cached_file = vton_cache.get(cache_key)
         if cached_file and (OUTPUT_DIR / cached_file).exists():
             cached_path = OUTPUT_DIR / cached_file
@@ -623,16 +666,17 @@ async def virtual_tryon(
             "nano-banana",
             "nano-banana-pro",
         ) or (kiosk_style and len(images_list) < 2):
-            locked_img, engine_used_label = run_step3_and_step4_vton(
-                provider=provider,
-                images_list=images_list,
-                effective_category=effective_category,
-                garment_photo_type=garment_photo_type or "model",
-                kiosk_style=kiosk_style,
-                prompt=prompt,
-                steps=steps,
-                guidance=guidance,
-                seed=seed,
+            locked_img, engine_used_label = await asyncio.to_thread(
+                run_step3_and_step4_vton,
+                provider,
+                images_list,
+                effective_category,
+                garment_photo_type or "model",
+                kiosk_style,
+                prompt,
+                steps,
+                guidance,
+                seed,
             )
             result_images = [locked_img]
         elif provider == "fashn-vton-1.5-local":
@@ -751,7 +795,7 @@ async def virtual_tryon(
         try:
             if result_image.mode != 'RGB':
                 result_image = result_image.convert('RGB')
-            result_image = preserve_person_identity(images_list[0], result_image)
+            result_image = await asyncio.to_thread(preserve_person_identity, images_list[0], result_image)
         
             img_buffer = io.BytesIO()
             result_image.save(img_buffer, format='JPEG', quality=88, optimize=True, progressive=True)
@@ -759,10 +803,14 @@ async def virtual_tryon(
             filepath.write_bytes(jpg_bytes)
             img_base64 = base64.b64encode(jpg_bytes).decode('utf-8')
 
-            # Record in VTON cache for instant repeat loads
+            # Record in VTON cache for instant repeat loads (thread-safe read-modify-write)
             try:
-                vton_cache[cache_key] = filename
-                _VTON_CACHE_FILE.write_text(json.dumps(vton_cache, indent=2))
+                with _FILE_LOCK:
+                    latest_cache = _atomic_read_json(_VTON_CACHE_FILE, {})
+                    if not isinstance(latest_cache, dict):
+                        latest_cache = {}
+                    latest_cache[cache_key] = filename
+                    _atomic_write_json(_VTON_CACHE_FILE, latest_cache)
             except Exception:
                 pass
         
@@ -987,19 +1035,18 @@ BOOKINGS_FILE = Path("outputs/bookings.json")
 
 
 def _load_json_file(path: Path, default_data):
-    if path.exists():
-        try:
-            return json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(default_data, indent=2), encoding="utf-8")
-    return default_data
+    with _FILE_LOCK:
+        if path.exists():
+            try:
+                return json.loads(path.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        _atomic_write_json(path, default_data)
+        return default_data
 
 
 def _save_json_file(path: Path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    _atomic_write_json(path, data)
 
 
 # Seed defaults if files do not exist yet (using professional editorial fashion models only)
