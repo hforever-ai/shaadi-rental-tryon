@@ -47,7 +47,58 @@ function renderTopNavbar(activePage) {
         </a>
       </div>
     </header>
+    <style>
+      .sv-mobile-bottom-nav { display: none; }
+      @media (max-width: 767px) {
+        input, select, textarea { font-size: max(16px, 1rem) !important; }
+        body { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+        .sv-mobile-bottom-nav {
+          display: flex;
+          position: fixed;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          z-index: 999;
+          background: rgba(250, 247, 240, 0.96);
+          backdrop-filter: blur(12px);
+          border-top: 1px solid rgba(31, 30, 27, 0.12);
+          padding-bottom: env(safe-area-inset-bottom, 0px);
+          justify-content: space-around;
+          align-items: center;
+        }
+        .sv-mobile-bottom-nav a {
+          min-height: 52px;
+          min-width: 56px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          font-size: 0.72rem;
+          font-weight: 600;
+          color: #57534E;
+          text-decoration: none;
+          padding: 6px 8px;
+        }
+        .sv-mobile-bottom-nav a.active { color: #9A3412; font-weight: 700; }
+      }
+    </style>
+    <nav class="sv-mobile-bottom-nav" aria-label="Mobile Bottom Navigation">
+      <a href="/" class="${activePage === 'home' ? 'active' : ''}"><span>Home</span></a>
+      <a href="/catalog" class="${activePage === 'catalog' ? 'active' : ''}"><span>Catalog</span></a>
+      <a href="/studio" class="${activePage === 'studio' ? 'active' : ''}"><span>Try-On</span></a>
+      <a href="/demos" class="${activePage === 'demos' ? 'active' : ''}"><span>Demos</span></a>
+      <a href="/wardrobe" class="${activePage === 'wardrobe' ? 'active' : ''}"><span>Wardrobe</span></a>
+    </nav>
   `;
+  if (!document.querySelector('link[rel="manifest"]')) {
+    const mf = document.createElement('link');
+    mf.rel = 'manifest';
+    mf.href = '/manifest.webmanifest';
+    document.head.appendChild(mf);
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
 }
 
 function renderGlobalFooter() {

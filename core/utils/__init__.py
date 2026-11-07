@@ -1,0 +1,43 @@
+"""Canonical Core Utilities Package (`universal-engineering-standard` Layer 0)."""
+
+from core.utils.core_utils import (
+    AppBaseError,
+    BaseDto,
+    CollectionUtils,
+    CryptoUtils,
+    ErrorCode,
+    FileAtomicUtils,
+    GLOBAL_TELEMETRY,
+    HealthProbeResultDto,
+    HealthStatus,
+    IndicTextUtils,
+    MoneyUtils,
+    NumpyMathUtils,
+    PaginationUtils,
+    PiiRedactor,
+    StringUtils,
+    TelemetryCollector,
+    TimeUtils,
+    ValidationUtils,
+)
+
+__all__ = [
+    "AppBaseError",
+    "BaseDto",
+    "CollectionUtils",
+    "CryptoUtils",
+    "ErrorCode",
+    "FileAtomicUtils",
+    "GLOBAL_TELEMETRY",
+    "HealthProbeResultDto",
+    "HealthStatus",
+    "IndicTextUtils",
+    "MoneyUtils",
+    "NumpyMathUtils",
+    "PaginationUtils",
+    "PiiRedactor",
+    "StringUtils",
+    "TelemetryCollector",
+    "TimeUtils",
+    "ValidationUtils",
+]

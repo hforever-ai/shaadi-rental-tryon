@@ -49,6 +49,7 @@ from core.pipeline_orchestrator import (
     run_step2_if_folded_saree,
     run_step3_and_step4_vton,
 )
+from core.modules.tryon.tryon_router import tryon_enterprise_router
 
 import asyncio
 import hashlib
@@ -281,6 +282,7 @@ app = FastAPI(
     description="Virtual try-on API using multiple model providers (Nano Banana, FLUX 2 Pro, FLUX 2 Flex)",
     version="1.0.0"
 )
+app.include_router(tryon_enterprise_router)
 
 # CORS middleware to allow requests from Next.js frontend
 app.add_middleware(
