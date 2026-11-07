@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from pathlib import Path
 from typing import Any
@@ -47,13 +48,7 @@ class TryOnRepository:
         return list(BODY_TWIN_MODELS)
 
     def is_outputs_writable(self) -> bool:
-        probe_path = self._outputs_dir / ".health_probe.tmp"
-        try:
-            FileAtomicUtils.write_text_atomic(probe_path, "ok")
-            probe_path.unlink(missing_ok=True)
-            return True
-        except OSError:
-            return False
+        return self._outputs_dir.is_dir() and os.access(self._outputs_dir, os.W_OK)
 
     def read_json_safe(self, target_path: str | Path, *, default: Any) -> Any:
         path = Path(target_path)
