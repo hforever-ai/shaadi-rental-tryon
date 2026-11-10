@@ -277,7 +277,7 @@ function renderTopNavbar(activePage) {
     document.head.appendChild(mf);
   }
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register('/sw.js').catch(() => { });
   }
 }
 
@@ -585,9 +585,9 @@ async function refreshGlobalStateSummary(forceNetwork = false) {
                 }
               }
             })
-            .catch(() => {});
+            .catch(() => { });
           return window.SVState;
-        } catch (_) {}
+        } catch (_) { }
       }
     }
 
@@ -770,6 +770,9 @@ function openGlobalInspectModal(designId) {
           <div style="display:flex; gap:12px; margin-top:20px; flex-wrap:wrap;">
             <a href="/studio?design=${encodeURIComponent(d.id)}" class="btn-secondary">
               Try On First
+            </a>
+            <a href="/studio?usecase=jodi&${d.gender === 'Groom' ? 'groom=' + encodeURIComponent(d.id) : 'bride=' + encodeURIComponent(d.id)}" class="btn-secondary" style="background:#FDF2F8; border-color:#BE185D; color:#9D174D;">
+              💑 Pair in Bride + Groom Jodi
             </a>
             <button type="submit" class="btn-primary" id="svConfirmBookingBtn">
               Book for 3 Days (₹${d.rent_price.toLocaleString('en-IN')})

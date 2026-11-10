@@ -24,6 +24,18 @@ from core.steps.step2_saree_reconstruction import (
     extract_folded_saree_components,
     unfold_saree_to_draped_reference,
 )
+from core.steps.step2_saree_reconstruction.accessory_compositor import (
+    composite_jewellery_on_model,
+    composite_nath_on_model,
+    detect_anatomical_landmarks_from_image,
+)
+
+
+def _adorn_bride_with_solah_shringar(bride_img: Image.Image) -> Image.Image:
+    """Layer calibrated 3D-BRDF Kundan Haar, Jhumkas, Tikka & Bridal Nath onto the Bride portrait."""
+    lm = detect_anatomical_landmarks_from_image(bride_img, model_id="jodi_bride", model_area="Women")
+    adorned = composite_jewellery_on_model(bride_img, lm)
+    return composite_nath_on_model(adorned, lm)
 
 
 def harmonize_studio_portrait_backdrop(img: Image.Image) -> Image.Image:
@@ -44,15 +56,11 @@ def harmonize_studio_portrait_backdrop(img: Image.Image) -> Image.Image:
     right_s = small[:, sw - pad :, :].mean(axis=1)
     tx = np.linspace(0.0, 1.0, sw, dtype=np.float32)[None, :, None]
     wall_row_ref = (1.0 - tx) * left_s[:, None, :] + tx * right_s[:, None, :]
-
-    yy_s, xx_s = np.mgrid[0:sh, 0:sw]
-    white_garment_guard = (
-        (xx_s > int(sw * 0.28))
-        & (xx_s < int(sw * 0.72))
-        & (yy_s > int(sh * 0.18))
-        & (yy_s < int(sh * 0.56))
-        & (luma > 210.0)
+    sat = np.max(small, axis=-1) - np.min(small, axis=-1)
+    border_sat_p90 = float(
+        np.percentile(np.concatenate([sat[:, :pad].ravel(), sat[:, sw - pad :].ravel()]), 90)
     )
+    chroma_guard = (sat - border_sat_p90) > 22.0
 
     visited = np.zeros((sh, sw), dtype=bool)
     q: deque[tuple[int, int]] = deque()
@@ -72,10 +80,15 @@ def harmonize_studio_portrait_backdrop(img: Image.Image) -> Image.Image:
         cy, cx = q.popleft()
         c_rgb = small[cy, cx]
         for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
-            if 0 <= ny < sh and 0 <= nx < sw and not visited[ny, nx] and not white_garment_guard[ny, nx]:
+            if (
+                0 <= ny < sh
+                and 0 <= nx < sw
+                and not visited[ny, nx]
+                and not chroma_guard[ny, nx]
+            ):
                 step_diff = float(np.abs(small[ny, nx] - c_rgb).max())
                 wall_diff = float(np.linalg.norm(small[ny, nx] - wall_row_ref[ny, nx]))
-                if grad[ny, nx] < 6.8 and step_diff < 7.0 and wall_diff < 78.0:
+                if grad[ny, nx] < 5.4 and step_diff < 5.8 and wall_diff < 105.0:
                     visited[ny, nx] = True
                     q.append((ny, nx))
 
@@ -194,20 +207,20 @@ def render_jodi_couple_frame(
         fill=(244, 236, 220),
     )
 
-    # Bride & Groom portraits side by side (530 x 706 each) with harmonized Champagne-Alabaster studio backdrop
-    pw, ph = 530, 706
-    b_panel = harmonize_studio_portrait_backdrop(bride_img).resize((pw, ph), Image.Resampling.LANCZOS)
-    g_panel = harmonize_studio_portrait_backdrop(groom_img).resize((pw, ph), Image.Resampling.LANCZOS)
-    canvas.paste(b_panel, (46, 128))
-    canvas.paste(g_panel, (624, 128))
-    draw.rectangle([44, 126, 46 + pw + 1, 128 + ph + 1], outline=(236, 192, 68), width=3)
-    draw.rectangle([622, 126, 624 + pw + 1, 128 + ph + 1], outline=(236, 192, 68), width=3)
+    # Dedicated Role Header Bars ABOVE each portrait so tall Groom Safas & Matha Pattis are 100% unobstructed
+    pw, ph = 530, 674
+    draw.rectangle([44, 122, 46 + pw + 1, 158], fill=(48, 14, 24), outline=(236, 192, 68), width=2)
+    draw.text((62, 134), f"BRIDE (DULHAN) COUTURE  |  3-Day Rent Rs.{bride_rent_inr:,}", fill=(252, 224, 128))
+    draw.rectangle([622, 122, 624 + pw + 1, 158], fill=(48, 14, 24), outline=(236, 192, 68), width=2)
+    draw.text((640, 134), f"GROOM (DULHA) COUTURE  |  3-Day Rent Rs.{groom_rent_inr:,}", fill=(252, 224, 128))
 
-    # Role pills
-    draw.rectangle([62, 144, 286, 182], fill=(42, 12, 22))
-    draw.text((76, 156), f"BRIDE LOOK | Rent Rs.{bride_rent_inr:,}", fill=(250, 224, 132))
-    draw.rectangle([640, 144, 872, 182], fill=(42, 12, 22))
-    draw.text((654, 156), f"GROOM LOOK | Rent Rs.{groom_rent_inr:,}", fill=(250, 224, 132))
+    bride_adorned = _adorn_bride_with_solah_shringar(harmonize_studio_portrait_backdrop(bride_img))
+    b_panel = bride_adorned.resize((pw, ph), Image.Resampling.LANCZOS)
+    g_panel = harmonize_studio_portrait_backdrop(groom_img).resize((pw, ph), Image.Resampling.LANCZOS)
+    canvas.paste(b_panel, (46, 162))
+    canvas.paste(g_panel, (624, 162))
+    draw.rectangle([44, 160, 46 + pw + 1, 162 + ph + 1], outline=(236, 192, 68), width=3)
+    draw.rectangle([622, 160, 624 + pw + 1, 162 + ph + 1], outline=(236, 192, 68), width=3)
 
     # Center Harmony Emblem + 4x Loupe
     loupe = extract_zari_gemstone_loupe_patch(bride_img, zoom_factor=4.0, out_size=156)
@@ -525,7 +538,10 @@ def render_baraat_family_frame(
         draw.text((px + 12, 138), f"{role_label} | Rs.{rent_val:,}", fill=(252, 224, 128))
 
         py = 166
-        panel = harmonize_studio_portrait_backdrop(im).resize((pw, ph), Image.Resampling.LANCZOS)
+        harmonized_im = harmonize_studio_portrait_backdrop(im)
+        if idx == 0:
+            harmonized_im = _adorn_bride_with_solah_shringar(harmonized_im)
+        panel = harmonized_im.resize((pw, ph), Image.Resampling.LANCZOS)
         canvas.paste(panel, (px, py))
         draw.rectangle([px - 2, py - 2, px + pw + 1, py + ph + 1], outline=(236, 190, 64), width=3)
 

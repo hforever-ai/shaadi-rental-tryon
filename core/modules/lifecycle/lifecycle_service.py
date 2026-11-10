@@ -45,8 +45,8 @@ class LifecycleDomainService:
         """Render a Bride + Groom Royal Mandap Co-Try-On Frame with Chromatic Harmony & Bundle Pricing."""
         t0 = TimeUtils.start_timer_ns()
         GLOBAL_TELEMETRY.increment_counter("lifecycle.jodi_frame_total")
-        bride_img = self._adapter.load_image_from_url(request.bride_image_url)
-        groom_img = self._adapter.load_image_from_url(request.groom_image_url)
+        bride_img = self._adapter.load_image_from_url(request.bride_image_url, role="bride")
+        groom_img = self._adapter.load_image_from_url(request.groom_image_url, role="groom")
         out_url, score_pct, note, combined_rent, savings_inr = self._adapter.build_jodi_frame(
             bride_img,
             groom_img,
@@ -154,10 +154,10 @@ class LifecycleDomainService:
         """Render a `1400x980` 4-Person Parivaar/Baraat Family Coordinator Frame (`US-202`)."""
         t0 = TimeUtils.start_timer_ns()
         GLOBAL_TELEMETRY.increment_counter("lifecycle.baraat_family_frame_total")
-        bride_img = self._adapter.load_image_from_url(request.bride_image_url)
-        groom_img = self._adapter.load_image_from_url(request.groom_image_url)
-        woman_img = self._adapter.load_image_from_url(request.family_woman_image_url)
-        kid_img = self._adapter.load_image_from_url(request.kid_image_url)
+        bride_img = self._adapter.load_image_from_url(request.bride_image_url, role="bride")
+        groom_img = self._adapter.load_image_from_url(request.groom_image_url, role="groom")
+        woman_img = self._adapter.load_image_from_url(request.family_woman_image_url, role="sister")
+        kid_img = self._adapter.load_image_from_url(request.kid_image_url, role="kid")
         out_url, score_pct, note, combined_rent, savings_inr = self._adapter.build_baraat_family_frame(
             bride_img,
             groom_img,

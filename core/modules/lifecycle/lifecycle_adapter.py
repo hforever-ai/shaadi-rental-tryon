@@ -26,7 +26,14 @@ class LifecyclePipelineAdapter:
         self._models_dir = Path(models_dir).resolve()
         self._outputs_dir.mkdir(parents=True, exist_ok=True)
 
-    def load_image_from_url(self, image_url: str) -> Image.Image:
+    _ROLE_COUTURE_DEFAULTS = {
+        "bride": "static/catalog/SV-102.jpg",
+        "groom": "static/catalog/SV-101.jpg",
+        "sister": "static/catalog/SV-123.jpg",
+        "kid": "static/catalog/SV-121.jpg",
+    }
+
+    def load_image_from_url(self, image_url: str, *, role: str | None = None) -> Image.Image:
         """Load an image from `/outputs/...`, `/static/...`, full URL, or `data:image/` on disk."""
         if StringUtils.is_blank(image_url):
             raise AppBaseError(code=ErrorCode.VALIDATION_FAILED, message="image_url cannot be empty", http_status=400)
@@ -42,6 +49,8 @@ class LifecyclePipelineAdapter:
             clean_rel = "static/catalog/SV-117.jpg"
         elif clean_rel == "static/models/model_kids_1.jpg":
             clean_rel = "static/models/model_kid_girl_1.jpg"
+        if role in self._ROLE_COUTURE_DEFAULTS and clean_rel.startswith("static/models/model_"):
+            clean_rel = self._ROLE_COUTURE_DEFAULTS[role]
         candidate = (self._project_root / clean_rel).resolve()
         if not candidate.is_relative_to(self._project_root) or not candidate.exists() or not candidate.is_file():
             raise AppBaseError(

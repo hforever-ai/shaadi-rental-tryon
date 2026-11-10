@@ -144,14 +144,51 @@
   <main class="container">
     <div class="section-header" style="margin-top: 12px;">
       <div>
-        <span class="eyebrow-label">STUDIO PAIRINGS &amp; PHOTO GUARDRAIL</span>
-        <h1 class="section-title">Studio Lookbook</h1>
+        <span class="eyebrow-label">STUDIO PAIRINGS, INDIA LIFECYCLE LAB &amp; PHOTO GUARDRAIL</span>
+        <h1 class="section-title">Studio Lookbook &amp; Live Lifecycle Demos</h1>
         <p class="section-subtitle">
-          Preview ready-to-run model pairings or test how our automatic photo guardrail blocks invalid uploads.
+          Test 1-Click <strong>Bride + Groom Jodi Harmony</strong>, <strong>4-Person Baraat Family</strong>, <strong>3s Zari-Shimmer Reels</strong>, <strong>B2B 4-Drape Gaddi Sheets</strong>, and our automatic <strong>Photo Quality Guardrail</strong>.
         </p>
       </div>
-      <a href="/studio" class="btn-primary">Open Try-On Room</a>
+      <a href="/studio?usecase=jodi" class="btn-primary">Open Bride + Groom Studio</a>
     </div>
+
+    <!-- Section 0: Interactive India Shaadi Lifecycle Live Lab (Bride + Groom Jodi, 4-Person Baraat, 3s Zari Reel, B2B 4-Drape) -->
+    <section class="lab-panel" style="margin-bottom:44px; background:#FFFDF9; border:1.5px solid #E5D5C0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <span class="eyebrow-label" style="color:#9D174D;">LIVE INTERACTIVE INDIA WEDDING LIFECYCLE LAB</span>
+          <h2 class="section-title" style="font-size:1.55rem; margin-bottom:4px;">Test Bride + Groom Jodi, 4-Person Baraat, Zari Reel &amp; B2B 4-Drape Sheet</h2>
+          <p class="section-subtitle">Click any lifecycle engine below to generate and inspect the live composite or motion reel in real time.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-primary" style="background:#881337; border-color:#881337; padding:9px 14px; font-size:0.82rem;"
+            onclick="runDemoLifecycle('jodi')">
+            💑 1. Bride + Groom Jodi Frame
+          </button>
+          <button type="button" class="btn-secondary" style="background:#F5F3FF; border-color:#7C3AED; color:#5B21B6; padding:9px 14px; font-size:0.82rem;"
+            onclick="runDemoLifecycle('baraat')">
+            👨‍👩‍👧‍👦 2. 4-Person Baraat Family
+          </button>
+          <button type="button" class="btn-secondary" style="background:#FEF2F2; border-color:#DC2626; color:#991B1B; padding:9px 14px; font-size:0.82rem;"
+            onclick="runDemoLifecycle('zari')">
+            🎬 3. 3s Zari-Shimmer Reel
+          </button>
+          <button type="button" class="btn-secondary" style="background:#EFF6FF; border-color:#2563EB; color:#1E40AF; padding:9px 14px; font-size:0.82rem;"
+            onclick="runDemoLifecycle('b2b')">
+            🏪 4. B2B 4-Drape Gaddi Sheet
+          </button>
+        </div>
+      </div>
+
+      <div id="demoLifecycleBox" style="margin-top:16px; padding:16px; background:#240C14; border-radius:10px; text-align:center; color:#FEF3C7;">
+        <div id="demoLifecycleStatus" style="font-size:0.88rem; font-weight:800; color:#FDE68A; margin-bottom:10px;">
+          Click any button above to render a live Bride + Groom Jodi, 4-Person Baraat Family, 3s Zari Reel, or B2B 4-Drape Sheet
+        </div>
+        <img id="demoLifecycleImg" src="/static/models/royal_editorial_hero.jpg" alt="Lifecycle Demo Output"
+          style="max-width:100%; max-height:540px; object-fit:contain; border-radius:8px; border:2px solid #D97706;" />
+      </div>
+    </section>
 
     <!-- Section 1: Studio Model Lookbook Pairings -->
     <div class="demo-showcase-grid">
@@ -326,11 +363,67 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js?v=ba056ca77c"></script>
+  <script src="/static/shaadi_common.js?v=49074b8906"></script>
   <script>
     renderTopNavbar('demos');
     renderGlobalFooter();
     refreshGlobalStateSummary();
+
+    async function runDemoLifecycle(mode) {
+      const status = document.getElementById('demoLifecycleStatus');
+      const img = document.getElementById('demoLifecycleImg');
+      status.textContent = 'Rendering live India Shaadi Lifecycle output...';
+      try {
+        if (mode === 'jodi') {
+          const r = await fetch('/api/v1/lifecycle/jodi-frame', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              bride_image_url: '/static/catalog/SV-102.jpg',
+              groom_image_url: '/static/catalog/SV-101.jpg',
+              couple_title: 'Bride (SV-102 Lehenga + Solah-Shringar) & Groom (SV-101 Sherwani + Safa)',
+            }),
+          });
+          const d = await r.json();
+          img.src = d.output_url;
+          status.textContent = `✓ Bride + Groom Jodi Harmony: ${d.harmony_score_pct}% (${d.harmony_note}) • Combo Rent ₹${d.combined_rent_inr.toLocaleString('en-IN')} (Save ₹${d.bundle_savings_inr.toLocaleString('en-IN')})`;
+        } else if (mode === 'baraat') {
+          const r = await fetch('/api/v1/lifecycle/baraat-family-frame', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              bride_image_url: '/static/catalog/SV-102.jpg',
+              groom_image_url: '/static/catalog/SV-101.jpg',
+              family_woman_image_url: '/static/catalog/SV-123.jpg',
+              kid_image_url: '/static/catalog/SV-121.jpg',
+            }),
+          });
+          const d = await r.json();
+          img.src = d.output_url;
+          status.textContent = `✓ 4-Person Family Harmony: ${d.harmony_score_pct}% • Group Rent ₹${d.combined_rent_inr.toLocaleString('en-IN')} (Save ₹${d.family_savings_inr.toLocaleString('en-IN')})`;
+        } else if (mode === 'zari') {
+          const r = await fetch('/api/v1/lifecycle/zari-shimmer-reel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ base_image_url: '/static/catalog/SV-110.jpg', num_frames: 10, duration_ms: 120 }),
+          });
+          const d = await r.json();
+          img.src = d.reel_gif_url;
+          status.textContent = `✓ 3s Zari-Shimmer Reel Playing (+${d.peak_sparkle_gain_pct}% 22K Gold Specular Gain • Upper Face 100% Locked)`;
+        } else if (mode === 'b2b') {
+          const r = await fetch('/api/v1/lifecycle/b2b-gaddi-sheet', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ packet_image_url: '/static/catalog/SV-117.jpg', sku_code: 'SV-GADDI-117', title: 'Banaras & Kanchipuram Counter Saree Packet' }),
+          });
+          const d = await r.json();
+          img.src = d.output_url;
+          status.textContent = `✓ B2B 4-Drape Gaddi Sheet Rendered (${d.drapes_rendered.join(', ')}) • 100% True Border Swatch`;
+        }
+      } catch (e) {
+        status.textContent = 'Error: ' + e.message;
+      }
+    }
 
     async function runGuardrailDemo(caseId, btnEl) {
       if (btnEl) {
