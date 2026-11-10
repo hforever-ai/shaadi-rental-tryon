@@ -2913,7 +2913,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            packet_image_url: '/static/catalog/folded_saree_packet_real.jpg',
+            packet_image_url: '/static/catalog/SV-117.jpg',
             sku_code: 'SV-GADDI-117',
             title: 'Surat / Banaras Zari Counter Saree',
           }),
@@ -3281,8 +3281,8 @@
       const statusEl = document.getElementById('ensembleStatusLive');
       const btn = document.getElementById('multiPhotoRefBtn');
       const d = (window.SVState.catalog || []).find((x) => x.id === selectedDesignId) || {};
-      const gImg = document.getElementById('garmentPreviewImg');
-      const gSrc = (gImg && gImg.getAttribute('src')) || d.image_url || '/static/catalog/sv_125.jpg';
+      const gImg = document.getElementById('selectedDesignThumb');
+      const gSrc = (gImg && gImg.getAttribute('src')) || d.image_url || '/static/catalog/SV-125.jpg';
       const photos = [gSrc];
       if (d.shopping_segment === 'daily_wear') {
         photos.push(gSrc);
@@ -3298,7 +3298,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             design_id: selectedDesignId || 'SV-125',
-            photo_urls: photos,
+            image_urls: photos,
             scan_mode: photos.length > 1 ? 'multi_photo_product_scan' : 'single_catalog_4zone_extract',
           }),
         });
@@ -3306,10 +3306,10 @@
         if (!resp.ok || data.status !== 'success') {
           throw new Error(data.message || data.detail || 'Multi-photo reference failed');
         }
-        await _setStageResultImageAndWait(data.reference_sheet_url);
-        document.getElementById('sliderAfterImg').src = data.reference_sheet_url;
+        await _setStageResultImageAndWait(data.output_url);
+        document.getElementById('sliderAfterImg').src = data.output_url;
         if (statusEl) {
-          statusEl.textContent = `✓ 4-Zone AI Reference Locked (${data.texture_lock_confidence_pct}% Confidence • ${data.drape_physics_label} • Hex ${data.dominant_hex})`;
+          statusEl.textContent = `✓ 4-Zone AI Reference Locked (${data.num_input_photos} Photos • ${data.texture_lock_confidence_pct}% Confidence • ${data.drape_physics_label} • Hex ${data.dominant_hex})`;
         }
       } catch (err) {
         if (statusEl) statusEl.textContent = `Multi-Photo Error: ${err.message}`;
@@ -3393,7 +3393,7 @@
 
     async function reportTryonQualityIssue() {
       const statusEl = document.getElementById('ensembleStatusLive');
-      const stageImg = document.getElementById('stageResultImg');
+      const stageImg = document.getElementById('resultImage');
       const imgUrl = (stageImg && stageImg.getAttribute('src')) || activePresetModelUrl || '/static/models/model_female_4.jpg';
       try {
         const resp = await fetch('/api/v1/lifecycle/quality-feedback', {
@@ -3402,7 +3402,7 @@
           body: JSON.stringify({
             image_url: imgUrl,
             design_id: selectedDesignId || 'SV-102',
-            model_id: activeModelPresetId || 'f4',
+            model_id: resolveStudioModelId() || 'f4',
             issue_type: 'fit_or_drape',
             notes: 'Reported from Studio Live Stage'
           })

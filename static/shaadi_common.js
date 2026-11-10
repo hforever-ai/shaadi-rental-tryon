@@ -1,6 +1,7 @@
 // Shared Multi-Page State, Uncluttered Cards, Navigation & Modals
 window.SVState = {
   catalog: [],
+  models: [],
   wishlistIds: [],
   savedLooksCount: 0,
   bookingsCount: 0,
@@ -572,27 +573,29 @@ function _applyBootstrapData(data) {
 async function refreshGlobalStateSummary(forceNetwork = false) {
   try {
     if (!forceNetwork) {
-      const cached = sessionStorage.getItem('sv_bootstrap_v6');
+      const cached = sessionStorage.getItem('sv_bootstrap_v7');
       if (cached) {
         try {
           const parsed = JSON.parse(cached);
-          _applyBootstrapData(parsed);
-          // Revalidate silently in background (Stale-While-Revalidate)
-          fetch('/api/v1/bootstrap')
-            .then((r) => r.json())
-            .then((fresh) => {
-              if (fresh && fresh.success) {
-                const freshStr = JSON.stringify(fresh);
-                const changed = freshStr !== cached;
-                sessionStorage.setItem('sv_bootstrap_v6', freshStr);
-                _applyBootstrapData(fresh);
-                if (changed && typeof window.onCatalogUpdated === 'function') {
-                  window.onCatalogUpdated();
+          if (parsed && Array.isArray(parsed.models) && parsed.models.length > 0) {
+            _applyBootstrapData(parsed);
+            // Revalidate silently in background (Stale-While-Revalidate)
+            fetch('/api/v1/bootstrap')
+              .then((r) => r.json())
+              .then((fresh) => {
+                if (fresh && fresh.success) {
+                  const freshStr = JSON.stringify(fresh);
+                  const changed = freshStr !== cached;
+                  sessionStorage.setItem('sv_bootstrap_v7', freshStr);
+                  _applyBootstrapData(fresh);
+                  if (changed && typeof window.onCatalogUpdated === 'function') {
+                    window.onCatalogUpdated();
+                  }
                 }
-              }
-            })
-            .catch(() => { });
-          return window.SVState;
+              })
+              .catch(() => { });
+            return window.SVState;
+          }
         } catch (_) { }
       }
     }
@@ -600,12 +603,12 @@ async function refreshGlobalStateSummary(forceNetwork = false) {
     const res = await fetch('/api/v1/bootstrap');
     const data = await res.json();
     if (data && data.success) {
-      sessionStorage.setItem('sv_bootstrap_v6', JSON.stringify(data));
+      sessionStorage.setItem('sv_bootstrap_v7', JSON.stringify(data));
       _applyBootstrapData(data);
     }
     return window.SVState;
   } catch (err) {
-    console.error('Error loading global state:', err);
+    if (typeof window.showSVToast === 'function') window.showSVToast('Offline cache mode active');
     return window.SVState;
   }
 }
@@ -637,7 +640,7 @@ async function toggleWishlistDesign(designId, btnEl) {
       }
     }
   } catch (err) {
-    console.error('Failed to toggle wishlist:', err);
+    if (typeof window.showSVToast === 'function') window.showSVToast('Could not update wishlist');
   }
 }
 

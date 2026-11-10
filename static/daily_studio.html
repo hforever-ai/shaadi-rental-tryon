@@ -301,16 +301,16 @@
         <button type="button" class="daily-scenario-pill" onclick="applyDailyScenario('s2', 'SV-127', 'golden_medium', 'original', this)">
           👨‍💼 52 Yr Executive (Rajesh Ji, 52) + Linen Shirt &amp; Chinos
         </button>
-        <button type="button" class="daily-scenario-pill" onclick="applyDailyScenario('s3', 'SV-126', 'warm_wheatish', 'indigo_blue', this)">
+        <button type="button" class="daily-scenario-pill" onclick="applyDailyScenario('s3', 'SV-126', 'warm_wheatish', 'royal_navy', this)">
           👵 66 Yr Dadi Ji (Kamla Devi, 66) + Mulmul Cotton Saree
         </button>
         <button type="button" class="daily-scenario-pill" onclick="applyDailyScenario('s4', 'SV-120', 'kashmiri_ivory', 'original', this)">
           👴 68 Yr Dada Ji (Harish Ji, 68) + Unstitched Kurta Thaan
         </button>
-        <button type="button" class="daily-scenario-pill" onclick="applyDailyScenario('f4', 'SV-128', 'rich_dusky', 'rani_rose', this)">
+        <button type="button" class="daily-scenario-pill" onclick="applyDailyScenario('f4', 'SV-128', 'rich_dusky', 'wine_maroon', this)">
           🧵 Unstitched Kurti Thaan &rarr; Stitched Kurti (Priya, 25)
         </button>
-        <button type="button" class="daily-scenario-pill" onclick="applyDailyScenario('m2', 'SV-115', 'golden_medium', 'sage_mint', this)">
+        <button type="button" class="daily-scenario-pill" onclick="applyDailyScenario('m2', 'SV-115', 'golden_medium', 'emerald_olive', this)">
           👔 Office Formal Shirt &amp; Trouser (Vikram, 29)
         </button>
       </div>
@@ -327,7 +327,7 @@
                 <span id="dailyModelBadge" style="display:block; font-weight:600; color:var(--text-secondary);">Sunita Ji (50 Yrs)</span>
               </div>
               <div class="mini-stage-viewport">
-                <img id="dailyPersonPreviewImg" src="/static/models/model_senior_female_50.jpg" alt="Selected Model" />
+                <img id="dailyPersonPreviewImg" src="/static/models/model_mature_female_1.jpg" alt="Selected Model" />
               </div>
             </div>
 
@@ -337,7 +337,7 @@
                 <span id="dailyGarmentBadge" style="display:block; font-weight:600; color:var(--text-secondary);">SV-125 Kurti</span>
               </div>
               <div class="mini-stage-viewport">
-                <img id="dailyGarmentPreviewImg" src="/static/catalog/sv_125.jpg" alt="Selected Garment" />
+                <img id="dailyGarmentPreviewImg" src="/static/catalog/SV-125.jpg" alt="Selected Garment" />
               </div>
             </div>
 
@@ -360,7 +360,7 @@
                   onclick="saveCurrentDailyLookToWardrobe()">
                   ❤️ Save to Wardrobe
                 </button>
-                <a id="dailyDownloadLink" href="/static/models/model_senior_female_50.jpg" download="shaadivastra_daily_tryon.jpg"
+                <a id="dailyDownloadLink" href="/static/models/model_mature_female_1.jpg" download="shaadivastra_daily_tryon.jpg"
                   class="btn-secondary" style="padding:4px 10px; font-size:0.72rem; font-weight:700; text-decoration:none;">
                   ⬇ Download HD
                 </a>
@@ -372,7 +372,7 @@
                 <div style="width:36px; height:36px; border:3px solid #CBD5E1; border-top-color:#1D4ED8; border-radius:50%; animation:spin 0.8s linear infinite; margin:0 auto 10px;"></div>
                 <div id="dailyLoadingText" style="font-weight:800; font-size:0.88rem; color:var(--ink);">Tailoring Full-Body Daily Fit...</div>
               </div>
-              <img id="dailyResultImage" src="/static/models/model_senior_female_50.jpg" alt="Daily Virtual Try-On Result" />
+              <img id="dailyResultImage" src="/static/models/model_mature_female_1.jpg" alt="Daily Virtual Try-On Result" />
             </div>
 
             <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -479,7 +479,7 @@
 
         <hr style="border:none; border-top:1px solid var(--border-hairline); margin:12px 0;" />
 
-        <!-- STEP 3: 4 INDIAN SKIN COMPLEXIONS + 5 RETAIL SWATCH COLORS + DARZI CHECKOUT -->
+        <!-- STEP 3: 4 INDIAN SKIN COMPLEXIONS + MIX-AND-MATCH ZONE + 5 RETAIL SWATCH COLORS + DARZI CHECKOUT -->
         <div id="dailyRetailAndComplexionBar" style="background:linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%); border:1px solid #F59E0B; border-radius:14px; padding:12px;">
           <div style="font-size:0.76rem; font-weight:800; color:#92400E; margin-bottom:6px;">
             🇮🇳 3. Indian Skin Complexion Tone (Lighting-Resilient Preview)
@@ -492,14 +492,24 @@
           </div>
 
           <div style="font-size:0.76rem; font-weight:800; color:#92400E; margin-bottom:6px;">
-            🎨 4. Retail Color Swatch Switcher (Try Same Design in 5 Colors)
+            👚 4. Garment Fit &amp; Mix-and-Match Zone (Full Set vs Top Only vs Bottom Only)
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+            <button type="button" class="complexion-pill zone-pill active" data-zone="one-pieces" onclick="selectDailyGarmentZone('one-pieces', this)" style="background:#EFF6FF; color:#1E40AF;">👗 Full Set / Saree / Kurta Set</button>
+            <button type="button" class="complexion-pill zone-pill" data-zone="tops" onclick="selectDailyGarmentZone('tops', this)" style="background:#FFFFFF; color:#1E293B;">👚 Top / Kurti / Shirt Only</button>
+            <button type="button" class="complexion-pill zone-pill" data-zone="bottoms" onclick="selectDailyGarmentZone('bottoms', this)" style="background:#FFFFFF; color:#1E293B;">👖 Bottom / Trouser / Palazzo Only</button>
+          </div>
+
+          <div style="font-size:0.76rem; font-weight:800; color:#92400E; margin-bottom:6px;">
+            🎨 5. Retail Color Swatch Switcher (Try Same Design in 5 Colors)
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
             <button type="button" class="swatch-pill active" data-swatch="original" onclick="selectDailySwatch('original', this)">Original Catalog</button>
-            <button type="button" class="swatch-pill" data-swatch="indigo_blue" onclick="selectDailySwatch('indigo_blue', this)" style="background:#1E3A8A; color:#fff;">🔵 Indigo Blue</button>
-            <button type="button" class="swatch-pill" data-swatch="sage_mint" onclick="selectDailySwatch('sage_mint', this)" style="background:#065F46; color:#fff;">🟢 Sage Mint</button>
-            <button type="button" class="swatch-pill" data-swatch="haldi_mustard" onclick="selectDailySwatch('haldi_mustard', this)" style="background:#D97706; color:#fff;">🟡 Mustard Gold</button>
-            <button type="button" class="swatch-pill" data-swatch="rani_rose" onclick="selectDailySwatch('rani_rose', this)" style="background:#9D174D; color:#fff;">🌸 Rani Rose</button>
+            <button type="button" class="swatch-pill" data-swatch="royal_navy" onclick="selectDailySwatch('royal_navy', this)" style="background:#1E3A5F; color:#fff;">🔵 Royal Navy</button>
+            <button type="button" class="swatch-pill" data-swatch="emerald_olive" onclick="selectDailySwatch('emerald_olive', this)" style="background:#1F5C46; color:#fff;">🟢 Emerald Olive</button>
+            <button type="button" class="swatch-pill" data-swatch="mustard_haldi" onclick="selectDailySwatch('mustard_haldi', this)" style="background:#C88A1E; color:#fff;">🟡 Mustard Haldi</button>
+            <button type="button" class="swatch-pill" data-swatch="wine_maroon" onclick="selectDailySwatch('wine_maroon', this)" style="background:#6E1E2A; color:#fff;">🌸 Wine Maroon</button>
+            <button type="button" class="swatch-pill" data-swatch="classic_charcoal" onclick="selectDailySwatch('classic_charcoal', this)" style="background:#2B2D34; color:#fff;">⚫ Classic Charcoal</button>
           </div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:8px; border-top:1px dashed rgba(217,119,6,0.4);">
@@ -530,12 +540,13 @@
     let dailyOutfitFilter = 'daily_wear';
     let dailyComplexionTone = 'warm_wheatish';
     let dailyColorSwatch = 'original';
-    let dailyPureBaseImageUrl = '/static/models/model_senior_female_50.jpg';
+    let dailyGarmentZone = 'one-pieces';
+    let dailyPureBaseImageUrl = '/static/models/model_mature_female_1.jpg';
     let uploadedMultiPhotoUrls = [];
     let uploadedCustomerFile = null;
 
     function _getDailyModelsList() {
-      const models = (window.SVState && window.SVState.models && window.SVState.models.length > 0)
+      const models = (window.SVState && Array.isArray(window.SVState.models) && window.SVState.models.length > 0)
         ? window.SVState.models
         : [];
       return models;
@@ -553,22 +564,27 @@
       if (!grid) return;
       const allModels = _getDailyModelsList();
       const filtered = allModels.filter((m) => {
+        const ageGrp = String(m.age_group || '');
         if (dailyModelFilter === 'ALL') return true;
-        if (dailyModelFilter === '50_plus') return m.id === 's1' || m.id === 's2';
-        if (dailyModelFilter === 'seniors_65') return m.id === 's3' || m.id === 's4';
-        if (dailyModelFilter === 'young_women') return m.gender === 'Bride' && m.age_group === 'jawan_22_32';
-        if (dailyModelFilter === 'young_men') return m.gender === 'Groom' && m.age_group === 'jawan_22_32';
-        if (dailyModelFilter === 'kids') return m.age_group === 'bache_5_12';
+        if (dailyModelFilter === '50_plus') return m.id === 's1' || m.id === 's2' || ageGrp.includes('50+');
+        if (dailyModelFilter === 'seniors_65') return m.id === 's3' || m.id === 's4' || ageGrp.includes('65+');
+        if (dailyModelFilter === 'young_women') return m.gender === 'Bride' && (ageGrp.includes('Young Adults') || ageGrp === 'jawan_22_32');
+        if (dailyModelFilter === 'young_men') return m.gender === 'Groom' && (ageGrp.includes('Young Adults') || ageGrp === 'jawan_22_32');
+        if (dailyModelFilter === 'kids') return m.gender === 'Kids' || ageGrp.includes('Kids') || ageGrp === 'bache_5_12';
         return true;
       });
 
-      grid.innerHTML = filtered.map((m) => `
-        <div class="daily-model-card ${m.id === dailySelectedModelId ? 'active' : ''}" onclick="selectDailyModel('${m.id}')">
-          <img src="${m.image_url}" alt="${escapeHtml(m.name)}" loading="lazy" />
-          <div style="font-size:0.68rem; font-weight:800; color:var(--ink); margin-top:4px; line-height:1.15;">${escapeHtml(m.name)}</div>
-          <div style="font-size:0.62rem; color:var(--text-secondary); font-weight:600;">${escapeHtml(m.subtitle || '')}</div>
-        </div>
-      `).join('');
+      grid.innerHTML = filtered.map((m) => {
+        const imgUrl = m.url || m.image_url || '/static/models/model_mature_female_1.jpg';
+        const subText = m.meta || m.subtitle || m.age_group || '';
+        return `
+          <div class="daily-model-card ${m.id === dailySelectedModelId ? 'active' : ''}" onclick="selectDailyModel('${m.id}')">
+            <img src="${imgUrl}" alt="${escapeHtml(m.name)}" loading="lazy" />
+            <div style="font-size:0.68rem; font-weight:800; color:var(--ink); margin-top:4px; line-height:1.15;">${escapeHtml(m.name)}</div>
+            <div style="font-size:0.62rem; color:var(--text-secondary); font-weight:600;">${escapeHtml(subText)}</div>
+          </div>
+        `;
+      }).join('');
     }
 
     function selectDailyModel(modelId) {
@@ -576,11 +592,13 @@
       uploadedCustomerFile = null;
       const m = _getDailyModelsList().find((x) => x.id === modelId);
       if (m) {
-        document.getElementById('dailyPersonPreviewImg').src = m.image_url;
-        document.getElementById('dailyModelBadge').textContent = `${m.name} (${m.subtitle})`;
-        dailyPureBaseImageUrl = m.image_url;
-        document.getElementById('dailyResultImage').src = m.image_url;
-        document.getElementById('dailyDownloadLink').href = m.image_url;
+        const imgUrl = m.url || m.image_url || '/static/models/model_mature_female_1.jpg';
+        const subText = m.meta || m.subtitle || m.age_group || '';
+        document.getElementById('dailyPersonPreviewImg').src = imgUrl;
+        document.getElementById('dailyModelBadge').textContent = `${m.name} (${subText})`;
+        dailyPureBaseImageUrl = imgUrl;
+        document.getElementById('dailyResultImage').src = imgUrl;
+        document.getElementById('dailyDownloadLink').href = imgUrl;
       }
       renderDailyModelGrid();
       applyDailyComplexionAndSwatch();
@@ -632,6 +650,10 @@
           `Buy ₹${buyInr.toLocaleString('en-IN')} · Custom Darzi Stitch +₹${stitchInr.toLocaleString('en-IN')} · ₹0 Deposit`;
         document.getElementById('crossStudioLink').href = `/studio?design=${encodeURIComponent(d.id)}`;
         document.getElementById('zeroSiloSwitchToWeddingBtn').href = `/studio?design=${encodeURIComponent(d.id)}`;
+        dailyGarmentZone = d.vton_category || 'one-pieces';
+        document.querySelectorAll('.zone-pill').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-zone') === dailyGarmentZone);
+        });
       }
       renderDailyOutfitGrid();
       applyDailyComplexionAndSwatch();
@@ -639,7 +661,14 @@
 
     function selectDailyComplexion(toneKey, btnEl) {
       dailyComplexionTone = toneKey;
-      document.querySelectorAll('.complexion-pill').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.complexion-pill:not(.zone-pill)').forEach((b) => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      applyDailyComplexionAndSwatch();
+    }
+
+    function selectDailyGarmentZone(zoneKey, btnEl) {
+      dailyGarmentZone = zoneKey;
+      document.querySelectorAll('.zone-pill').forEach((b) => b.classList.remove('active'));
       if (btnEl) btnEl.classList.add('active');
       applyDailyComplexionAndSwatch();
     }
@@ -656,7 +685,7 @@
       if (btnEl) btnEl.classList.add('active');
       dailyComplexionTone = complexion || 'warm_wheatish';
       dailyColorSwatch = swatch || 'original';
-      document.querySelectorAll('.complexion-pill').forEach((b) => {
+      document.querySelectorAll('.complexion-pill:not(.zone-pill)').forEach((b) => {
         b.classList.toggle('active', b.getAttribute('data-tone') === dailyComplexionTone);
       });
       document.querySelectorAll('.swatch-pill').forEach((b) => {
@@ -670,17 +699,18 @@
       const statusEl = document.getElementById('dailyStatusLive');
       const pricePill = document.getElementById('dailyPriceSummaryPill');
       const includeStitch = Boolean(document.getElementById('dailyIncludeStitchingToggle')?.checked);
+      const purchaseMode = includeStitch ? 'buy_stitched' : 'buy_ready';
       try {
         const resp = await fetch('/api/v1/lifecycle/daily-retail-preview', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            base_image_url: dailyPureBaseImageUrl || '/static/models/model_senior_female_50.jpg',
+            image_url: dailyPureBaseImageUrl || '/static/models/model_mature_female_1.jpg',
             design_id: dailySelectedDesignId || 'SV-125',
-            model_id: dailySelectedModelId || 's1',
             complexion_tone: dailyComplexionTone || 'warm_wheatish',
-            color_swatch: dailyColorSwatch || 'original',
-            include_stitching: includeStitch,
+            swatch_color: dailyColorSwatch || 'original',
+            garment_zone: dailyGarmentZone || 'one-pieces',
+            purchase_mode: purchaseMode,
           }),
         });
         const data = await resp.json();
@@ -688,10 +718,10 @@
         document.getElementById('dailyResultImage').src = data.output_url;
         document.getElementById('dailyDownloadLink').href = data.output_url;
         if (pricePill) {
-          pricePill.textContent = `${data.checkout_summary} • Total ₹${data.total_payable_inr.toLocaleString('en-IN')}`;
+          pricePill.textContent = `${data.price_breakdown_label} • Total ₹${Number(data.final_payable_inr || 0).toLocaleString('en-IN')}`;
         }
         if (statusEl) {
-          statusEl.textContent = `✓ ${data.complexion_label} • ${data.swatch_label} • ${data.age_fit_Summary || data.age_fit_notes}`;
+          statusEl.textContent = `✓ ${data.complexion_applied} • ${data.swatch_applied} • Zone: ${data.garment_zone} (Deposit ₹${data.deposit_inr})`;
         }
       } catch (err) {
         if (window.showSVToast) window.showSVToast('Preview update failed');
@@ -714,30 +744,27 @@
       try {
         const fd = new FormData();
         if (uploadedCustomerFile) {
-          fd.append('person_image', uploadedCustomerFile);
+          fd.append('model_image', uploadedCustomerFile);
         } else {
-          const pResp = await fetch(m.image_url || '/static/models/model_senior_female_50.jpg');
-          const pBlob = await pResp.blob();
-          fd.append('person_image', pBlob, 'person.jpg');
+          fd.append('preset_model_path', m.url || m.image_url || '/static/models/model_mature_female_1.jpg');
         }
-        const gResp = await fetch(d.image_url || '/static/catalog/sv_125.jpg');
-        const gBlob = await gResp.blob();
-        fd.append('garment_image', gBlob, 'garment.jpg');
-        fd.append('category', d.vton_category || 'one-pieces');
+        fd.append('preset_design_id', dailySelectedDesignId || 'SV-125');
+        fd.append('category', dailyGarmentZone || d.vton_category || 'one-pieces');
+        fd.append('garment_photo_type', d.garment_photo_type || 'model');
         fd.append('drape_style', d.drape_style || 'Nivi Classic Drape');
         fd.append('provider', 'antigravity-nano-banana');
-        fd.append('design_id', dailySelectedDesignId);
 
         const resp = await fetch('/api/v1/virtual-tryon', { method: 'POST', body: fd });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.message || data.detail?.reason || 'Virtual try-on failed');
 
-        dailyPureBaseImageUrl = data.output_url;
-        resImg.src = data.output_url;
+        const resultUrl = data.image_url || data.output_url;
+        dailyPureBaseImageUrl = resultUrl;
+        resImg.src = resultUrl;
         resImg.style.display = 'block';
-        document.getElementById('dailyDownloadLink').href = data.output_url;
+        document.getElementById('dailyDownloadLink').href = resultUrl;
         if (statusEl) {
-          statusEl.textContent = `✓ Full-Body Daily Try-On Complete (${data.provider_used || 'AI Couture Engine'})`;
+          statusEl.textContent = `✓ Full-Body Daily Try-On Complete (${data.engine_used || data.provider_used || 'AI Couture Engine'})`;
         }
         await applyDailyComplexionAndSwatch();
       } catch (err) {
@@ -770,7 +797,7 @@
       const btn = document.getElementById('multiPhotoRefBtn');
       const statusEl = document.getElementById('dailyStatusLive');
       const d = ((window.SVState && window.SVState.catalog) || []).find((x) => x.id === dailySelectedDesignId) || {};
-      const baseUrl = d.image_url || '/static/catalog/sv_125.jpg';
+      const baseUrl = d.image_url || '/static/catalog/SV-125.jpg';
       const photosToSend = uploadedMultiPhotoUrls.length > 0 ? uploadedMultiPhotoUrls : [baseUrl, baseUrl];
 
       btn.disabled = true;
@@ -783,7 +810,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             design_id: dailySelectedDesignId || 'SV-125',
-            photo_urls: photosToSend,
+            image_urls: photosToSend,
             scan_mode: uploadedMultiPhotoUrls.length > 1 ? 'multi_photo_product_scan' : 'catalog_multi_zone_scan',
           }),
         });
@@ -791,13 +818,13 @@
         if (!resp.ok || data.status !== 'success') {
           throw new Error(data.message || data.detail || 'Multi-photo scan failed');
         }
-        document.getElementById('dailyResultImage').src = data.reference_sheet_url;
-        document.getElementById('dailyDownloadLink').href = data.reference_sheet_url;
+        document.getElementById('dailyResultImage').src = data.output_url;
+        document.getElementById('dailyDownloadLink').href = data.output_url;
         document.getElementById('dailyZoneCountBadge').textContent =
           `Lock ${data.texture_lock_confidence_pct}% • ${data.drape_physics_label} • Hex ${data.dominant_hex}`;
         if (statusEl) {
           statusEl.textContent =
-            `✓ 4-Zone AI Reference Sheet Ready (${data.photo_count_used} Photos • ${data.texture_lock_confidence_pct}% Texture Lock • ${data.drape_physics_label})`;
+            `✓ 4-Zone AI Reference Sheet Ready (${data.num_input_photos} Photos • ${data.texture_lock_confidence_pct}% Texture Lock • ${data.drape_physics_label})`;
         }
       } catch (err) {
         if (statusEl) statusEl.textContent = `Scan Error: ${err.message}`;
@@ -809,24 +836,28 @@
 
     async function generateDailyMasterjiSlip() {
       const statusEl = document.getElementById('dailyStatusLive');
+      const m = _getDailyModelsList().find((x) => x.id === dailySelectedModelId) || {};
+      const genderRole = m.gender === 'Groom' ? 'Groom' : (m.gender === 'Kids' ? 'Kids' : 'Bride');
       try {
         const resp = await fetch('/api/v1/lifecycle/masterji-fitting-slip', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            tryon_image_url: document.getElementById('dailyResultImage').getAttribute('src') || dailyPureBaseImageUrl,
-            design_id: dailySelectedDesignId || 'SV-125',
-            model_id: dailySelectedModelId || 's1',
-            customer_height_cm: 162.0,
-            footwear_heel_inches: 1.0,
-            preferred_fit_ease: 'Comfort Breathable Daily Fit',
+            base_image_url: document.getElementById('dailyResultImage').getAttribute('src') || dailyPureBaseImageUrl || '/static/models/model_mature_female_1.jpg',
+            gender: genderRole,
+            height_cm: genderRole === 'Groom' ? 174 : (genderRole === 'Kids' ? 132 : 162),
+            heel_inches: 1.0,
+            fit_preference: 'Comfort Fit (+1.5 in Margin)',
+            blouse_cut: genderRole === 'Groom' ? 'Royal Mandarin Bandhgala Collar' : 'Classic Daily Boat/Kurti Neck',
+            sleeve_length: genderRole === 'Groom' ? 'Full Formal Cuff Sleeve' : '3/4th Comfort Kurti Sleeve (15 in)',
+            midriff_coverage: 'Full Comfort Daily Coverage',
           }),
         });
         const data = await resp.json();
-        if (resp.ok && data.slip_image_url) {
-          document.getElementById('dailyResultImage').src = data.slip_image_url;
-          document.getElementById('dailyDownloadLink').href = data.slip_image_url;
-          if (statusEl) statusEl.textContent = `✓ Masterji Custom Darzi Tailoring Slip Generated (${data.recommended_size_tag})`;
+        if (resp.ok && data.output_url) {
+          document.getElementById('dailyResultImage').src = data.output_url;
+          document.getElementById('dailyDownloadLink').href = data.output_url;
+          if (statusEl) statusEl.textContent = `✓ Masterji Custom Darzi Tailoring Slip Ready (${data.recommended_size} • ${data.masterji_summary})`;
         }
       } catch (err) {
         if (statusEl) statusEl.textContent = `Slip Error: ${err.message}`;
@@ -841,6 +872,7 @@
       reader.onload = () => {
         document.getElementById('dailyPersonPreviewImg').src = reader.result;
         document.getElementById('dailyResultImage').src = reader.result;
+        dailyPureBaseImageUrl = reader.result;
         document.getElementById('dailyModelBadge').textContent = 'Custom Customer Photo';
       };
       reader.readAsDataURL(file);
@@ -850,18 +882,23 @@
       const d = ((window.SVState && window.SVState.catalog) || []).find((x) => x.id === dailySelectedDesignId) || {};
       const m = _getDailyModelsList().find((x) => x.id === dailySelectedModelId) || {};
       const outUrl = document.getElementById('dailyResultImage').getAttribute('src') || dailyPureBaseImageUrl;
+      const modelUrl = m.url || m.image_url || '/static/models/model_mature_female_1.jpg';
       try {
         const resp = await fetch('/api/v1/saved-looks', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             design_id: dailySelectedDesignId,
-            title: `${d.title || dailySelectedDesignId} (${dailyComplexionTone}, ${dailyColorSwatch})`,
-            model_name: m.name || 'Daily Customer',
-            output_url: outUrl,
-            person_url: m.image_url || '/static/models/model_senior_female_50.jpg',
-            garment_url: d.image_url || '/static/catalog/sv_125.jpg',
-            provider_used: 'Daily Retail & Tailor Studio (/daily)',
+            design_title: `${d.title || dailySelectedDesignId} (${dailyComplexionTone}, ${dailyColorSwatch})`,
+            designer: d.designer || 'ShaadiVastra Daily & Tailor Studio',
+            rent_price: d.buy_price || d.rent_price || 1299,
+            mrp: d.mrp || 2499,
+            provider: 'Daily Retail & Tailor Studio (/daily)',
+            framing: `DAILY_STUDIO (${m.name || 'Customer'})`,
+            notes: `Saved from /daily Studio • Complexion: ${dailyComplexionTone} • Swatch: ${dailyColorSwatch} • Zone: ${dailyGarmentZone}`,
+            model_image: modelUrl,
+            result_image: outUrl,
+            garment_image: d.image_url || '/static/catalog/SV-125.jpg',
           }),
         });
         const data = await resp.json();
@@ -870,7 +907,7 @@
           refreshGlobalStateSummary(true);
         }
       } catch (err) {
-        if (window.showSVToast) window.showSVToast('Camera error');
+        if (window.showSVToast) window.showSVToast('Could not save look');
       }
     }
 
