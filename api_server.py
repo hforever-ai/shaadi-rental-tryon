@@ -14,8 +14,9 @@ import base64
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional, Tuple
-from fastapi import FastAPI, File, UploadFile, HTTPException, Form, Body
+from fastapi import FastAPI, File, UploadFile, HTTPException, Form, Body, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageDraw
@@ -57,10 +58,11 @@ from core.modules.accessory import (
     accessory_router,
 )
 from core.modules.lifecycle import LifecycleDomainService, lifecycle_router
-from core.utils.core_utils import AppBaseError, TimeUtils
+from core.utils.core_utils import AppBaseError, InMemoryTtlCache, TimeUtils
 
 _ACCESSORY_SERVICE = AccessoryDomainService()
 _LIFECYCLE_SERVICE = LifecycleDomainService()
+_BOOTSTRAP_CACHE = InMemoryTtlCache(ttl_seconds=30.0, max_size=8)
 
 import asyncio
 import hashlib
@@ -305,6 +307,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
+
+@app.middleware("http")
+async def add_static_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/static/") or path.startswith("/outputs/"):
+        response.headers.setdefault(
+            "Cache-Control", "public, max-age=86400, stale-while-revalidate=604800"
+        )
+    return response
 
 
 # Ensure static and outputs directories exist and mount them
@@ -1184,6 +1198,7 @@ def _load_json_file(path: Path, default_data):
 
 def _save_json_file(path: Path, data):
     _atomic_write_json(path, data)
+    _BOOTSTRAP_CACHE.clear()
 
 
 # Seed defaults if files do not exist yet (using professional editorial fashion models only)
@@ -1244,10 +1259,13 @@ DEFAULT_BOOKINGS = [
 @app.get("/api/v1/bootstrap")
 async def get_bootstrap():
     """Single-request bootstrap payload combining catalog + ensemble accessories + navbar badge counts."""
+    cached = _BOOTSTRAP_CACHE.get("bootstrap_v1")
+    if cached is not None:
+        return cached
     wishlist = _load_json_file(WISHLIST_FILE, DEFAULT_WISHLIST)
     saved_looks = _load_json_file(SAVED_LOOKS_FILE, DEFAULT_SAVED_LOOKS)
     bookings = _load_json_file(BOOKINGS_FILE, DEFAULT_BOOKINGS)
-    return {
+    payload = {
         "success": True,
         "designs": SHAADI_CATALOG,
         "catalog_count": len(SHAADI_CATALOG),
@@ -1257,6 +1275,8 @@ async def get_bootstrap():
         "wishlist_ids": wishlist,
         "accessories_catalog": _ACCESSORY_SERVICE.get_catalog_manifest(),
     }
+    _BOOTSTRAP_CACHE.set("bootstrap_v1", payload)
+    return payload
 
 
 @app.get("/api/v1/state-summary")

@@ -13,6 +13,7 @@ Implements the deterministic computer-vision compositors for India's end-to-end 
 
 from __future__ import annotations
 
+from collections import deque
 import io
 import math
 from pathlib import Path
@@ -23,6 +24,82 @@ from core.steps.step2_saree_reconstruction import (
     extract_folded_saree_components,
     unfold_saree_to_draped_reference,
 )
+
+
+def harmonize_studio_portrait_backdrop(img: Image.Image) -> Image.Image:
+    """Edge-stopped border flood-fill studio backdrop harmonizer (Uniform Champagne-Alabaster `#E8DEC8`)."""
+    rgb = img.convert("RGB")
+    W, H = rgb.size
+    arr = np.asarray(rgb, dtype=np.float32)
+
+    sw, sh = max(64, W // 2), max(64, H // 2)
+    small = np.asarray(rgb.resize((sw, sh), Image.Resampling.BILINEAR), dtype=np.float32)
+    luma = 0.299 * small[:, :, 0] + 0.587 * small[:, :, 1] + 0.114 * small[:, :, 2]
+    gx = np.abs(np.diff(luma, axis=1, prepend=luma[:, :1]))
+    gy = np.abs(np.diff(luma, axis=0, prepend=luma[:1, :]))
+    grad = np.hypot(gx, gy)
+
+    pad = min(12, max(4, sw // 16))
+    left_s = small[:, :pad, :].mean(axis=1)
+    right_s = small[:, sw - pad :, :].mean(axis=1)
+    tx = np.linspace(0.0, 1.0, sw, dtype=np.float32)[None, :, None]
+    wall_row_ref = (1.0 - tx) * left_s[:, None, :] + tx * right_s[:, None, :]
+
+    yy_s, xx_s = np.mgrid[0:sh, 0:sw]
+    white_garment_guard = (
+        (xx_s > int(sw * 0.28))
+        & (xx_s < int(sw * 0.72))
+        & (yy_s > int(sh * 0.18))
+        & (yy_s < int(sh * 0.56))
+        & (luma > 210.0)
+    )
+
+    visited = np.zeros((sh, sw), dtype=bool)
+    q: deque[tuple[int, int]] = deque()
+    for x in range(sw):
+        if grad[0, x] < 8.5:
+            visited[0, x] = True
+            q.append((0, x))
+    for y in range(sh):
+        if not visited[y, 0] and grad[y, 0] < 8.5:
+            visited[y, 0] = True
+            q.append((y, 0))
+        if not visited[y, sw - 1] and grad[y, sw - 1] < 8.5:
+            visited[y, sw - 1] = True
+            q.append((y, sw - 1))
+
+    while q:
+        cy, cx = q.popleft()
+        c_rgb = small[cy, cx]
+        for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+            if 0 <= ny < sh and 0 <= nx < sw and not visited[ny, nx] and not white_garment_guard[ny, nx]:
+                step_diff = float(np.abs(small[ny, nx] - c_rgb).max())
+                wall_diff = float(np.linalg.norm(small[ny, nx] - wall_row_ref[ny, nx]))
+                if grad[ny, nx] < 6.8 and step_diff < 7.0 and wall_diff < 78.0:
+                    visited[ny, nx] = True
+                    q.append((ny, nx))
+
+    vis_pil = Image.fromarray(visited.astype(np.uint8) * 255, mode="L").filter(ImageFilter.MaxFilter(3))
+    mask_full = vis_pil.resize((W, H), Image.Resampling.BILINEAR).filter(ImageFilter.GaussianBlur(radius=4.0))
+    wall_alpha = np.asarray(mask_full, dtype=np.float32)[:, :, None] / 255.0
+
+    fpad = min(24, max(4, W // 16))
+    left_full = arr[:, :fpad, :].mean(axis=1)
+    right_full = arr[:, W - fpad :, :].mean(axis=1)
+    tx_full = np.linspace(0.0, 1.0, W, dtype=np.float32)[None, :, None]
+    orig_wall_field = (1.0 - tx_full) * left_full[:, None, :] + tx_full * right_full[:, None, :]
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    rad = np.clip(np.hypot((xx - W * 0.5) / (W * 0.65), (yy - H * 0.45) / (H * 0.65)), 0.0, 1.2)[:, :, None]
+    target_wall = np.array([232.0, 222.0, 206.0], dtype=np.float32) * (1.0 - 0.10 * rad)
+
+    orig_luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+    ref_luma = 0.299 * orig_wall_field[:, :, 0] + 0.587 * orig_wall_field[:, :, 1] + 0.114 * orig_wall_field[:, :, 2]
+    shadow_scalar = np.clip(orig_luma / np.maximum(ref_luma, 35.0), 0.78, 1.08)[:, :, None]
+    new_wall = np.clip(target_wall * shadow_scalar, 0.0, 255.0)
+
+    out = arr * (1.0 - wall_alpha) + new_wall * wall_alpha
+    return Image.fromarray(np.clip(out, 0.0, 255.0).astype(np.uint8), mode="RGB")
 
 
 def compute_couple_color_harmony(
@@ -117,10 +194,10 @@ def render_jodi_couple_frame(
         fill=(244, 236, 220),
     )
 
-    # Bride & Groom portraits side by side (530 x 706 each)
+    # Bride & Groom portraits side by side (530 x 706 each) with harmonized Champagne-Alabaster studio backdrop
     pw, ph = 530, 706
-    b_panel = bride_img.convert("RGB").resize((pw, ph), Image.Resampling.LANCZOS)
-    g_panel = groom_img.convert("RGB").resize((pw, ph), Image.Resampling.LANCZOS)
+    b_panel = harmonize_studio_portrait_backdrop(bride_img).resize((pw, ph), Image.Resampling.LANCZOS)
+    g_panel = harmonize_studio_portrait_backdrop(groom_img).resize((pw, ph), Image.Resampling.LANCZOS)
     canvas.paste(b_panel, (46, 128))
     canvas.paste(g_panel, (624, 128))
     draw.rectangle([44, 126, 46 + pw + 1, 128 + ph + 1], outline=(236, 192, 68), width=3)
@@ -448,7 +525,7 @@ def render_baraat_family_frame(
         draw.text((px + 12, 138), f"{role_label} | Rs.{rent_val:,}", fill=(252, 224, 128))
 
         py = 166
-        panel = im.convert("RGB").resize((pw, ph), Image.Resampling.LANCZOS)
+        panel = harmonize_studio_portrait_backdrop(im).resize((pw, ph), Image.Resampling.LANCZOS)
         canvas.paste(panel, (px, py))
         draw.rectangle([px - 2, py - 2, px + pw + 1, py + ph + 1], outline=(236, 190, 64), width=3)
 

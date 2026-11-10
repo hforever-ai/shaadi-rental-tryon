@@ -293,6 +293,11 @@ def test_given_studio_ui_when_loading_studio_page_then_renders_solah_shringar_an
     assert "runBaraatFamilyFrameFromStudio()" in html
     assert "toggleZariMagnifierLoupe(this)" in html
     assert "_isDerivedCompositeUrl(" in html
+    assert 'id="mobileStudioAppTabs"' in html
+    js_res = client.get("/static/shaadi_common.js", headers={"Accept-Encoding": "gzip"})
+    assert js_res.status_code == 200
+    assert "max-age=86400" in js_res.headers.get("Cache-Control", "")
+    assert 'id="drawer"' in js_res.text and "speculationrules" in js_res.text
 
 
 def test_given_fitted_look_when_creating_zari_shimmer_reel_then_returns_animated_gif_and_storyboard() -> None:

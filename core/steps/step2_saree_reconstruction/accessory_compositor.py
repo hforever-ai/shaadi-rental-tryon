@@ -57,11 +57,14 @@ def detect_anatomical_landmarks_from_image(
     """Detect calibrated `IPD = 63mm` face, eye, ear, neck, crown & wrist landmarks on any portrait."""
     std_img = img.convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
     arr = np.asarray(std_img, dtype=np.float32)
-    bg = np.median(arr[:35, :35], axis=(0, 1))
+    bg_corner = np.median(arr[:35, :35], axis=(0, 1))
+    bg_upper = np.median(arr[35:60, 260:310], axis=(0, 1))
     roi = arr[35:295, 280:490]
-    not_bg = np.linalg.norm(roi - bg, axis=-1) > 26.0
+    not_bg = (np.linalg.norm(roi - bg_corner, axis=-1) > 26.0) & (
+        np.linalg.norm(roi - bg_upper, axis=-1) > 24.0
+    )
     r, g, b = roi[:, :, 0], roi[:, :, 1], roi[:, :, 2]
-    skin = not_bg & (r > 85) & (g > 45) & (b > 25) & ((r - b) > 18) & ((r - g) > 6) & (r < 242)
+    skin = not_bg & (r > 85) & (g > 45) & (b > 25) & ((r - b) > 18) & ((r - g) > 6) & (r < 242) & (b < 188)
     ys, xs = np.where(skin)
     if ys.size < 120:
         return AnatomicalLandmarksDto(

@@ -53,8 +53,74 @@
     }
 
     @media (max-width: 640px) {
+      .usecase-bar {
+        padding: 12px 12px;
+        margin-bottom: 14px;
+      }
+
       .usecase-grid {
-        grid-template-columns: repeat(2, 1fr);
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 8px;
+        padding-bottom: 4px;
+      }
+
+      .usecase-grid::-webkit-scrollbar {
+        display: none;
+      }
+
+      .usecase-card {
+        min-width: 215px;
+        flex-shrink: 0;
+        scroll-snap-align: start;
+        padding: 9px 11px;
+      }
+    }
+
+    /* Mobile Studio App Switcher Bar (Live App Mode <= 960px) */
+    .mobile-studio-app-tabs {
+      display: none;
+    }
+
+    @media (max-width: 960px) {
+      .mobile-studio-app-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1.5px solid var(--border-strong);
+        border-radius: 12px;
+        padding: 5px;
+        margin-bottom: 14px;
+        position: sticky;
+        top: 6px;
+        z-index: 45;
+        box-shadow: 0 8px 24px rgba(17, 17, 17, 0.08);
+      }
+
+      .mobile-studio-tab-btn {
+        border: none;
+        background: transparent;
+        border-radius: 8px;
+        padding: 8px 6px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        color: var(--text-secondary);
+        cursor: pointer;
+        text-align: center;
+        white-space: nowrap;
+        transition: all 0.16s ease;
+      }
+
+      .mobile-studio-tab-btn.active {
+        background: #881337;
+        color: #FFFFFF;
+        box-shadow: 0 2px 8px rgba(136, 19, 55, 0.25);
       }
     }
 
@@ -248,7 +314,7 @@
       width: 100%;
       aspect-ratio: 3 / 4;
       object-fit: contain;
-      background: #ECEAE4;
+      background: #E8DFD1;
       border-radius: 6px;
       display: block;
     }
@@ -492,7 +558,7 @@
     .mini-stage-viewport {
       width: 100%;
       aspect-ratio: 3 / 4;
-      background: #ECEAE4;
+      background: #E8DFD1;
       border: 1px solid var(--border-hairline);
       border-radius: 8px;
       overflow: hidden;
@@ -532,7 +598,7 @@
       display: grid;
       place-items: center;
       overflow: hidden;
-      background: #ECEAE4;
+      background: #E8DFD1;
       border: 1px solid var(--border-hairline);
       border-radius: 10px;
       position: relative;
@@ -629,9 +695,25 @@
       </div>
     </div>
 
+    <!-- Sticky 3-Tab Mobile Studio App Switcher Bar (Live App Ergonomics <= 960px) -->
+    <div class="mobile-studio-app-tabs" id="mobileStudioAppTabs" role="tablist" aria-label="Mobile Studio Sections">
+      <button type="button" class="mobile-studio-tab-btn active" role="tab" aria-selected="true"
+        onclick="switchMobileStudioTab('setup', this)">
+        👗 1. Twin &amp; Outfit
+      </button>
+      <button type="button" class="mobile-studio-tab-btn" role="tab" aria-selected="false"
+        onclick="switchMobileStudioTab('stage', this)">
+        ✨ 2. Fitted Stage
+      </button>
+      <button type="button" class="mobile-studio-tab-btn" role="tab" aria-selected="false"
+        onclick="switchMobileStudioTab('ensemble', this)">
+        💎 3. Jewellery &amp; Family
+      </button>
+    </div>
+
     <div class="studio-grid">
       <!-- Left Sidebar: Step 1 (Full-Body Model) + Step 2 (Rich Catalog Browser) -->
-      <div class="studio-panel">
+      <div class="studio-panel" id="studioSetupPanel">
         <!-- Step 1: Full-Body Person / Model (3 Separate Areas: Women, Men, Kids) -->
         <div class="step-heading">
           <span class="step-label">1. Select 100% Full-Body Model Area</span>
@@ -953,7 +1035,7 @@
       </div>
 
       <!-- Right Column: Simultaneous Model + Outfit Input Pair AND Large Virtual Try-On Mirror -->
-      <div class="studio-panel">
+      <div class="studio-panel" id="studioLiveStagePanel">
         <div class="step-heading" style="flex-wrap:wrap; gap:12px;">
           <span class="step-label">Live Fitting Room Mirror (Model + Outfit &rarr; Try-On Result)</span>
           <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -1055,11 +1137,11 @@
               <!-- Interactive Before/After Curtain Slider Container -->
               <div id="beforeAfterContainer"
                 style="display:none; width:100%; height:100%; position:relative; align-items:center; justify-content:center;">
-                <img id="sliderAfterImg" src="" alt="After Try-On"
+                <img id="sliderAfterImg" src="" alt="After Try-On" fetchpriority="low"
                   style="width:100%; height:100%; max-height:600px; object-fit:contain;" />
                 <div id="sliderBeforeClip"
                   style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; clip-path:inset(0 50% 0 0);">
-                  <img id="sliderBeforeImg" src="" alt="Original Person"
+                  <img id="sliderBeforeImg" src="" alt="Original Person" fetchpriority="low"
                     style="width:100%; height:100%; max-height:600px; object-fit:contain;" />
                 </div>
                 <input type="range" id="curtainRange" min="5" max="95" value="50"
@@ -1081,14 +1163,14 @@
                   <div id="compareLookALabel"
                     style="font-size:0.75rem; font-weight:800; color:var(--ink); margin-bottom:6px;">Look A (Pinned)
                   </div>
-                  <img id="compareLookAImg" src="" alt="Look A"
+                  <img id="compareLookAImg" src="" alt="Look A" fetchpriority="low"
                     style="width:100%; max-height:500px; object-fit:contain; border-radius:6px;" />
                 </div>
                 <div
                   style="text-align:center; background:#fff; border:2px solid #7F1D1D; border-radius:8px; padding:8px;">
                   <div id="compareLookBLabel"
                     style="font-size:0.75rem; font-weight:800; color:#7F1D1D; margin-bottom:6px;">Look B (Current)</div>
-                  <img id="compareLookBImg" src="" alt="Look B"
+                  <img id="compareLookBImg" src="" alt="Look B" fetchpriority="low"
                     style="width:100%; max-height:500px; object-fit:contain; border-radius:6px;" />
                 </div>
               </div>
@@ -1280,7 +1362,7 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js?v=84c8e4c828"></script>
+  <script src="/static/shaadi_common.js?v=ba056ca77c"></script>
   <script>
     renderTopNavbar('studio');
     renderGlobalFooter();
@@ -2593,6 +2675,24 @@
         if (statusEl) statusEl.textContent = `Error: ${err.message}`;
       }
     }
+    function switchMobileStudioTab(tabKey, btnEl) {
+      document.querySelectorAll('.mobile-studio-tab-btn').forEach((b) => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+      });
+      if (btnEl) {
+        btnEl.classList.add('active');
+        btnEl.setAttribute('aria-selected', 'true');
+      }
+      const targetId = tabKey === 'setup'
+        ? 'studioSetupPanel'
+        : (tabKey === 'ensemble' ? 'ensembleStackerPanel' : 'studioLiveStagePanel');
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
     syncEnsembleButtonsForModelArea();
   </script>
 </body>

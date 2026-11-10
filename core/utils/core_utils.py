@@ -367,4 +367,32 @@ class TelemetryCollector:
         }
 
 
+class InMemoryTtlCache:
+    """Thread-safe bounded in-memory TTL cache."""
+
+    def __init__(self, *, ttl_seconds: float = 30.0, max_size: int = 128) -> None:
+        self._ttl_s = max(0.1, float(ttl_seconds))
+        self._max_size = max(1, int(max_size))
+        self._store: dict[str, tuple[float, Any]] = {}
+
+    def get(self, key: str) -> Any | None:
+        entry = self._store.get(key)
+        if entry is None:
+            return None
+        expires_at, val = entry
+        if time.monotonic() >= expires_at:
+            self._store.pop(key, None)
+            return None
+        return val
+
+    def set(self, key: str, value: Any) -> None:
+        if len(self._store) >= self._max_size and key not in self._store:
+            oldest_key = next(iter(self._store))
+            self._store.pop(oldest_key, None)
+        self._store[key] = (time.monotonic() + self._ttl_s, value)
+
+    def clear(self) -> None:
+        self._store.clear()
+
+
 GLOBAL_TELEMETRY: Final[TelemetryCollector] = TelemetryCollector()
