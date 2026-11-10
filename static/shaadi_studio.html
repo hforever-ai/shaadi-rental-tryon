@@ -26,6 +26,8 @@
       gap: 10px;
       overflow-x: auto;
       scrollbar-width: none;
+      max-width: 100%;
+      min-width: 0;
     }
 
     .usecase-bar::-webkit-scrollbar {
@@ -163,7 +165,7 @@
 
     @media (max-width: 1120px) {
       .studio-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
 
       #studioLiveStagePanel {
@@ -182,6 +184,13 @@
       border-bottom: 1px solid rgba(17, 17, 17, 0.12);
       margin: 14px 0 16px;
       gap: 4px;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .studio-config-tabs::-webkit-scrollbar {
+      display: none;
     }
 
     .studio-config-tab-btn {
@@ -197,6 +206,14 @@
       text-align: center;
       transition: all 0.15s ease;
       white-space: nowrap;
+      min-width: 0;
+    }
+
+    @media (max-width: 640px) {
+      .studio-config-tab-btn {
+        font-size: 0.72rem;
+        padding: 9px 4px;
+      }
     }
 
     .studio-config-tab-btn:hover {
