@@ -1084,6 +1084,109 @@
               </div>
             </div>
 
+            <!-- 4. Complete Shaadi Ensemble Stacker: Jewellery Tray • Zero-CAD Eyewear • Groom Safa • Venue Relighting -->
+            <div id="ensembleStackerPanel"
+              style="margin-top:12px; padding:12px; background:#FAF7F0; border:1.5px solid #E2D9C5; border-radius:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <span style="font-size:0.8rem; font-weight:800; color:#881337; text-transform:uppercase; letter-spacing:0.04em;">
+                  💎 4. Complete Ensemble Stacker (Layer Jewellery Tray • Eyewear • Groom Safa • Venue Light)
+                </span>
+                <span id="ensembleStatusLive" role="status" aria-live="polite"
+                  style="font-size:0.72rem; font-weight:700; color:#15803D;">
+                  IPD 63mm Scale Locked • Zero Stone/Rim Hallucination
+                </span>
+              </div>
+
+              <!-- Accessible Preset Toggle Pills (aria-pressed) -->
+              <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;" role="group"
+                aria-label="Curated Bridal and Groom Accessories">
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_kundan_bridal_set"
+                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_kundan_bridal_set', this)">
+                  👑 Kundan &amp; Emerald Bridal Set
+                </button>
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_polki_ruby_set"
+                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_polki_ruby_set', this)">
+                  💎 Jadau Polki &amp; Ruby Set
+                </button>
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_temple_jhumka_tikka"
+                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_temple_jhumka_tikka', this)">
+                  ✨ Temple Jhumka &amp; Tikka
+                </button>
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_haldi_gold_aviator"
+                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_haldi_gold_aviator', this)">
+                  🕶️ Gold Aviator Sunglasses
+                </button>
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_bridal_rosegold_cateye"
+                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_bridal_rosegold_cateye', this)">
+                  🌸 Rose-Gold Cat-Eye Glasses
+                </button>
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_jodhpuri_bandhani_safa"
+                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_jodhpuri_bandhani_safa', this)">
+                  👳‍♂️ Jodhpuri Bandhani Safa + Kalgi
+                </button>
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_groom_kanthla_mala"
+                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_groom_kanthla_mala', this)">
+                  📿 Groom Pearl &amp; Emerald Mala
+                </button>
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_crimson_zardozi_potli"
+                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_crimson_zardozi_potli', this)">
+                  👛 Crimson Zardozi Potli Bag
+                </button>
+              </div>
+
+              <!-- Custom Tray/Frame/Safa Scanner + Venue Lighting Controls -->
+              <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end;">
+                <div>
+                  <label for="venueLightingSelect"
+                    style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); text-transform:uppercase; margin-bottom:3px;">
+                    🪔 Wedding Venue Lighting
+                  </label>
+                  <select id="venueLightingSelect" class="select-input" style="font-size:0.75rem; padding:6px 8px;"
+                    onchange="applyEnsembleStackToCurrentLook()">
+                    <option value="showroom_neutral" selected>Showroom Neutral (True Reference)</option>
+                    <option value="haldi_sunlight">Haldi Morning Sun (5500K Golden)</option>
+                    <option value="sangeet_stage">Sangeet Night Stage (Diamond Sparkle)</option>
+                    <option value="mandap_firelight">Sacred Mandap Firelight (2800K Gold)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="customAccessoryCategorySelect"
+                    style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); text-transform:uppercase; margin-bottom:3px;">
+                    📷 Scan Counter Tray / Glasses / Safa Cloth
+                  </label>
+                  <div style="display:flex; gap:6px;">
+                    <select id="customAccessoryCategorySelect" class="select-input"
+                      style="font-size:0.74rem; padding:6px 6px; width:48%;">
+                      <option value="jewellery_set" selected>Velvet Jewellery Tray</option>
+                      <option value="eyewear">2D Eyeglasses / Frame</option>
+                      <option value="safa_turban">Flat Safa / Pagdi Cloth</option>
+                      <option value="potli_bag">Bridal Potli Bag</option>
+                    </select>
+                    <input type="file" id="customAccessoryFileInput" accept="image/*" style="display:none;"
+                      onchange="handleCustomAccessoryScan(event)" />
+                    <button type="button" class="btn-secondary"
+                      style="flex:1; padding:6px 8px; font-size:0.74rem; font-weight:700; min-block-size:34px;"
+                      onclick="document.getElementById('customAccessoryFileInput').click()">
+                      + Scan Tray / Frame
+                    </button>
+                  </div>
+                </div>
+                <button type="button" class="btn-secondary"
+                  style="padding:6px 10px; font-size:0.74rem; font-weight:700; min-block-size:34px;"
+                  onclick="resetEnsembleStack()">
+                  ↺ Reset Layers
+                </button>
+              </div>
+            </div>
+
             <!-- Showroom Kiosk Scan-to-Download QR Code Panel -->
             <div id="kioskQrPanel"
               style="display:none; margin-top:12px; padding:12px; background:var(--bg-surface); border:1px solid var(--border-hairline); border-radius:8px; align-items:center; gap:14px;">
@@ -1816,6 +1919,7 @@
         document.getElementById('beforeAfterContainer').style.display = 'none';
         const engineLabel = data.engine_used || 'ShaadiVastra Couture AI (16-Bit Ultra HD)';
         document.getElementById('providerBadge').textContent = data.cached ? `${engineLabel} · Instant` : `${engineLabel}`;
+        pureOutfitBaseUrl = data.image_url || (data.saved_path ? '/' + data.saved_path : fastImgUrl);
 
         // Prepare Before/After Curtain Slider & Compare controls
         document.getElementById('sliderBeforeImg').src = document.getElementById('beforeStageImg').src;
@@ -2007,6 +2111,104 @@
     window.onCatalogUpdated = initStudioPage;
     window.onWishlistUpdated = () => selectStudioDesign(selectedDesignId, true);
     window.addEventListener('DOMContentLoaded', initStudioPage);
+
+    // =========================================================================
+    // Complete Shaadi Ensemble Stacker (Jewellery Tray • Eyewear • Safa • Light)
+    // =========================================================================
+    const activeEnsemblePresetIds = new Set();
+    let customAccessoryScanFile = null;
+    let pureOutfitBaseUrl = null;
+
+    function toggleEnsembleAccessory(presetId, btnEl) {
+      if (activeEnsemblePresetIds.has(presetId)) {
+        activeEnsemblePresetIds.delete(presetId);
+        btnEl.classList.remove('active');
+        btnEl.setAttribute('aria-pressed', 'false');
+      } else {
+        activeEnsemblePresetIds.add(presetId);
+        btnEl.classList.add('active');
+        btnEl.setAttribute('aria-pressed', 'true');
+      }
+      applyEnsembleStackToCurrentLook();
+    }
+
+    function handleCustomAccessoryScan(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      customAccessoryScanFile = file;
+      applyEnsembleStackToCurrentLook();
+    }
+
+    function resetEnsembleStack() {
+      activeEnsemblePresetIds.clear();
+      customAccessoryScanFile = null;
+      document.querySelectorAll('.ensemble-acc-btn').forEach((btn) => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-pressed', 'false');
+      });
+      const lightSel = document.getElementById('venueLightingSelect');
+      if (lightSel) lightSel.value = 'showroom_neutral';
+      if (pureOutfitBaseUrl) {
+        const resImg = document.getElementById('resultImage');
+        resImg.src = pureOutfitBaseUrl;
+        resImg.style.display = 'block';
+        document.getElementById('sliderAfterImg').src = pureOutfitBaseUrl;
+      }
+      const statusEl = document.getElementById('ensembleStatusLive');
+      if (statusEl) statusEl.textContent = 'Reset to Pure Outfit View';
+    }
+
+    async function applyEnsembleStackToCurrentLook() {
+      const resImg = document.getElementById('resultImage');
+      const currentDisplayed = (resImg && resImg.style.display !== 'none' && resImg.getAttribute('src'))
+        ? resImg.getAttribute('src')
+        : activePresetModelUrl;
+      if (!pureOutfitBaseUrl || !currentDisplayed.includes('/outputs/ensemble_')) {
+        pureOutfitBaseUrl = currentDisplayed;
+      }
+      const baseToLayer = pureOutfitBaseUrl || activePresetModelUrl;
+      const lightingVal = document.getElementById('venueLightingSelect').value;
+      const customCat = document.getElementById('customAccessoryCategorySelect').value;
+
+      if (activeEnsemblePresetIds.size === 0 && !customAccessoryScanFile && lightingVal === 'showroom_neutral') {
+        resetEnsembleStack();
+        return;
+      }
+
+      const statusEl = document.getElementById('ensembleStatusLive');
+      if (statusEl) statusEl.textContent = 'Layering Ensemble (<350ms)...';
+
+      try {
+        const fd = new FormData();
+        fd.append('base_image_url', baseToLayer);
+        fd.append('model_id', activePresetModelUrl);
+        fd.append('preset_accessory_ids', Array.from(activeEnsemblePresetIds).join(','));
+        fd.append('custom_accessory_category', customCat);
+        fd.append('venue_lighting', lightingVal);
+        if (customAccessoryScanFile) {
+          fd.append('custom_accessory_image', customAccessoryScanFile);
+        }
+
+        const resp = await fetch('/api/v1/accessories/layer', { method: 'POST', body: fd });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.message || 'Accessory layering failed');
+
+        document.getElementById('afterEmptyMsg').style.display = 'none';
+        resImg.src = data.output_url;
+        resImg.style.display = 'block';
+        document.getElementById('sliderAfterImg').src = data.output_url;
+        document.getElementById('sliderBeforeImg').src = activePresetModelUrl;
+        document.getElementById('toggleSliderBtn').style.display = 'inline-block';
+        const layersDesc = (data.applied_layers && data.applied_layers.length > 0)
+          ? data.applied_layers.join(' + ')
+          : 'Venue Relighting';
+        if (statusEl) {
+          statusEl.textContent = `✓ Layered: ${layersDesc} (${Math.round(data.elapsed_ms)}ms)`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Error: ${err.message}`;
+      }
+    }
   </script>
 </body>
 

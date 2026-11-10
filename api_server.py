@@ -50,6 +50,7 @@ from core.pipeline_orchestrator import (
     run_step3_and_step4_vton,
 )
 from core.modules.tryon.tryon_router import tryon_enterprise_router
+from core.modules.accessory import accessory_router
 
 import asyncio
 import hashlib
@@ -283,6 +284,7 @@ app = FastAPI(
     version="1.0.0"
 )
 app.include_router(tryon_enterprise_router)
+app.include_router(accessory_router)
 
 # CORS middleware to allow requests from Next.js frontend
 app.add_middleware(

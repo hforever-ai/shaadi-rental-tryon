@@ -1,0 +1,113 @@
+"""Layer 4 (Domain Service): Complete Shaadi Ensemble, Jewellery, Eyewear, Safa & Relighting Orchestrator."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from core.modules.accessory.accessory_adapter import AccessoryPipelineAdapter
+from core.modules.accessory.accessory_model import (
+    AccessoryCategory,
+    AccessoryPresetDto,
+    EnsembleLayerRequestDto,
+    EnsembleLayerResponseDto,
+)
+from core.modules.accessory.accessory_repository import AccessoryRepository
+from core.utils.core_utils import GLOBAL_TELEMETRY, StringUtils, TimeUtils
+
+_Z_ORDER_PRIORITY: dict[AccessoryCategory, int] = {
+    AccessoryCategory.NECKLACE: 10,
+    AccessoryCategory.JEWELLERY_SET: 20,
+    AccessoryCategory.EARRINGS: 30,
+    AccessoryCategory.SAFA_TURBAN: 40,
+    AccessoryCategory.EYEWEAR: 50,
+    AccessoryCategory.POTLI_BAG: 60,
+}
+
+
+class AccessoryDomainService:
+    """Constructor-injected domain service for Complete Shaadi Ensemble & Accessory layering."""
+
+    def __init__(
+        self,
+        *,
+        repository: AccessoryRepository | None = None,
+        adapter: AccessoryPipelineAdapter | None = None,
+    ) -> None:
+        self._repo = repository or AccessoryRepository()
+        self._adapter = adapter or AccessoryPipelineAdapter(
+            project_root=self._repo.project_root,
+            outputs_dir=self._repo.outputs_dir,
+        )
+
+    def get_catalog_manifest(
+        self,
+        *,
+        category: AccessoryCategory | None = None,
+        model_area: str | None = None,
+    ) -> dict[str, Any]:
+        """Return all curated accessory presets and venue lighting modes for Studio UI bootstrap."""
+        presets = self._repo.list_accessory_presets(category=category, model_area=model_area)
+        lighting_modes = self._repo.list_venue_lighting_profiles()
+        return {
+            "reference_ipd_mm": 63.0,
+            "presets": [p.model_dump(mode="json") for p in presets],
+            "venue_lighting_modes": [m.model_dump(mode="json") for m in lighting_modes],
+        }
+
+    def apply_ensemble_layers(
+        self,
+        request: EnsembleLayerRequestDto,
+        *,
+        custom_image_bytes: bytes | None = None,
+    ) -> EnsembleLayerResponseDto:
+        """Stack curated accessory presets, optional custom scan, and venue lighting over a base look."""
+        t0 = TimeUtils.start_timer_ns()
+        GLOBAL_TELEMETRY.increment_counter("accessory.layer_requests_total")
+
+        base_img = self._adapter.load_base_image(request.base_image_url)
+        if self._repo.has_static_landmarks(request.model_id):
+            landmarks = self._repo.get_model_landmarks(request.model_id)
+        else:
+            landmarks = self._adapter.resolve_dynamic_landmarks(
+                base_img,
+                model_id=StringUtils.default_if_blank(request.model_id, "custom_user"),
+            )
+
+        presets: list[AccessoryPresetDto] = []
+        for pid in request.preset_accessory_ids:
+            if not StringUtils.is_blank(pid):
+                presets.append(self._repo.get_accessory_preset_by_id(pid.strip()))
+        presets.sort(key=lambda p: _Z_ORDER_PRIORITY.get(p.category, 50))
+
+        custom_img = (
+            self._adapter.decode_uploaded_image(custom_image_bytes)
+            if custom_image_bytes
+            else None
+        )
+        lighting_profile = self._repo.get_venue_lighting_profile(request.venue_lighting)
+
+        output_url, applied_labels = self._adapter.render_ensemble(
+            base_img,
+            landmarks,
+            presets=presets,
+            custom_img=custom_img,
+            custom_category=request.custom_accessory_category,
+            lighting_profile=lighting_profile,
+        )
+        elapsed_ms = TimeUtils.elapsed_ms(t0)
+        GLOBAL_TELEMETRY.record_latency("accessory.layer_latency", elapsed_ms)
+
+        return EnsembleLayerResponseDto(
+            status="success",
+            output_url=output_url,
+            model_id=landmarks.model_id,
+            applied_layers=applied_labels,
+            venue_lighting=request.venue_lighting,
+            ipd_mm_reference=63.0,
+            elapsed_ms=elapsed_ms,
+            meta={
+                "landmarks_model_area": landmarks.model_area,
+                "ipd_px": landmarks.ipd_px,
+                "warmth_kelvin": lighting_profile.warmth_kelvin,
+            },
+        )

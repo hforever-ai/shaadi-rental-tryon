@@ -49,19 +49,29 @@ class ErrorCode(StrEnum):
 
 
 class AppBaseError(Exception):
-    """Structured base exception with machine-readable code and context."""
+    """Structured base exception with machine-readable code, HTTP status, and context."""
 
     def __init__(
         self,
-        message: str,
+        message: str = "Application error",
         *,
         code: ErrorCode = ErrorCode.VALIDATION_FAILED,
+        http_status: int = 400,
         context: Mapping[str, Any] | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
         self.code = code
+        self.http_status = http_status
         self.context: Mapping[str, Any] = dict(context) if context else {}
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "status": "error",
+            "code": self.code.value,
+            "message": self.message,
+            "context": dict(self.context),
+        }
 
 
 class BaseDto(BaseModel):
