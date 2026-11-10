@@ -1,0 +1,50 @@
+"""Layer 5 (Router): Thin FastAPI HTTP Controller for Phase 8 Next-Gen Gap Closure (US-301 to US-304)."""
+
+from __future__ import annotations
+
+from typing import Callable
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+
+from core.modules.lifecycle.nextgen_gap_model import (
+    MasterjiFittingSlipRequestDto,
+    RentalTimelineQuoteRequestDto,
+    ShaadiTrunkStoryboardRequestDto,
+    SkinUndertoneMatchRequestDto,
+)
+from core.modules.lifecycle.nextgen_gap_service import NextGenGapDomainService
+from core.utils.core_utils import AppBaseError, BaseDto
+
+nextgen_gap_router = APIRouter(tags=["India Wedding Next-Gen Gap Closure"])
+_NEXTGEN_SERVICE = NextGenGapDomainService()
+
+
+def _respond(action: Callable[[], BaseDto]) -> JSONResponse:
+    try:
+        return JSONResponse(status_code=200, content=action().model_dump(mode="json"))
+    except AppBaseError as exc:
+        return JSONResponse(status_code=exc.http_status, content=exc.to_dict())
+
+
+@nextgen_gap_router.post("/masterji-fitting-slip")
+async def create_masterji_fitting_slip_endpoint(payload: MasterjiFittingSlipRequestDto) -> JSONResponse:
+    """Render a `1200x900` AI Masterji Sizing, Heel-Height & Blouse/Choli Blueprint Card (`US-301`)."""
+    return _respond(lambda: _NEXTGEN_SERVICE.create_masterji_fitting_slip(payload))
+
+
+@nextgen_gap_router.post("/shaadi-trunk-storyboard")
+async def create_shaadi_trunk_storyboard_endpoint(payload: ShaadiTrunkStoryboardRequestDto) -> JSONResponse:
+    """Render a `1440x960` 4-Ceremony Complete Shaadi Trunk Storyboard (`US-302`)."""
+    return _respond(lambda: _NEXTGEN_SERVICE.create_shaadi_trunk_storyboard(payload))
+
+
+@nextgen_gap_router.post("/rental-timeline-quote")
+async def quote_rental_timeline_endpoint(payload: RentalTimelineQuoteRequestDto) -> JSONResponse:
+    """Compute 3-Day Advance Trial Delivery Timeline & ₹299 Zari/Stain Protection Waiver (`US-303`)."""
+    return _respond(lambda: _NEXTGEN_SERVICE.quote_rental_timeline_and_waiver(payload))
+
+
+@nextgen_gap_router.post("/undertone-matchmaker")
+async def match_skin_undertone_endpoint(payload: SkinUndertoneMatchRequestDto) -> JSONResponse:
+    """Analyze Indian skin undertone & recommend top 3 ceremony-matched SKUs (`US-304`)."""
+    return _respond(lambda: _NEXTGEN_SERVICE.match_skin_undertone_and_ceremony(payload))

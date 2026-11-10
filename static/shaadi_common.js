@@ -750,19 +750,41 @@ function openGlobalInspectModal(designId) {
           <div class="two-col control-group">
             <div>
               <label class="control-label">Select Size</label>
-              <select name="size" class="select-input">
+              <select name="size" id="svModalSizeSelect" class="select-input" onchange="refreshModalRentalTimelineQuote('${d.id}')">
                 ${(d.sizes || []).map((s) => `<option value="${s}">${s}</option>`).join('')}
               </select>
             </div>
             <div>
-              <label class="control-label">Delivery Date *</label>
-              <input type="date" name="event_date" class="text-input" required value="2026-11-28" />
+              <label class="control-label">Event / Wedding Date *</label>
+              <input type="date" name="event_date" id="svModalEventDateInput" class="text-input" required value="2026-11-28" onchange="refreshModalRentalTimelineQuote('${d.id}')" />
             </div>
           </div>
 
-          <div class="control-group">
-            <label class="control-label">Alteration Measurements (Optional)</label>
-            <input type="text" name="measurements" class="text-input" placeholder="e.g. Chest 40 in, Waist 34 in, Height 5ft 9in" />
+          <div class="two-col control-group">
+            <div>
+              <label class="control-label">Footwear Heel Height (Hem Fit)</label>
+              <select id="svModalHeelSelect" class="select-input" onchange="refreshModalRentalTimelineQuote('${d.id}')">
+                <option value="0.0">0.0&quot; Flat Mojari / Jutti</option>
+                <option value="2.0">2.0&quot; Comfort Block Heel</option>
+                <option value="3.0" selected>3.0&quot; Bridal Wedge Heel</option>
+                <option value="4.0">4.0&quot; High Stiletto Heel</option>
+              </select>
+            </div>
+            <div>
+              <label class="control-label">Alteration Measurements (Optional)</label>
+              <input type="text" name="measurements" id="svModalMeasurementsInput" class="text-input" placeholder="e.g. Chest 40 in, Waist 34 in, +3 in Heel" />
+            </div>
+          </div>
+
+          <div style="margin-top:10px; padding:11px 13px; background:#FFFBEB; border:1px solid #FDE68A; border-radius:12px;">
+            <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; font-size:0.82rem; font-weight:700; color:#78350F;">
+              <input type="checkbox" id="svWaiverToggle" checked onchange="refreshModalRentalTimelineQuote('${d.id}')" style="margin-top:3px;" />
+              <span>🛡️ <strong>₹299 Zari, Sequin &amp; Haldi/Mehendi Stain Protection Waiver</strong> — Slashes refundable security deposit by <strong>70%</strong> &amp; covers up to ₹15,000 accidental wedding wear-and-tear.</span>
+            </label>
+          </div>
+
+          <div id="svTimelineQuoteBanner" style="margin-top:10px; padding:11px 13px; background:#F0FDF4; border:1px solid #BBF7D0; border-radius:12px; font-size:0.78rem; color:#14532D;">
+            🚚 Calculating 3-Day Advance Trial Delivery Timeline &amp; Deposit Shield...
           </div>
 
           <div id="svBookingConfirmMsg" style="display:none; margin-top:14px; padding:12px 16px; background:#DCFCE7; border:1px solid #86EFAC; color:#14532D; border-radius:8px; font-size:0.9rem;"></div>
@@ -783,6 +805,52 @@ function openGlobalInspectModal(designId) {
     </div>
   `;
   openSVDialog('svInspectModal');
+  refreshModalRentalTimelineQuote(d.id);
+}
+
+async function refreshModalRentalTimelineQuote(designId) {
+  const banner = document.getElementById('svTimelineQuoteBanner');
+  const sizeEl = document.getElementById('svModalSizeSelect');
+  const dateEl = document.getElementById('svModalEventDateInput');
+  const waiverEl = document.getElementById('svWaiverToggle');
+  const btn = document.getElementById('svConfirmBookingBtn');
+  if (!banner || !sizeEl || !dateEl) return;
+  try {
+    const resp = await fetch('/api/v1/lifecycle/rental-timeline-quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        design_id: designId,
+        size: sizeEl.value,
+        event_date: dateEl.value,
+        damage_waiver_enabled: Boolean(waiverEl && waiverEl.checked),
+      }),
+    });
+    const q = await resp.json();
+    if (!resp.ok || !q.success) return;
+    if (!q.is_available) {
+      banner.style.background = '#FEF2F2';
+      banner.style.borderColor = '#FECACA';
+      banner.style.color = '#7F1D1D';
+      banner.innerHTML = `<strong>📅 Date Conflict:</strong> ${escapeHtml(q.conflict_reason)}`;
+      return;
+    }
+    banner.style.background = '#F0FDF4';
+    banner.style.borderColor = '#BBF7D0';
+    banner.style.color = '#14532D';
+    banner.innerHTML = `
+      <div style="font-weight:800; margin-bottom:4px;">✅ 3-Day Advance Trial Delivery Guaranteed • Deposit Reduced to ₹${q.effective_refundable_deposit_inr.toLocaleString('en-IN')} (was ₹${q.standard_deposit_inr.toLocaleString('en-IN')})</div>
+      <div style="display:flex; flex-wrap:wrap; gap:10px; font-size:0.74rem; color:#166534;">
+        <span>📦 <strong>Doorstep Trial:</strong> ${escapeHtml(q.doorstep_trial_delivery_date)} (-3d)</span>
+        <span>🪡 <strong>Free Alteration Buffer:</strong> ${escapeHtml(q.free_alteration_buffer_date)} (-2d)</span>
+        <span>🎉 <strong>Wedding Day:</strong> ${escapeHtml(q.event_date)}</span>
+        <span>🔄 <strong>Return Pickup:</strong> ${escapeHtml(q.return_pickup_date)} (+2d)</span>
+      </div>
+    `;
+    if (btn) {
+      btn.textContent = `Book Outfit (₹${q.total_payable_now_inr.toLocaleString('en-IN')} incl. Deposit Shield)`;
+    }
+  } catch (_) {}
 }
 
 async function submitGlobalBooking(event, designId) {

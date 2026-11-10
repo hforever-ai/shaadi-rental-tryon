@@ -1,0 +1,100 @@
+"""Layer 3 (Adapter): Phase 8 Next-Gen India Shaadi Gap-Closure Adapter (US-301, US-302, US-304)."""
+
+from __future__ import annotations
+
+from typing import Any
+from PIL import Image
+
+from core.modules.lifecycle.lifecycle_adapter import LifecyclePipelineAdapter
+from core.steps.step2_saree_reconstruction.nextgen_gap_compositor import (
+    analyze_skin_undertone_and_match,
+    render_masterji_fitting_slip,
+    render_shaadi_trunk_storyboard,
+)
+
+
+class NextGenGapAdapter(LifecyclePipelineAdapter):
+    """Adapter bridging Masterji Fitting Slip, 4-Ceremony Shaadi Trunk & Undertone Matchmaker CV engines."""
+
+    _TRUNK_DEFAULTS = {
+        "Bride": (
+            "/static/catalog/SV-107.jpg",
+            "/static/catalog/SV-106.jpg",
+            "/static/catalog/SV-108.jpg",
+            "/static/catalog/SV-102.jpg",
+        ),
+        "Groom": (
+            "/static/catalog/SV-109.jpg",
+            "/static/catalog/SV-105.jpg",
+            "/static/catalog/SV-113.jpg",
+            "/static/catalog/SV-101.jpg",
+        ),
+    }
+
+    def build_masterji_fitting_slip(
+        self,
+        base_img: Image.Image,
+        *,
+        gender: str,
+        height_cm: int,
+        heel_inches: float,
+        fit_preference: str,
+        blouse_cut: str,
+        sleeve_length: str,
+        midriff_coverage: str,
+    ) -> tuple[str, dict[str, Any]]:
+        """Render and save a `1200x900` Masterji Tailoring & Blouse-Cut Blueprint Sheet (`US-301`)."""
+        slip_img, meta = render_masterji_fitting_slip(
+            base_img,
+            gender=gender,
+            height_cm=height_cm,
+            heel_inches=heel_inches,
+            fit_preference=fit_preference,
+            blouse_cut=blouse_cut,
+            sleeve_length=sleeve_length,
+            midriff_coverage=midriff_coverage,
+        )
+        return self._save_jpeg(slip_img, "masterji_slip"), meta
+
+    def build_shaadi_trunk_storyboard(
+        self,
+        *,
+        role: str,
+        haldi_url: str,
+        mehendi_url: str,
+        sangeet_url: str,
+        wedding_url: str,
+        trunk_title: str,
+        rents_inr: tuple[int, int, int, int],
+    ) -> tuple[str, tuple[str, ...], int, int, int]:
+        """Render and save a `1440x960` 4-Ceremony Complete Shaadi Trunk Storyboard (`US-302`)."""
+        key = "Groom" if role.strip().lower() == "groom" else "Bride"
+        d_h, d_m, d_s, d_w = self._TRUNK_DEFAULTS[key]
+        img_h = self.load_image_from_url(haldi_url or d_h)
+        img_m = self.load_image_from_url(mehendi_url or d_m)
+        img_s = self.load_image_from_url(sangeet_url or d_s)
+        img_w = self.load_image_from_url(wedding_url or d_w)
+        board_img, labels, indiv_total, bundle_rent, savings_inr = render_shaadi_trunk_storyboard(
+            img_h,
+            img_m,
+            img_s,
+            img_w,
+            role=key,
+            trunk_title=trunk_title,
+            rents_inr=rents_inr,
+        )
+        return self._save_jpeg(board_img, f"shaadi_trunk_{key.lower()}"), labels, indiv_total, bundle_rent, savings_inr
+
+    def analyze_undertone_match(
+        self,
+        person_img: Image.Image,
+        *,
+        gender: str,
+        ceremony_time: str,
+    ) -> dict[str, Any]:
+        """Run deterministic CV skin undertone analysis and return top 3 ceremony SKUs (`US-304`)."""
+        return analyze_skin_undertone_and_match(
+            person_img,
+            gender=gender,
+            ceremony_time=ceremony_time,
+        )

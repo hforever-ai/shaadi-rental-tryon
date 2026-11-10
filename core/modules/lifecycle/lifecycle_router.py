@@ -14,9 +14,11 @@ from core.modules.lifecycle.lifecycle_model import (
     ZariShimmerReelRequestDto,
 )
 from core.modules.lifecycle.lifecycle_service import LifecycleDomainService
+from core.modules.lifecycle.nextgen_gap_router import nextgen_gap_router
 from core.utils.core_utils import AppBaseError, BaseDto
 
 router = APIRouter(prefix="/api/v1/lifecycle", tags=["India Wedding Lifecycle"])
+router.include_router(nextgen_gap_router)
 _SERVICE = LifecycleDomainService()
 
 

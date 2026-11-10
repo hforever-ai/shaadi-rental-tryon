@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from urllib.parse import quote
 from pydantic import Field, field_validator
+from core.modules.lifecycle.nextgen_gap_model import (  # noqa: F401
+    MasterjiFittingSlipRequestDto, MasterjiFittingSlipResponseDto,
+    RentalTimelineQuoteRequestDto, RentalTimelineQuoteResponseDto,
+    ShaadiTrunkStoryboardRequestDto, ShaadiTrunkStoryboardResponseDto,
+    SkinUndertoneMatchRequestDto, SkinUndertoneMatchResponseDto, UndertoneMatchedSkuDto,
+)
 from core.utils.core_utils import BaseDto, StringUtils
 
 

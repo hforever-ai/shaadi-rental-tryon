@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 import hashlib
 import json
 from pathlib import Path
 from typing import Any
 
-from core.modules.lifecycle.lifecycle_model import HygienePassportDto
+from core.modules.lifecycle.lifecycle_model import (
+    HygienePassportDto,
+    RentalTimelineQuoteRequestDto,
+    RentalTimelineQuoteResponseDto,
+)
 from core.utils.core_utils import AppBaseError, ErrorCode, StringUtils
 
 
@@ -112,4 +116,64 @@ class LifecycleRepository:
         return HygienePassportDto(
             certificate_id=f"HYG-{digest[:8]}",
             tamper_seal_code=f"SEAL-UV254-{digest[8:14]}",
+        )
+
+    def compute_rental_timeline_and_waiver(
+        self,
+        request: RentalTimelineQuoteRequestDto,
+        *,
+        existing_bookings: list[dict[str, Any]] | None = None,
+    ) -> RentalTimelineQuoteResponseDto:
+        """Compute 3-Day Advance Trial Delivery Timeline, availability & ₹299 Stain Protection Waiver (`US-303`)."""
+        ev_date = self._parse_iso_date(request.event_date) or date(2026, 11, 28)
+        dispatch_dt = (ev_date - timedelta(days=4)).isoformat()
+        trial_dt = (ev_date - timedelta(days=3)).isoformat()
+        buffer_dt = (ev_date - timedelta(days=2)).isoformat()
+        pickup_dt = (ev_date + timedelta(days=2)).isoformat()
+
+        is_avail = True
+        conflict_msg = ""
+        try:
+            self.assert_no_rental_date_collision(
+                design_id=request.design_id,
+                size=request.size,
+                event_date=ev_date.isoformat(),
+                existing_bookings=existing_bookings,
+            )
+        except AppBaseError as exc:
+            is_avail = False
+            conflict_msg = exc.message
+
+        if request.opt_in_stain_protection_waiver:
+            waiver_fee = 299
+            eff_deposit = int(round(request.base_deposit_inr * 0.30))
+            saved_dep = max(0, request.base_deposit_inr - eff_deposit)
+            coverage_limit = 15000
+        else:
+            waiver_fee = 0
+            eff_deposit = request.base_deposit_inr
+            saved_dep = 0
+            coverage_limit = 0
+
+        summary = (
+            f"📦 Doorstep Trial Delivery: {trial_dt} (3 Days Before Event) • "
+            f"🪡 Express Fitting Buffer: {buffer_dt} • "
+            f"🛡️ Deposit Reduced to Rs.{eff_deposit:,} (Save Rs.{saved_dep:,})"
+        )
+        return RentalTimelineQuoteResponseDto(
+            design_id=request.design_id.strip().upper(),
+            size=request.size.strip().upper(),
+            is_available=is_avail,
+            conflict_reason=conflict_msg,
+            dispatch_date=dispatch_dt,
+            doorstep_trial_delivery_date=trial_dt,
+            free_alteration_buffer_date=buffer_dt,
+            event_date=ev_date.isoformat(),
+            return_pickup_date=pickup_dt,
+            waiver_fee_inr=waiver_fee,
+            base_deposit_inr=request.base_deposit_inr,
+            effective_refundable_deposit_inr=eff_deposit,
+            deposit_saved_inr=saved_dep,
+            damage_coverage_limit_inr=coverage_limit,
+            timeline_summary=summary,
         )

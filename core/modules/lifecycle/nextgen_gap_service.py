@@ -1,0 +1,142 @@
+"""Layer 4 (Domain Service): Phase 8 Next-Gen India Shaadi Gap-Closure Orchestrator (US-301 to US-304)."""
+
+from __future__ import annotations
+
+from core.modules.lifecycle.lifecycle_repository import LifecycleRepository
+from core.modules.lifecycle.nextgen_gap_adapter import NextGenGapAdapter
+from core.modules.lifecycle.nextgen_gap_model import (
+    MasterjiFittingSlipRequestDto,
+    MasterjiFittingSlipResponseDto,
+    RentalTimelineQuoteRequestDto,
+    RentalTimelineQuoteResponseDto,
+    ShaadiTrunkStoryboardRequestDto,
+    ShaadiTrunkStoryboardResponseDto,
+    SkinUndertoneMatchRequestDto,
+    SkinUndertoneMatchResponseDto,
+    UndertoneMatchedSkuDto,
+)
+from core.utils.core_utils import GLOBAL_TELEMETRY, TimeUtils
+
+
+class NextGenGapDomainService:
+    """Constructor-injected domain service for Masterji Slip, 4-Ceremony Trunk, Timeline Quote & Undertone Match."""
+
+    def __init__(
+        self,
+        *,
+        repository: LifecycleRepository | None = None,
+        adapter: NextGenGapAdapter | None = None,
+    ) -> None:
+        self._repo = repository or LifecycleRepository()
+        self._adapter = adapter or NextGenGapAdapter(
+            project_root=self._repo.project_root,
+            outputs_dir=self._repo.outputs_dir,
+            models_dir=self._repo.models_dir,
+        )
+
+    def create_masterji_fitting_slip(
+        self,
+        request: MasterjiFittingSlipRequestDto,
+    ) -> MasterjiFittingSlipResponseDto:
+        """Render a `1200x900` Masterji Tailoring & Blouse-Cut Blueprint Sheet (`US-301`)."""
+        t0 = TimeUtils.start_timer_ns()
+        GLOBAL_TELEMETRY.increment_counter("lifecycle.masterji_slip_total")
+        base_img = self._adapter.load_image_from_url(request.base_image_url)
+        out_url, meta = self._adapter.build_masterji_fitting_slip(
+            base_img,
+            gender=request.gender,
+            height_cm=request.height_cm,
+            heel_inches=request.heel_inches,
+            fit_preference=request.fit_preference,
+            blouse_cut=request.blouse_cut,
+            sleeve_length=request.sleeve_length,
+            midriff_coverage=request.midriff_coverage,
+        )
+        elapsed_ms = TimeUtils.elapsed_ms(t0)
+        return MasterjiFittingSlipResponseDto(
+            output_url=out_url,
+            recommended_size=meta["recommended_size"],
+            chest_bust_in=meta["chest_bust_in"],
+            waist_in=meta["waist_in"],
+            hip_in=meta["hip_in"],
+            shoulder_in=meta["shoulder_in"],
+            blouse_choli_length_in=meta["blouse_choli_length_in"],
+            floor_skirt_length_with_heels_in=meta["floor_skirt_length_with_heels_in"],
+            reversible_margin_in=meta["reversible_margin_in"],
+            blouse_cut=request.blouse_cut,
+            sleeve_length=request.sleeve_length,
+            midriff_coverage=request.midriff_coverage,
+            masterji_summary=meta["masterji_summary"],
+            elapsed_ms=elapsed_ms,
+        )
+
+    def create_shaadi_trunk_storyboard(
+        self,
+        request: ShaadiTrunkStoryboardRequestDto,
+    ) -> ShaadiTrunkStoryboardResponseDto:
+        """Render a `1440x960` 4-Ceremony Complete Shaadi Trunk Storyboard (`US-302`)."""
+        t0 = TimeUtils.start_timer_ns()
+        GLOBAL_TELEMETRY.increment_counter("lifecycle.shaadi_trunk_total")
+        out_url, labels, indiv_total, bundle_rent, savings_inr = self._adapter.build_shaadi_trunk_storyboard(
+            role=request.role,
+            haldi_url=request.haldi_image_url,
+            mehendi_url=request.mehendi_image_url,
+            sangeet_url=request.sangeet_image_url,
+            wedding_url=request.wedding_image_url,
+            trunk_title=request.trunk_title,
+            rents_inr=request.rents_inr,
+        )
+        elapsed_ms = TimeUtils.elapsed_ms(t0)
+        norm_role = "Groom" if request.role.strip().lower() == "groom" else "Bride"
+        return ShaadiTrunkStoryboardResponseDto(
+            output_url=out_url,
+            role=norm_role,
+            ceremonies_rendered=labels,
+            individual_total_inr=indiv_total,
+            trunk_bundle_rent_inr=bundle_rent,
+            trunk_savings_inr=savings_inr,
+            elapsed_ms=elapsed_ms,
+        )
+
+    def quote_rental_timeline_and_waiver(
+        self,
+        request: RentalTimelineQuoteRequestDto,
+    ) -> RentalTimelineQuoteResponseDto:
+        """Compute 3-Day Advance Trial Delivery Timeline & ₹299 Stain Protection Waiver (`US-303`)."""
+        GLOBAL_TELEMETRY.increment_counter("lifecycle.rental_timeline_quote_total")
+        return self._repo.compute_rental_timeline_and_waiver(request)
+
+    def match_skin_undertone_and_ceremony(
+        self,
+        request: SkinUndertoneMatchRequestDto,
+    ) -> SkinUndertoneMatchResponseDto:
+        """Analyze Indian skin undertone & recommend top 3 ceremony-matched SKUs (`US-304`)."""
+        t0 = TimeUtils.start_timer_ns()
+        GLOBAL_TELEMETRY.increment_counter("lifecycle.undertone_match_total")
+        person_img = self._adapter.load_image_from_url(request.person_image_url)
+        res = self._adapter.analyze_undertone_match(
+            person_img,
+            gender=request.gender,
+            ceremony_time=request.ceremony_time,
+        )
+        skus = tuple(
+            UndertoneMatchedSkuDto(
+                sku_id=sku_id,
+                title=title,
+                image_url=img_url,
+                rent_price_inr=rent_inr,
+                match_score_pct=score_pct,
+                why_it_glows=why,
+            )
+            for sku_id, title, img_url, rent_inr, score_pct, why in res["recommended_skus"]
+        )
+        elapsed_ms = TimeUtils.elapsed_ms(t0)
+        return SkinUndertoneMatchResponseDto(
+            undertone_label=res["undertone_label"],
+            undertone_hex=res["undertone_hex"],
+            ceremony_time=request.ceremony_time,
+            styling_guidance=res["styling_guidance"],
+            avoid_palette_note=res["avoid_palette_note"],
+            recommended_skus=skus,
+            elapsed_ms=elapsed_ms,
+        )

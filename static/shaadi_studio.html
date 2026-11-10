@@ -1034,7 +1034,7 @@
 
           <hr style="border:none; border-top:1px solid var(--border-hairline); margin:14px 0;" />
 
-          <!-- Step 2: Clean Catalog Outfit Switcher -->
+          <!-- Step 2: Clean Catalog Outfit Switcher + AI Skin-Undertone Matchmaker (US-304) -->
           <div class="step-heading">
             <span class="step-label">2. Switch Outfit (24 Couture Designs)</span>
             <label
@@ -1042,6 +1042,26 @@
               <input type="checkbox" id="autoSyncGenderToggle" checked />
               Auto-match Model
             </label>
+          </div>
+
+          <div style="background:#FAF8F5; border:1px solid var(--border-hairline); border-radius:12px; padding:9px 11px; margin-bottom:10px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+              <span style="font-size:0.74rem; font-weight:800; color:var(--ink);">
+                🎨 AI Skin-Undertone &amp; Ceremony Match
+              </span>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <select id="undertoneCeremonySelect" class="select-input" style="font-size:0.72rem; padding:5px 8px; width:auto;">
+                  <option value="Night (Sangeet / Muhurtham / Reception)" selected>🌙 Night Sangeet / Muhurtham</option>
+                  <option value="Daylight (Haldi / Sundowner)">☀️ Daylight Haldi / Sundowner</option>
+                </select>
+                <button type="button" id="undertoneMatchBtn" class="btn-secondary"
+                  style="padding:5px 10px; font-size:0.72rem; font-weight:800; background:#FDF2F8; border-color:#BE185D; color:#9D174D;"
+                  onclick="runUndertoneMatchmakerFromStudio()">
+                  ✨ Match Undertone
+                </button>
+              </div>
+            </div>
+            <div id="undertoneMatchResultBox" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid var(--border-hairline); font-size:0.74rem;"></div>
           </div>
 
           <div id="catalogModeSection">
@@ -1353,9 +1373,56 @@
                 </div>
               </div>
             </div>
+
+            <!-- US-301: AI Masterji Sizing, Heel-Height & Blouse/Choli Customizer Blueprint -->
+            <div style="margin-top:12px; background:#FDF2F8; border:1px solid #FBCFE8; border-radius:14px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                <span style="font-size:0.78rem; font-weight:800; color:#881337;">
+                  🪡 AI Masterji Sizing, Heel-Height &amp; Blouse-Cut Blueprint
+                </span>
+                <span style="font-size:0.68rem; font-weight:700; color:#15803D;">+2.0&quot; Reversible Kachha-Tanka</span>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <div>
+                  <label for="masterjiHeightCm" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); margin-bottom:3px;">Height (cm)</label>
+                  <input type="number" id="masterjiHeightCm" class="text-input" value="165" min="110" max="205" style="font-size:0.76rem; padding:6px 8px;" />
+                </div>
+                <div>
+                  <label for="masterjiHeelInches" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); margin-bottom:3px;">Footwear Heel Height</label>
+                  <select id="masterjiHeelInches" class="select-input" style="font-size:0.76rem; padding:6px 8px;">
+                    <option value="0.0">0.0&quot; Flat Mojari / Jutti</option>
+                    <option value="2.0">2.0&quot; Comfort Block Heel</option>
+                    <option value="3.0" selected>3.0&quot; Bridal Wedge Heel</option>
+                    <option value="4.0">4.0&quot; High Stiletto Heel</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="masterjiBlouseCut" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); margin-bottom:3px;">Blouse / Collar Cut</label>
+                  <select id="masterjiBlouseCut" class="select-input" style="font-size:0.76rem; padding:6px 8px;">
+                    <option value="Sweetheart Bridal Cut" selected>Sweetheart Bridal Cut</option>
+                    <option value="High-Neck Sabyasachi Cut">High-Neck Sabyasachi Cut</option>
+                    <option value="Boat-Neck Maharani Cut">Boat-Neck Maharani Cut</option>
+                    <option value="Royal Bandhgala Sherwani Collar">Bandhgala Sherwani Collar</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="masterjiCoverage" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); margin-bottom:3px;">Drape &amp; Waist Margin</label>
+                  <select id="masterjiCoverage" class="select-input" style="font-size:0.76rem; padding:6px 8px;">
+                    <option value="Classic Half-Saree Coverage" selected>Classic Bridal Coverage</option>
+                    <option value="Zero-Show Modest Long Choli">Zero-Show Modest Long Choli</option>
+                    <option value="Sculpted Bandhgala Taper">Sculpted Groom Taper</option>
+                  </select>
+                </div>
+              </div>
+              <button type="button" id="masterjiSlipBtn" class="btn-primary"
+                style="width:100%; padding:9px 12px; font-size:0.78rem; font-weight:800; background:#881337; border-color:#881337;"
+                onclick="runMasterjiFittingSlipFromStudio()">
+                📐 Generate AI Masterji Fitting &amp; Blouse Slip
+              </button>
+            </div>
           </div>
 
-          <!-- TAB 3: BRIDE + GROOM JODI, 4-PERSON BARAAT FAMILY & 3S ZARI MOTION REEL -->
+          <!-- TAB 3: BRIDE + GROOM JODI, 4-PERSON BARAAT FAMILY, 4-CEREMONY SHAADI TRUNK & 3S ZARI MOTION REEL -->
           <div id="studioCfgTab3" style="display:none;">
             <div style="background:var(--bg-page); border:1px solid var(--border-hairline); border-radius:16px; padding:14px; margin-bottom:12px;">
               <div style="font-size:0.82rem; font-weight:800; color:var(--ink); margin-bottom:10px;">
@@ -1406,6 +1473,11 @@
                 onclick="runBaraatFamilyFrameFromStudio()">
                 👨‍👩‍👧‍👦 4-Person Family
               </button>
+              <button type="button" id="shaadiTrunkBtn" class="btn-secondary"
+                style="grid-column:span 2; padding:11px 10px; font-size:0.80rem; font-weight:800; background:#FFFBEB; border-color:#D97706; color:#92400E;"
+                onclick="runShaadiTrunkFromStudio()">
+                🧳 4-Ceremony Complete Shaadi Trunk (Haldi &rarr; Vivah • 25% Off)
+              </button>
               <button type="button" id="zariShimmerReelBtn" class="btn-secondary"
                 style="padding:12px 10px; font-size:0.80rem; font-weight:800; background:#FEF2F2; border-color:#DC2626; color:#991B1B;"
                 onclick="runZariShimmerReelFromStudio()">
@@ -1430,7 +1502,7 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js?v=49074b8906"></script>
+  <script src="/static/shaadi_common.js?v=ebd9fa2608"></script>
   <script>
     renderTopNavbar('studio');
     renderGlobalFooter();
@@ -2762,6 +2834,137 @@
       }
     }
 
+    async function runUndertoneMatchmakerFromStudio() {
+      const box = document.getElementById('undertoneMatchResultBox');
+      const ceremonySel = document.getElementById('undertoneCeremonySelect');
+      const area = resolveStudioModelArea();
+      const genderRole = area === 'Men' ? 'Groom' : 'Bride';
+      if (box) {
+        box.style.display = 'block';
+        box.textContent = 'Analyzing Indian skin undertone & matching ceremony palette...';
+      }
+      try {
+        const resp = await fetch('/api/v1/lifecycle/undertone-matchmaker', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            person_image_url: activePresetModelUrl || '/static/models/model_female_4.jpg',
+            gender: genderRole,
+            ceremony_time: ceremonySel ? ceremonySel.value : 'Night (Sangeet / Muhurtham / Reception)',
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.message || 'Undertone matchmaker failed');
+        if (box) {
+          const pillsHtml = (data.recommended_skus || []).map((sku) => `
+            <button type="button" class="cat-pill" style="padding:4px 9px; font-size:0.70rem; background:#fff; border-color:#881337; color:#881337; font-weight:800;"
+              onclick="selectStudioDesign('${sku.design_id}')">
+              ✨ ${sku.design_id} • ${sku.title.split(' ').slice(0, 3).join(' ')} (${sku.match_score_pct}%)
+            </button>
+          `).join('');
+          box.innerHTML = `
+            <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
+              <span style="display:inline-block; width:12px; height:12px; border-radius:999px; background:${data.undertone_hex}; border:1px solid #111;"></span>
+              <strong style="color:#881337;">${data.undertone_label}</strong>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:4px;">${pillsHtml}</div>
+            <div style="color:var(--text-secondary); font-size:0.68rem;">💡 ${data.avoid_palette_note}</div>
+          `;
+        }
+      } catch (err) {
+        if (box) box.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function runMasterjiFittingSlipFromStudio() {
+      const statusEl = document.getElementById('ensembleStatusLive');
+      const resImg = document.getElementById('resultImage');
+      const currentLook = (resImg && resImg.style.display !== 'none' && resImg.getAttribute('src') && !_isDerivedCompositeUrl(resImg.getAttribute('src')))
+        ? resImg.getAttribute('src')
+        : (pureOutfitBaseUrl || activePresetModelUrl || '/static/models/model_female_4.jpg');
+      const area = resolveStudioModelArea();
+      const genderRole = area === 'Men' ? 'Groom' : (area === 'Kids' ? 'Kids' : 'Bride');
+      const heightCm = parseInt(document.getElementById('masterjiHeightCm')?.value || '165', 10) || 165;
+      const heelInches = parseFloat(document.getElementById('masterjiHeelInches')?.value || '3.0') || 3.0;
+      const blouseCut = document.getElementById('masterjiBlouseCut')?.value || 'Sweetheart Bridal Cut';
+      const coverage = document.getElementById('masterjiCoverage')?.value || 'Classic Half-Saree Coverage';
+      if (statusEl) statusEl.textContent = 'Generating AI Masterji Tailoring, Heel-Height & Blouse-Cut Blueprint Sheet...';
+      try {
+        const resp = await fetch('/api/v1/lifecycle/masterji-fitting-slip', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            base_image_url: currentLook,
+            gender: genderRole,
+            height_cm: heightCm,
+            heel_inches: heelInches,
+            fit_preference: 'Comfort Fit (+1.5 in Margin)',
+            blouse_cut: blouseCut,
+            sleeve_length: genderRole === 'Groom' ? 'Full Bespoke Cuff Sleeve' : 'Elbow Zardosi Sleeve (11 in)',
+            midriff_coverage: coverage,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.message || 'Masterji fitting slip failed');
+        document.getElementById('afterEmptyMsg').style.display = 'none';
+        resImg.src = data.output_url;
+        resImg.style.display = 'block';
+        document.getElementById('saveLookBtn').style.display = 'inline-flex';
+        document.getElementById('downloadResultBtn').href = data.output_url;
+        document.getElementById('downloadResultBtn').style.display = 'inline-flex';
+        if (statusEl) {
+          statusEl.textContent = `✓ Masterji Slip Ready: ${data.masterji_summary} (+${data.reversible_margin_in}" Kachha-Tanka)`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function runShaadiTrunkFromStudio() {
+      const statusEl = document.getElementById('ensembleStatusLive');
+      const resImg = document.getElementById('resultImage');
+      const { brideUrl, groomUrl, area } = _resolvePartnerLookUrls();
+      const isGroom = area === 'Men';
+      const payload = isGroom
+        ? {
+            role: 'Groom',
+            haldi_image_url: '/static/catalog/SV-109.jpg',
+            mehendi_image_url: '/static/catalog/SV-105.jpg',
+            sangeet_image_url: '/static/catalog/SV-104.jpg',
+            wedding_image_url: groomUrl || '/static/catalog/SV-101.jpg',
+            trunk_title: 'Complete 4-Ceremony Groom Shaadi Trunk (25% Bundle Off)',
+          }
+        : {
+            role: 'Bride',
+            haldi_image_url: '/static/catalog/SV-107.jpg',
+            mehendi_image_url: '/static/catalog/SV-106.jpg',
+            sangeet_image_url: '/static/catalog/SV-103.jpg',
+            wedding_image_url: brideUrl || '/static/catalog/SV-102.jpg',
+            trunk_title: 'Complete 4-Ceremony Bridal Shaadi Trunk (25% Bundle Off)',
+          };
+      if (statusEl) statusEl.textContent = `Compositing 4-Ceremony ${payload.role} Shaadi Trunk Storyboard (Haldi -> Mehendi -> Sangeet -> Vivah)...`;
+      try {
+        const resp = await fetch('/api/v1/lifecycle/shaadi-trunk-storyboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.message || 'Shaadi Trunk Storyboard failed');
+        document.getElementById('afterEmptyMsg').style.display = 'none';
+        resImg.src = data.output_url;
+        resImg.style.display = 'block';
+        document.getElementById('saveLookBtn').style.display = 'inline-flex';
+        document.getElementById('downloadResultBtn').href = data.output_url;
+        document.getElementById('downloadResultBtn').style.display = 'inline-flex';
+        if (statusEl) {
+          statusEl.textContent = `✓ 4-Ceremony ${data.role} Trunk Ready • Bundle Rent ₹${data.trunk_bundle_rent_inr.toLocaleString('en-IN')} (Save ₹${data.trunk_savings_inr.toLocaleString('en-IN')} / 25% Off)`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
     let zariLoupeActive = false;
     function toggleZariMagnifierLoupe(btnEl) {
       zariLoupeActive = !zariLoupeActive;
@@ -2838,7 +3041,9 @@
         u.includes('/outputs/b2b_gaddi_') ||
         u.includes('/outputs/zari_reel_') ||
         u.includes('/outputs/zari_storyboard_') ||
-        u.includes('/outputs/baraat_family_')
+        u.includes('/outputs/baraat_family_') ||
+        u.includes('/outputs/masterji_slip_') ||
+        u.includes('/outputs/shaadi_trunk_')
       );
     }
 
