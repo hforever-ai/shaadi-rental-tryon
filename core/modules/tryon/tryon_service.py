@@ -180,8 +180,8 @@ class TryOnDomainService:
 
     def build_service_worker_js(self) -> str:
         """Build offline-resilient Service Worker `/sw.js`."""
-        return """const CACHE_NAME = 'shaadivastra-shell-v6';
-const SHELL_ASSETS = ['/', '/catalog', '/tryon', '/wardrobe', '/demos', '/static/shaadi_common.js'];
+        return """const CACHE_NAME = 'shaadivastra-shell-v7';
+const SHELL_ASSETS = ['/', '/catalog', '/studio', '/tryon', '/wardrobe', '/demos', '/static/shaadi_common.js'];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting()));
 });

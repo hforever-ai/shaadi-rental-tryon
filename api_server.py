@@ -327,6 +327,7 @@ async def catalog_page():
 
 
 @app.get("/studio")
+@app.get("/tryon")
 async def studio_ui():
     """Serve the interactive ShaadiVastra AI Virtual Try-On Studio UI."""
     return FileResponse("static/shaadi_studio.html")
