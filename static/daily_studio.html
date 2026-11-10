@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="/static/shaadi_theme.css" />
+  <link rel="stylesheet" href="/static/shaadi_theme.css?v=d1943ba091" />
   <style>
     .daily-workspace {
       display: grid;
@@ -529,10 +529,28 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js"></script>
+  <script src="/static/shaadi_common.js?v=e884029ec4"></script>
   <script>
     renderTopNavbar('daily');
     renderGlobalFooter();
+
+    const FALLBACK_DAILY_MODELS = [
+      { id: 's1', name: 'Sunita Ji (50+ Active)', gender: 'Bride', age_group: '50+ Active (48-55 Yrs)', meta: '50 Yrs Active • Warm Wheatish • Size L', url: '/static/models/model_mature_female_1.jpg' },
+      { id: 's2', name: 'Rajesh Ji (50+ Fit)', gender: 'Groom', age_group: '50+ Active (48-55 Yrs)', meta: '52 Yrs Fit • Golden Medium • Size 42', url: '/static/models/model_mature_male_1.jpg' },
+      { id: 's3', name: 'Kamla Devi (66+ Dadi)', gender: 'Bride', age_group: 'Seniors 65+ (Elders)', meta: '66 Yrs Senior • Warm Ivory • Size L', url: '/static/models/model_senior_female_1.jpg' },
+      { id: 's4', name: 'Harish Ji (68+ Dada)', gender: 'Groom', age_group: 'Seniors 65+ (Elders)', meta: '68 Yrs Senior • Warm Wheatish • Size 42', url: '/static/models/model_senior_male_1.jpg' },
+      { id: 'f1', name: 'Ananya', gender: 'Bride', age_group: 'Young Adults (22-32 Yrs)', meta: 'Warm Wheatish • Size M (5\'5")', url: '/static/models/model_female_1.jpg' },
+      { id: 'f2', name: 'Kavya', gender: 'Bride', age_group: 'Young Adults (22-32 Yrs)', meta: 'Fair Ivory • Size S (5\'7")', url: '/static/models/model_female_2.jpg' },
+      { id: 'f3', name: 'Meera', gender: 'Bride', age_group: 'Young Adults (22-32 Yrs)', meta: 'Golden Medium • Curvy XL (5\'5")', url: '/static/models/model_female_3.jpg' },
+      { id: 'f4', name: 'Priya', gender: 'Bride', age_group: 'Young Adults (22-32 Yrs)', meta: 'Warm Golden • Size M (5\'6")', url: '/static/models/model_female_4.jpg' },
+      { id: 'm1', name: 'Aarav', gender: 'Groom', age_group: 'Young Adults (22-32 Yrs)', meta: 'Warm Wheatish • Size 38 (5\'9")', url: '/static/models/model_male_1.jpg' },
+      { id: 'm2', name: 'Rohan', gender: 'Groom', age_group: 'Young Adults (22-32 Yrs)', meta: 'Golden Olive • Size 40 (5\'10")', url: '/static/models/model_male_2.jpg' },
+      { id: 'm3', name: 'Vikram', gender: 'Groom', age_group: 'Young Adults (22-32 Yrs)', meta: 'Rich Dusky • Broad 44 (6\'0")', url: '/static/models/model_male_3.jpg' },
+      { id: 'm4', name: 'Kabir', gender: 'Groom', age_group: 'Young Adults (22-32 Yrs)', meta: 'Golden Tan • Size 40 (5\'11")', url: '/static/models/model_male_4.jpg' },
+      { id: 'k1', name: 'Diya (Kid Girl)', gender: 'Bride', model_area: 'Kids', age_group: 'Kids (5-12 Yrs)', meta: 'Warm Golden • 8 Yrs (4\'2")', url: '/static/models/model_kid_girl_1.jpg' },
+      { id: 'k3', name: 'Myra (Pre-Teen Girl)', gender: 'Bride', model_area: 'Kids', age_group: 'Kids (5-12 Yrs)', meta: 'Warm Wheatish • 11 Yrs (4\'8")', url: '/static/models/model_kid_girl_2.jpg' },
+      { id: 'k2', name: 'Aarav Jr. (Kid Boy)', gender: 'Groom', model_area: 'Kids', age_group: 'Kids (5-12 Yrs)', meta: 'Warm Golden • 8 Yrs (4\'3")', url: '/static/models/model_kid_boy_1.jpg' },
+    ];
 
     let dailySelectedModelId = 's1';
     let dailySelectedDesignId = 'SV-125';
@@ -548,7 +566,7 @@
     function _getDailyModelsList() {
       const models = (window.SVState && Array.isArray(window.SVState.models) && window.SVState.models.length > 0)
         ? window.SVState.models
-        : [];
+        : FALLBACK_DAILY_MODELS;
       return models;
     }
 
@@ -570,7 +588,7 @@
         if (dailyModelFilter === 'seniors_65') return m.id === 's3' || m.id === 's4' || ageGrp.includes('65+');
         if (dailyModelFilter === 'young_women') return m.gender === 'Bride' && (ageGrp.includes('Young Adults') || ageGrp === 'jawan_22_32');
         if (dailyModelFilter === 'young_men') return m.gender === 'Groom' && (ageGrp.includes('Young Adults') || ageGrp === 'jawan_22_32');
-        if (dailyModelFilter === 'kids') return m.gender === 'Kids' || ageGrp.includes('Kids') || ageGrp === 'bache_5_12';
+        if (dailyModelFilter === 'kids') return m.model_area === 'Kids' || ageGrp.includes('Kids') || ageGrp === 'bache_5_12';
         return true;
       });
 
@@ -837,7 +855,8 @@
     async function generateDailyMasterjiSlip() {
       const statusEl = document.getElementById('dailyStatusLive');
       const m = _getDailyModelsList().find((x) => x.id === dailySelectedModelId) || {};
-      const genderRole = m.gender === 'Groom' ? 'Groom' : (m.gender === 'Kids' ? 'Kids' : 'Bride');
+      const isKid = m.model_area === 'Kids' || String(m.age_group || '').includes('Kids');
+      const genderRole = isKid ? 'Kids' : (m.gender === 'Groom' ? 'Groom' : 'Bride');
       try {
         const resp = await fetch('/api/v1/lifecycle/masterji-fitting-slip', {
           method: 'POST',
