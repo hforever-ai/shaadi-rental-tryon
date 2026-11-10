@@ -1502,7 +1502,7 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js?v=ebd9fa2608"></script>
+  <script src="/static/shaadi_common.js?v=6d89dc3731"></script>
   <script>
     renderTopNavbar('studio');
     renderGlobalFooter();
@@ -2858,8 +2858,8 @@
         if (box) {
           const pillsHtml = (data.recommended_skus || []).map((sku) => `
             <button type="button" class="cat-pill" style="padding:4px 9px; font-size:0.70rem; background:#fff; border-color:#881337; color:#881337; font-weight:800;"
-              onclick="selectStudioDesign('${sku.design_id}')">
-              ✨ ${sku.design_id} • ${sku.title.split(' ').slice(0, 3).join(' ')} (${sku.match_score_pct}%)
+              onclick="selectStudioDesign('${sku.sku_id}')">
+              ✨ ${sku.sku_id} • ${sku.title.split(' ').slice(0, 3).join(' ')} (${sku.match_score_pct}%)
             </button>
           `).join('');
           box.innerHTML = `

@@ -812,9 +812,13 @@ async function refreshModalRentalTimelineQuote(designId) {
   const banner = document.getElementById('svTimelineQuoteBanner');
   const sizeEl = document.getElementById('svModalSizeSelect');
   const dateEl = document.getElementById('svModalEventDateInput');
+  const heelEl = document.getElementById('svModalHeelSelect');
   const waiverEl = document.getElementById('svWaiverToggle');
   const btn = document.getElementById('svConfirmBookingBtn');
   if (!banner || !sizeEl || !dateEl) return;
+  const d = (window.SVState.catalog || []).find((item) => item.id === designId) || {};
+  const rentInr = d.rent_price || 4499;
+  const baseDepInr = d.deposit || 8000;
   try {
     const resp = await fetch('/api/v1/lifecycle/rental-timeline-quote', {
       method: 'POST',
@@ -823,11 +827,14 @@ async function refreshModalRentalTimelineQuote(designId) {
         design_id: designId,
         size: sizeEl.value,
         event_date: dateEl.value,
-        damage_waiver_enabled: Boolean(waiverEl && waiverEl.checked),
+        rent_price_inr: rentInr,
+        base_deposit_inr: baseDepInr,
+        opt_in_stain_protection_waiver: Boolean(waiverEl && waiverEl.checked),
+        heel_inches: parseFloat(heelEl ? heelEl.value : '3.0') || 3.0,
       }),
     });
     const q = await resp.json();
-    if (!resp.ok || !q.success) return;
+    if (!resp.ok || q.status !== 'success') return;
     if (!q.is_available) {
       banner.style.background = '#FEF2F2';
       banner.style.borderColor = '#FECACA';
@@ -839,7 +846,7 @@ async function refreshModalRentalTimelineQuote(designId) {
     banner.style.borderColor = '#BBF7D0';
     banner.style.color = '#14532D';
     banner.innerHTML = `
-      <div style="font-weight:800; margin-bottom:4px;">✅ 3-Day Advance Trial Delivery Guaranteed • Deposit Reduced to ₹${q.effective_refundable_deposit_inr.toLocaleString('en-IN')} (was ₹${q.standard_deposit_inr.toLocaleString('en-IN')})</div>
+      <div style="font-weight:800; margin-bottom:4px;">✅ 3-Day Advance Trial Delivery Guaranteed • Deposit Reduced to ₹${q.effective_refundable_deposit_inr.toLocaleString('en-IN')} (Save ₹${q.deposit_saved_inr.toLocaleString('en-IN')} / was ₹${q.base_deposit_inr.toLocaleString('en-IN')})</div>
       <div style="display:flex; flex-wrap:wrap; gap:10px; font-size:0.74rem; color:#166534;">
         <span>📦 <strong>Doorstep Trial:</strong> ${escapeHtml(q.doorstep_trial_delivery_date)} (-3d)</span>
         <span>🪡 <strong>Free Alteration Buffer:</strong> ${escapeHtml(q.free_alteration_buffer_date)} (-2d)</span>
@@ -848,7 +855,8 @@ async function refreshModalRentalTimelineQuote(designId) {
       </div>
     `;
     if (btn) {
-      btn.textContent = `Book Outfit (₹${q.total_payable_now_inr.toLocaleString('en-IN')} incl. Deposit Shield)`;
+      const totalNow = rentInr + q.waiver_fee_inr + q.effective_refundable_deposit_inr;
+      btn.textContent = `Book Outfit (₹${rentInr.toLocaleString('en-IN')} Rent • Total w/ Deposit ₹${totalNow.toLocaleString('en-IN')})`;
     }
   } catch (_) {}
 }
