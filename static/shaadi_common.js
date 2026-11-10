@@ -27,8 +27,9 @@ function renderTopNavbar(activePage) {
           </div>
           <ul style="list-style:none; padding:16px 14px; display:flex; flex-direction:column; gap:6px; margin:0;">
             <li><a href="/" class="sv-drawer-link ${activePage === 'home' ? 'active' : ''}">🏛️ Royal Editorial Home</a></li>
-            <li><a href="/catalog" class="sv-drawer-link ${activePage === 'catalog' ? 'active' : ''}">👗 Full-Body Catalog (24 Outfits)</a></li>
-            <li><a href="/studio" class="sv-drawer-link ${activePage === 'studio' ? 'active' : ''}">✨ 3D Virtual Fitting Studio</a></li>
+            <li><a href="/catalog" class="sv-drawer-link ${activePage === 'catalog' ? 'active' : ''}">👗 Full-Body Catalog (28 Outfits)</a></li>
+            <li><a href="/studio" class="sv-drawer-link ${activePage === 'studio' ? 'active' : ''}">👰 Wedding Couture Studio</a></li>
+            <li><a href="/daily" class="sv-drawer-link ${activePage === 'daily' ? 'active' : ''}">🧵 Daily &amp; Custom Tailor (365-Day)</a></li>
             <li><a href="/demos" class="sv-drawer-link ${activePage === 'demos' ? 'active' : ''}">💎 Deep 3D-BRDF Model Demos</a></li>
             <li><a href="/wardrobe" class="sv-drawer-link ${activePage === 'wardrobe' ? 'active' : ''}">🛍️ Saved Looks &amp; Hygiene Bookings</a></li>
             <li style="margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.12);">
@@ -58,10 +59,13 @@ function renderTopNavbar(activePage) {
           Home
         </a>
         <a href="/catalog" class="nav-link ${activePage === 'catalog' ? 'active' : ''}">
-          All Dresses <span class="nav-badge" id="navBadgeCatalog">24</span>
+          All Dresses <span class="nav-badge" id="navBadgeCatalog">28</span>
         </a>
         <a href="/studio" class="nav-link ${activePage === 'studio' ? 'active' : ''}">
-          Virtual Try-On
+          Wedding Studio
+        </a>
+        <a href="/daily" class="nav-link ${activePage === 'daily' ? 'active' : ''}">
+          Daily &amp; Tailor
         </a>
         <a href="/demos" class="nav-link ${activePage === 'demos' ? 'active' : ''}">
           Model Demos
@@ -254,11 +258,11 @@ function renderTopNavbar(activePage) {
       </a>
       <a href="/studio" class="${activePage === 'studio' ? 'active' : ''}">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l2.4 7.2H22l-6 4.8 2.4 7.2L12 16.4 5.6 21.2 8 14 2 9.2h7.6L12 2z"/></svg>
-        <span>3D Studio</span>
+        <span>Wedding</span>
       </a>
-      <a href="/demos" class="${activePage === 'demos' ? 'active' : ''}">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        <span>Demos</span>
+      <a href="/daily" class="${activePage === 'daily' ? 'active' : ''}">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+        <span>Daily</span>
       </a>
       <a href="/wardrobe" class="${activePage === 'wardrobe' ? 'active' : ''}">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
@@ -396,7 +400,8 @@ function renderGlobalFooter() {
         <div class="footer-links">
           <a href="/">Home</a>
           <a href="/catalog">All Dresses</a>
-          <a href="/studio">Virtual Try-On</a>
+          <a href="/studio">Wedding Studio</a>
+          <a href="/daily">Daily &amp; Tailor</a>
           <a href="/demos">Model Demos</a>
           <a href="/wardrobe">Saved &amp; Bookings</a>
         </div>
@@ -640,9 +645,10 @@ async function toggleWishlistDesign(designId, btnEl) {
 function renderDressCardHTML(d, options = {}) {
   const isSaved = window.SVState.wishlistIds.includes(d.id);
   const isSelected = options.selectedId === d.id;
+  const targetStudioPage = d.studio_page || (d.shopping_segment === 'daily_wear' ? '/daily' : '/studio');
   const tryOnAction = options.onSelectStudio
     ? `onclick="${options.onSelectStudio}('${d.id}')"`
-    : `onclick="window.location.href='/studio?design=${encodeURIComponent(d.id)}'"`;
+    : `onclick="window.location.href='${targetStudioPage}?design=${encodeURIComponent(d.id)}'"`;
 
   return `
     <article class="dress-card ${isSelected ? 'selected-for-tryon' : ''}" data-id="${d.id}">
@@ -801,8 +807,8 @@ function openGlobalInspectModal(designId) {
           <div id="svBookingConfirmMsg" style="display:none; margin-top:14px; padding:12px 16px; background:#DCFCE7; border:1px solid #86EFAC; color:#14532D; border-radius:8px; font-size:0.9rem;"></div>
 
           <div style="display:flex; gap:12px; margin-top:20px; flex-wrap:wrap;">
-            <a href="/studio?design=${encodeURIComponent(d.id)}" class="btn-secondary">
-              Try On First
+            <a href="${d.studio_page || (d.shopping_segment === 'daily_wear' ? '/daily' : '/studio')}?design=${encodeURIComponent(d.id)}" class="btn-secondary">
+              ${d.shopping_segment === 'daily_wear' ? '🧵 Try On in Daily &amp; Tailor Studio' : '👰 Try On in Wedding Studio'}
             </a>
             <a href="/studio?usecase=jodi&${d.gender === 'Groom' ? 'groom=' + encodeURIComponent(d.id) : 'bride=' + encodeURIComponent(d.id)}" class="btn-secondary" style="background:#FDF2F8; border-color:#BE185D; color:#9D174D;">
               💑 Pair in Bride + Groom Jodi

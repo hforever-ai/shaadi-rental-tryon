@@ -17,6 +17,10 @@ from .multi_garment_warper import (
     unfold_mens_shirting_suiting_to_reference,
     unfold_any_folded_garment,
 )
+from .multi_photo_reference_engine import (
+    classify_fabric_physics_from_pixels,
+    compose_multi_photo_reference_sheet,
+)
 
 __all__ = [
     "extract_folded_saree_components",
@@ -26,4 +30,6 @@ __all__ = [
     "unfold_mens_kurta_packet_to_reference",
     "unfold_mens_shirting_suiting_to_reference",
     "unfold_any_folded_garment",
+    "classify_fabric_physics_from_pixels",
+    "compose_multi_photo_reference_sheet",
 ]

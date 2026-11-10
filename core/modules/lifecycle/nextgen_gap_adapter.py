@@ -123,3 +123,22 @@ class NextGenGapAdapter(LifecyclePipelineAdapter):
             garment_zone=garment_zone,
         )
         return self._save_jpeg(out_img, "daily_retail_preview"), c_label, s_label
+
+    def build_multi_photo_reference_sheet(
+        self,
+        image_urls: list[str],
+        *,
+        design_id: str = "SV-125",
+        scan_mode: str = "catalog_multi_zone",
+    ) -> tuple[str, dict[str, Any]]:
+        """Render and save a 1360x920 4-Zone Multi-Photo AI Reference Sheet (`US-307`)."""
+        from core.steps.step2_saree_reconstruction.multi_photo_reference_engine import (
+            compose_multi_photo_reference_sheet,
+        )
+        imgs = [self.load_image_from_url(u) for u in (image_urls or ["/static/catalog/SV-125.jpg"])[:4]]
+        sheet_img, meta = compose_multi_photo_reference_sheet(
+            imgs,
+            design_id=design_id,
+            scan_mode=scan_mode,
+        )
+        return self._save_jpeg(sheet_img, "multi_photo_ref"), meta

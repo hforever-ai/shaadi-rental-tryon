@@ -36,3 +36,26 @@ class DailyRetailPreviewResponseDto(BaseDto):
     deposit_inr: int
     price_breakdown_label: str
     elapsed_ms: float
+
+
+class MultiPhotoReferenceRequestDto(BaseDto):
+    """Request DTO for 4-Zone Multi-Photo Product Scan & Catalog AI Conditioning Sheet (`US-307`)."""
+    design_id: str = "SV-125"
+    image_urls: list[str] = ["/static/catalog/SV-125.jpg"]
+    scan_mode: str = "catalog_multi_zone"
+
+
+class MultiPhotoReferenceResponseDto(BaseDto):
+    """Response DTO for 4-Zone Multi-Photo Product Scan & Catalog AI Conditioning Sheet (`US-307`)."""
+    status: str = "success"
+    output_url: str
+    design_id: str
+    scan_mode: str
+    num_input_photos: int
+    zones_extracted: list[str]
+    dominant_hex: str
+    weave_energy: float
+    specular_ratio: float
+    drape_physics_label: str
+    texture_lock_confidence_pct: float
+    elapsed_ms: float

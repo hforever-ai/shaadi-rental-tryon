@@ -6,6 +6,8 @@ from core.catalog import get_outfit_by_id
 from core.modules.lifecycle.daily_retail_model import (
     DailyRetailPreviewRequestDto,
     DailyRetailPreviewResponseDto,
+    MultiPhotoReferenceRequestDto,
+    MultiPhotoReferenceResponseDto,
 )
 from core.modules.lifecycle.lifecycle_repository import LifecycleRepository
 from core.modules.lifecycle.nextgen_gap_adapter import NextGenGapAdapter
@@ -215,5 +217,33 @@ class NextGenGapDomainService:
             final_payable_inr=payable,
             deposit_inr=dep,
             price_breakdown_label=label,
+            elapsed_ms=TimeUtils.elapsed_ms(t0),
+        )
+
+    def create_multi_photo_reference_sheet(
+        self,
+        request: MultiPhotoReferenceRequestDto,
+    ) -> MultiPhotoReferenceResponseDto:
+        """Render 4-Zone Multi-Photo Product Scan & Catalog AI Conditioning Sheet (`US-307`)."""
+        t0 = TimeUtils.start_timer_ns()
+        GLOBAL_TELEMETRY.increment_counter("lifecycle.multi_photo_reference_total")
+        sku = get_outfit_by_id(request.design_id) or {}
+        urls = list(request.image_urls) if request.image_urls else [sku.get("image_url", "/static/catalog/SV-125.jpg")]
+        out_url, meta = self._adapter.build_multi_photo_reference_sheet(
+            urls,
+            design_id=request.design_id,
+            scan_mode=request.scan_mode,
+        )
+        return MultiPhotoReferenceResponseDto(
+            output_url=out_url,
+            design_id=meta["design_id"],
+            scan_mode=meta["scan_mode"],
+            num_input_photos=meta["num_input_photos"],
+            zones_extracted=meta["zones_extracted"],
+            dominant_hex=meta["dominant_hex"],
+            weave_energy=meta["weave_energy"],
+            specular_ratio=meta["specular_ratio"],
+            drape_physics_label=meta["drape_physics_label"],
+            texture_lock_confidence_pct=meta["texture_lock_confidence_pct"],
             elapsed_ms=TimeUtils.elapsed_ms(t0),
         )

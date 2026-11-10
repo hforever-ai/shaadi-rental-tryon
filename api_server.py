@@ -58,6 +58,7 @@ from core.pipeline_orchestrator import (
     enforce_garment_category,
     run_step2_if_folded_saree,
     run_step3_and_step4_vton,
+    build_multi_photo_vton_conditioning,
 )
 from core.modules.tryon.tryon_router import tryon_enterprise_router
 from core.modules.accessory import (
@@ -356,6 +357,13 @@ async def studio_ui():
     return FileResponse("static/shaadi_studio.html")
 
 
+@app.get("/daily")
+@app.get("/daily-studio")
+async def daily_studio_ui():
+    """Serve the dedicated 365-Day Daily Retail, Office Wear & Custom Tailoring Studio UI."""
+    return FileResponse("static/daily_studio.html")
+
+
 @app.get("/demos")
 async def demos_page():
     """Serve the Interactive Demo Showcase & Guardrail Live Tester Page."""
@@ -377,7 +385,8 @@ async def api_info():
         "pages": {
             "GET /": "Home Page (Lookbook, Ceremony Collections, How It Works, Membership)",
             "GET /catalog": "Explore All Available Designs (Filter, Compare, Save, Book)",
-            "GET /studio": "Interactive AI Virtual Trial Room & Local LLM Stylist",
+            "GET /studio": "Interactive AI Virtual Trial Room & Local LLM Stylist (Wedding Couture)",
+            "GET /daily": "365-Day Daily Retail, Office Wear, All-Age Indian Complexions & Custom Darzi Tailoring Studio",
             "GET /demos": "Live Guardrail Tester & Pre-Generated Try-On Demo Showcase",
             "GET /wardrobe": "My Saved Designs, Saved Try-On Looks & Active Rental Bookings",
         },
@@ -662,6 +671,12 @@ async def virtual_tryon(
             effective_category,
             drape_style,
         )
+        prompt, multi_photo_meta = await asyncio.to_thread(
+            build_multi_photo_vton_conditioning,
+            images_list,
+            preset_design_id,
+            prompt,
+        )
 
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
         parsed_preset_ids = [
@@ -725,6 +740,7 @@ async def virtual_tryon(
                     "filename": ens_file,
                     "applied_ensemble_layers": list(applied_ensemble_layers),
                     "venue_lighting": effective_lighting.value,
+                    "multi_photo_conditioning": multi_photo_meta,
                     "model_dimensions": {"width": model_width, "height": model_height},
                 })
             img_b64 = base64.b64encode(cached_path.read_bytes()).decode("utf-8")
@@ -744,6 +760,7 @@ async def virtual_tryon(
                 "filename": cached_file,
                 "applied_ensemble_layers": [],
                 "venue_lighting": effective_lighting.value,
+                "multi_photo_conditioning": multi_photo_meta,
                 "model_dimensions": {"width": model_width, "height": model_height},
             })
     
@@ -998,6 +1015,7 @@ async def virtual_tryon(
             "filename": filename,
             "applied_ensemble_layers": list(applied_ensemble_layers),
             "venue_lighting": effective_lighting.value,
+            "multi_photo_conditioning": multi_photo_meta,
             "model_dimensions": {"width": model_width, "height": model_height},
         }
     

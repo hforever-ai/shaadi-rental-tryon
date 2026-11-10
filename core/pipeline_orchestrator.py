@@ -38,7 +38,10 @@ from .steps.step2_saree_reconstruction import (
     extract_folded_saree_components,
     unfold_saree_to_draped_reference,
     unfold_any_folded_garment,
+    classify_fabric_physics_from_pixels,
+    compose_multi_photo_reference_sheet,
 )
+from .catalog import get_outfit_by_id
 from .steps.step3_vton_engines import dispatch_vton_engine
 from .steps.step4_identity_lock import preserve_person_identity
 
@@ -204,3 +207,30 @@ def run_step3_and_step4_vton(
     # Step 4: 100% Face & Identity Pixel-Lock
     locked_result = preserve_person_identity(images_list[0], raw_result)
     return locked_result, engine_used_label
+
+
+def build_multi_photo_vton_conditioning(
+    images_list: List[Image.Image],
+    preset_design_id: Optional[str] = None,
+    base_prompt: Optional[str] = None,
+) -> Tuple[str, Dict[str, Any]]:
+    """
+    Zero-Silo Multi-Photo & Catalog 4-Zone Conditioning for Step 3 VTON:
+    Extracts Zone 1 (Silhouette), Zone 2 (Neck/Yoke/Pallu), Zone 3 (4x Macro Weave & Hex),
+    and Zone 4 (Border/Hem/Companion) from `images_list[1:]` and injects fabric physics into `prompt`.
+    """
+    prompt_out = base_prompt or ""
+    if len(images_list) < 2:
+        return prompt_out, {"num_input_photos": 0, "zones_extracted": [], "texture_lock_confidence_pct": 0.0}
+    clean_id = (preset_design_id or "SV-125").strip() or "SV-125"
+    scan_mode = "multi_angle_scan" if len(images_list) > 2 else "catalog_multi_zone"
+    _sheet, meta = compose_multi_photo_reference_sheet(
+        images_list[1:], design_id=clean_id, scan_mode=scan_mode
+    )
+    directive = (
+        f"\n4-ZONE MULTI-PHOTO GARMENT CONDITIONING ({meta['num_input_photos']} views -> 4 zones, "
+        f"Confidence {meta['texture_lock_confidence_pct']}%): "
+        f"Lock Dominant Color {meta['dominant_hex']}, Drape Physics '{meta['drape_physics_label']}', "
+        f"Weave Energy {meta['weave_energy']}, Zones: {', '.join(meta['zones_extracted'])}."
+    )
+    return f"{prompt_out}{directive}", meta

@@ -706,7 +706,12 @@
           Pick a <strong>Model Twin</strong> (or upload your photo), choose any <strong>Wedding Outfit</strong>, and add <strong>3D Jewellery, Safa, or Couple Jodi Frames</strong>.
         </p>
       </div>
-      <a href="/catalog" class="btn-secondary" style="padding:9px 18px; font-size:0.84rem;">Explore All 24 Outfits</a>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="/daily" class="btn-secondary" style="padding:9px 14px; font-size:0.82rem; background:#EFF6FF; border-color:#3B82F6; color:#1E40AF; font-weight:800;">
+          🧵 Daily &amp; Tailor Studio (/daily)
+        </a>
+        <a href="/catalog" class="btn-secondary" style="padding:9px 16px; font-size:0.82rem;">Explore All 28 Outfits</a>
+      </div>
     </div>
 
     <!-- Compact 1-Row Quick Scenarios Pill Bar -->
@@ -1196,6 +1201,17 @@
                   + Upload Packet (1–3 Sides)
                 </div>
               </div>
+            </div>
+
+            <div style="margin-bottom:10px; padding:8px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <div style="font-size:0.70rem; color:#1E3A8A; font-weight:700;">
+                🔍 <strong>AI 4-Zone Multi-Photo Conditioning:</strong> Extract Silhouette, Neck/Pallu, 4× Macro Weave &amp; Border Lock
+              </div>
+              <button type="button" id="multiPhotoRefBtn" class="btn-primary"
+                style="padding:6px 10px; font-size:0.72rem; font-weight:800; background:#1D4ED8; border-color:#1D4ED8;"
+                onclick="runMultiPhotoReferenceFromStudio()">
+                📸 Inspect 4-Zone AI Reference
+              </button>
             </div>
 
             <div id="garmentCameraBox"
@@ -3256,8 +3272,53 @@
         u.includes('/outputs/baraat_family_') ||
         u.includes('/outputs/masterji_slip_') ||
         u.includes('/outputs/shaadi_trunk_') ||
-        u.includes('/outputs/daily_retail_')
+        u.includes('/outputs/daily_retail_') ||
+        u.includes('/outputs/multi_photo_ref_')
       );
+    }
+
+    async function runMultiPhotoReferenceFromStudio() {
+      const statusEl = document.getElementById('ensembleStatusLive');
+      const btn = document.getElementById('multiPhotoRefBtn');
+      const d = (window.SVState.catalog || []).find((x) => x.id === selectedDesignId) || {};
+      const gImg = document.getElementById('garmentPreviewImg');
+      const gSrc = (gImg && gImg.getAttribute('src')) || d.image_url || '/static/catalog/sv_125.jpg';
+      const photos = [gSrc];
+      if (d.shopping_segment === 'daily_wear') {
+        photos.push(gSrc);
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Extracting 4 AI Zones...';
+      }
+      if (statusEl) statusEl.textContent = 'Running 4-Zone Multi-Photo Fabric & Pattern Conditioning...';
+      try {
+        const resp = await fetch('/api/v1/lifecycle/multi-photo-reference', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            design_id: selectedDesignId || 'SV-125',
+            photo_urls: photos,
+            scan_mode: photos.length > 1 ? 'multi_photo_product_scan' : 'single_catalog_4zone_extract',
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.status !== 'success') {
+          throw new Error(data.message || data.detail || 'Multi-photo reference failed');
+        }
+        await _setStageResultImageAndWait(data.reference_sheet_url);
+        document.getElementById('sliderAfterImg').src = data.reference_sheet_url;
+        if (statusEl) {
+          statusEl.textContent = `✓ 4-Zone AI Reference Locked (${data.texture_lock_confidence_pct}% Confidence • ${data.drape_physics_label} • Hex ${data.dominant_hex})`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Multi-Photo Error: ${err.message}`;
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '📸 Inspect 4-Zone AI Reference';
+        }
+      }
     }
 
     async function applyEnsembleStackToCurrentLook() {

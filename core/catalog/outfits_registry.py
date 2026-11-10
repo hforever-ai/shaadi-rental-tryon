@@ -714,6 +714,19 @@ for _item in ALL_CATALOG_OUTFITS:
         "age_groups_supported",
         ["Kids (5-12)"] if "Kids" in _gtype else ["Young (22-32)", "50+ Active", "Seniors 65+"],
     )
+    _item.setdefault(
+        "studio_page",
+        "/daily" if _item["shopping_segment"] == "daily_wear" else "/studio",
+    )
+    _item.setdefault(
+        "ai_reference_zones",
+        [
+            "Zone 1: Full Silhouette & Drape",
+            "Zone 2: Neck / Pallu / Yoke Detail",
+            "Zone 3: 4x Macro Weave & True Color",
+            "Zone 4: Border / Hem / Companion Strip",
+        ],
+    )
 
 
 def get_outfit_by_id(design_id: str) -> Optional[Dict[str, Any]]:
