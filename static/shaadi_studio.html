@@ -2837,7 +2837,7 @@
     async function runUndertoneMatchmakerFromStudio() {
       const box = document.getElementById('undertoneMatchResultBox');
       const ceremonySel = document.getElementById('undertoneCeremonySelect');
-      const area = resolveStudioModelArea();
+      const area = resolveCurrentModelArea();
       const genderRole = area === 'Men' ? 'Groom' : 'Bride';
       if (box) {
         box.style.display = 'block';
@@ -2882,7 +2882,7 @@
       const currentLook = (resImg && resImg.style.display !== 'none' && resImg.getAttribute('src') && !_isDerivedCompositeUrl(resImg.getAttribute('src')))
         ? resImg.getAttribute('src')
         : (pureOutfitBaseUrl || activePresetModelUrl || '/static/models/model_female_4.jpg');
-      const area = resolveStudioModelArea();
+      const area = resolveCurrentModelArea();
       const genderRole = area === 'Men' ? 'Groom' : (area === 'Kids' ? 'Kids' : 'Bride');
       const heightCm = parseInt(document.getElementById('masterjiHeightCm')?.value || '165', 10) || 165;
       const heelInches = parseFloat(document.getElementById('masterjiHeelInches')?.value || '3.0') || 3.0;
