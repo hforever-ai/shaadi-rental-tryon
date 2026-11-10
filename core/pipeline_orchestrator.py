@@ -90,15 +90,25 @@ def compute_tryon_cache_key(
     kiosk_style: Optional[str] = None,
     prompt: Optional[str] = None,
     seed: Optional[int] = None,
+    extra_garment_images: Optional[List[Image.Image]] = None,
 ) -> str:
     """
     Computes a collision-free cache key BEFORE Step 2 saree unfolding so that:
       1. Different folded sarees (which get warped onto the same canonical pose template) never collide.
-      2. Changing `accessories`, `drape_style`, `backdrop`, `kiosk_style`, or `seed` always produces a distinct key.
+      2. Multi-side uploads (`extra_garment_images` for Pallu/Border sides) produce distinct fingerprints.
+      3. Changing `accessories`, `drape_style`, `backdrop`, `kiosk_style`, or `seed` always produces a distinct key.
     """
     m_fp = _image_fingerprint(person_img, "m")
     if garment_img is not None:
         g_fp = _image_fingerprint(garment_img, "g")
+        if extra_garment_images:
+            extra_fps = "+".join(
+                _image_fingerprint(ext_img, f"g{idx + 2}")
+                for idx, ext_img in enumerate(extra_garment_images)
+                if isinstance(ext_img, Image.Image)
+            )
+            if extra_fps:
+                g_fp = f"{g_fp}+{extra_fps}"
     else:
         g_fp = f"kiosk:{kiosk_style or 'default'}|{(prompt or '')[:80]}"
 
@@ -135,8 +145,12 @@ def run_step2_if_folded_saree(
             return images_list, "model", effective_category, None
 
         target_folded_type = preset_folded_type if (preset_folded_type and gtype == "model") else gtype
+        extra_sides = images_list[2:] if len(images_list) > 2 else None
         unfolded_pil, saree_comp = unfold_any_folded_garment(
-            images_list[1], target_folded_type, drape_style=drape_style or "Nivi Classic Drape"
+            images_list[1],
+            target_folded_type,
+            drape_style=drape_style or "Nivi Classic Drape",
+            extra_garment_images=extra_sides,
         )
         images_list[1] = unfolded_pil
         garment_photo_type = "model"

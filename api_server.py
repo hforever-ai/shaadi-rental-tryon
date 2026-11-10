@@ -583,6 +583,7 @@ async def virtual_tryon(
 
         # Compute collision-free VTON cache key BEFORE Step 2 saree unfolding
         raw_garment_for_key = images_list[1] if len(images_list) > 1 else None
+        extra_garments_for_key = images_list[2:] if len(images_list) > 2 else None
         cache_key = await asyncio.to_thread(
             compute_tryon_cache_key,
             images_list[0],
@@ -596,6 +597,7 @@ async def virtual_tryon(
             kiosk_style,
             prompt,
             seed,
+            extra_garments_for_key,
         )
 
         # Step 2 (`core.steps.step2_saree_reconstruction`):

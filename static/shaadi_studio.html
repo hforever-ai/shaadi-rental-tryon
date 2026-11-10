@@ -718,9 +718,9 @@
             📷 Scan Counter Packet (Camera)
           </button>
           <div class="upload-zone" style="padding:8px;">
-            <input type="file" id="foldedSareeInput" accept="image/*" onchange="handleFoldedSareeUpload(event)" />
+            <input type="file" id="foldedSareeInput" accept="image/*" multiple onchange="handleFoldedSareeUpload(event)" />
             <div style="font-weight:700; font-size:0.78rem; color:var(--ink);">
-              + Upload Packet / Dress
+              + Upload Packet / Sides (1–3)
             </div>
           </div>
         </div>
@@ -1302,6 +1302,7 @@
       if (!d) return;
       selectedDesignId = d.id;
       customGarmentFile = null;
+      customGarmentFiles = [];
 
       document.getElementById('selectedDesignThumb').src = d.image_url;
       document.getElementById('selectedDesignTitle').textContent = d.title;
@@ -1645,10 +1646,13 @@
       }, 'image/jpeg', 0.92);
     }
 
+    let customGarmentFiles = [];
+
     function handleFoldedSareeUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      customGarmentFile = file;
+      const files = Array.from(event.target.files || []).slice(0, 3);
+      if (!files.length) return;
+      customGarmentFile = files[0];
+      customGarmentFiles = files;
       const g = FOLDED_ZONE_GUIDES[activeFoldedPacketType] || FOLDED_ZONE_GUIDES['folded-saree'];
       document.getElementById('garmentPhotoType').value = activeFoldedPacketType;
       document.getElementById('categorySelect').value = 'one-pieces';
@@ -1656,12 +1660,15 @@
       const reader = new FileReader();
       reader.onload = (e) => {
         document.getElementById('selectedDesignThumb').src = e.target.result;
-        document.getElementById('selectedDesignTitle').textContent = `${g.badge} (${file.name})`;
-        document.getElementById('selectedDesignMeta').textContent = '3-Stage Auto-Unfold & Full Drape';
+        const sideLabel = files.length > 1 ? ` · ${files.length} Sides (Body + Pallu/Border)` : '';
+        document.getElementById('selectedDesignTitle').textContent = `${g.badge} (${files[0].name}${sideLabel})`;
+        document.getElementById('selectedDesignMeta').textContent = files.length > 1
+          ? `Multi-Side Object Lock (${files.length} Photos: Body + Pallu + Border)`
+          : '3-Stage Auto-Unfold & Full Drape';
         document.getElementById('outfitStageBadge').textContent = g.badge;
         updateActivePairBanner();
       };
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(files[0]);
     }
 
     async function handleCustomerUpload(event) {
@@ -1717,20 +1724,27 @@
     }
 
     function handleCustomGarmentUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      customGarmentFile = file;
-      document.getElementById('garmentPhotoType').value = 'model';
+      const files = Array.from(event.target.files || []).slice(0, 3);
+      if (!files.length) return;
+      customGarmentFile = files[0];
+      customGarmentFiles = files;
+      const curType = document.getElementById('garmentPhotoType').value || 'model';
+      if (!curType.startsWith('folded-') && curType !== 'flat-lay') {
+        document.getElementById('garmentPhotoType').value = 'model';
+      }
 
       const reader = new FileReader();
       reader.onload = (e) => {
         document.getElementById('selectedDesignThumb').src = e.target.result;
-        document.getElementById('selectedDesignTitle').textContent = `Custom Outfit (${file.name})`;
-        document.getElementById('selectedDesignMeta').textContent = 'Uploaded Custom Garment';
+        const sideLabel = files.length > 1 ? ` · ${files.length} Sides` : '';
+        document.getElementById('selectedDesignTitle').textContent = `Custom Outfit (${files[0].name}${sideLabel})`;
+        document.getElementById('selectedDesignMeta').textContent = files.length > 1
+          ? `Multi-Side Upload (${files.length} Photos)`
+          : 'Uploaded Custom Garment';
         document.getElementById('outfitStageBadge').textContent = 'Custom';
         updateActivePairBanner();
       };
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(files[0]);
     }
 
     async function runVirtualTryOn() {
@@ -1764,7 +1778,8 @@
           const customKioskPrompt = document.getElementById('kioskCustomPrompt').value.trim();
           if (customKioskPrompt) fd.append('prompt', customKioskPrompt);
         } else if (customGarmentFile) {
-          fd.append('garment_images', customGarmentFile);
+          const filesToSend = (customGarmentFiles && customGarmentFiles.length > 0) ? customGarmentFiles : [customGarmentFile];
+          filesToSend.forEach((f) => fd.append('garment_images', f));
         } else if (activeDesign) {
           fd.append('preset_design_id', activeDesign.id);
         }
