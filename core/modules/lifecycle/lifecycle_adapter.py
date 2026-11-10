@@ -32,18 +32,25 @@ class LifecyclePipelineAdapter:
         self._outputs_dir.mkdir(parents=True, exist_ok=True)
 
     def load_image_from_url(self, image_url: str) -> Image.Image:
-        """Load an image from `/outputs/...` or `/static/...` on disk."""
+        """Load an image from `/outputs/...`, `/static/...`, full URL, or `data:image/` on disk."""
         if StringUtils.is_blank(image_url):
             raise AppBaseError(
                 code=ErrorCode.VALIDATION_FAILED,
                 message="image_url cannot be empty",
                 http_status=400,
             )
-        clean_rel = image_url.split("?")[0].strip().lstrip("/")
+        raw = image_url.strip()
+        if raw.startswith("data:image/") and ";base64," in raw:
+            import base64
+            return self.decode_uploaded_bytes(base64.b64decode(raw.split(";base64,", 1)[1]))
+        if raw.startswith(("http://", "https://")):
+            from urllib.parse import urlparse
+            raw = urlparse(raw).path
+        clean_rel = raw.split("?")[0].strip().lstrip("/")
         if clean_rel == "static/catalog/folded_saree_packet_real.jpg":
             clean_rel = "static/catalog/SV-117.jpg"
         candidate = (self._project_root / clean_rel).resolve()
-        if not candidate.exists() or not candidate.is_file():
+        if not candidate.is_relative_to(self._project_root) or not candidate.exists() or not candidate.is_file():
             raise AppBaseError(
                 code=ErrorCode.NOT_FOUND,
                 message=f"Image not found on disk: {image_url}",

@@ -38,21 +38,20 @@ class AccessoryPipelineAdapter:
         self._outputs_dir.mkdir(parents=True, exist_ok=True)
 
     def load_base_image(self, base_image_url: str) -> Image.Image:
-        """Load a base outfit/model image from `/outputs/...` or `/static/...` safely."""
+        """Load a base outfit/model image from `/outputs/...`, `/static/...`, full URL, or `data:image/`."""
         if StringUtils.is_blank(base_image_url):
-            raise AppBaseError(
-                code=ErrorCode.VALIDATION_FAILED,
-                message="base_image_url cannot be empty",
-                http_status=400,
-            )
-        clean_rel = base_image_url.split("?")[0].strip().lstrip("/")
+            raise AppBaseError(code=ErrorCode.VALIDATION_FAILED, message="base_image_url cannot be empty", http_status=400)
+        raw = base_image_url.strip()
+        if raw.startswith("data:image/") and ";base64," in raw:
+            import base64
+            return self.decode_uploaded_image(base64.b64decode(raw.split(";base64,", 1)[1]))
+        if raw.startswith(("http://", "https://")):
+            from urllib.parse import urlparse
+            raw = urlparse(raw).path
+        clean_rel = raw.split("?")[0].strip().lstrip("/")
         candidate = (self._project_root / clean_rel).resolve()
-        if not candidate.exists() or not candidate.is_file():
-            raise AppBaseError(
-                code=ErrorCode.NOT_FOUND,
-                message=f"Base image not found on disk: {base_image_url}",
-                http_status=404,
-            )
+        if not candidate.is_relative_to(self._project_root) or not candidate.exists() or not candidate.is_file():
+            raise AppBaseError(code=ErrorCode.NOT_FOUND, message=f"Base image not found on disk: {base_image_url}", http_status=404)
         return Image.open(candidate).convert("RGB")
 
     def decode_uploaded_image(self, raw_bytes: bytes) -> Image.Image:

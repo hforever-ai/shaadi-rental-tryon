@@ -1022,7 +1022,7 @@
                 <span id="providerBadge" style="color:var(--text-secondary);">16-Bit Couture AI Ready</span>
               </div>
             </div>
-            <div class="stage-viewport" style="position:relative;">
+            <div class="stage-viewport" style="position:relative; overflow:hidden;">
               <div class="empty-stage-msg" id="afterEmptyMsg">
                 <p style="font-size:1.25rem; font-weight:800; color:var(--ink); margin-bottom:8px;">Ready for Full-Body
                   Virtual Fitting</p>
@@ -2410,20 +2410,40 @@
     function resetEnsembleStack() {
       activeEnsemblePresetIds.clear();
       customAccessoryScanFile = null;
+      zariLoupeActive = false;
+      const loupeBtn = document.getElementById('zariLoupeToggleBtn');
+      if (loupeBtn) {
+        loupeBtn.classList.remove('active');
+        loupeBtn.setAttribute('aria-pressed', 'false');
+      }
       document.querySelectorAll('.ensemble-acc-btn').forEach((btn) => {
         btn.classList.remove('active');
         btn.setAttribute('aria-pressed', 'false');
       });
       const lightSel = document.getElementById('venueLightingSelect');
       if (lightSel) lightSel.value = 'showroom_neutral';
-      if (pureOutfitBaseUrl) {
-        const resImg = document.getElementById('resultImage');
-        resImg.src = pureOutfitBaseUrl;
-        resImg.style.display = 'block';
-        document.getElementById('sliderAfterImg').src = pureOutfitBaseUrl;
+      const resImg = document.getElementById('resultImage');
+      if (resImg) {
+        resImg.style.transform = 'scale(1)';
+        if (pureOutfitBaseUrl) {
+          resImg.src = pureOutfitBaseUrl;
+          resImg.style.display = 'block';
+          document.getElementById('sliderAfterImg').src = pureOutfitBaseUrl;
+        }
       }
       const statusEl = document.getElementById('ensembleStatusLive');
       if (statusEl) statusEl.textContent = 'Reset to Pure Outfit View';
+    }
+
+    function _isDerivedCompositeUrl(u) {
+      if (!u) return false;
+      return (
+        u.includes('/outputs/ensemble_') ||
+        u.includes('/outputs/virtual_tryon/tryon_ensemble_') ||
+        u.includes('/outputs/jodi_couple_') ||
+        u.includes('/outputs/parivaar_poll_') ||
+        u.includes('/outputs/b2b_gaddi_')
+      );
     }
 
     async function applyEnsembleStackToCurrentLook() {
@@ -2431,7 +2451,7 @@
       const currentDisplayed = (resImg && resImg.style.display !== 'none' && resImg.getAttribute('src'))
         ? resImg.getAttribute('src')
         : activePresetModelUrl;
-      if (!pureOutfitBaseUrl || (!currentDisplayed.includes('/outputs/ensemble_') && !currentDisplayed.includes('/outputs/virtual_tryon/tryon_ensemble_'))) {
+      if (!pureOutfitBaseUrl || !_isDerivedCompositeUrl(currentDisplayed)) {
         pureOutfitBaseUrl = currentDisplayed;
       }
       const baseToLayer = pureOutfitBaseUrl || activePresetModelUrl;

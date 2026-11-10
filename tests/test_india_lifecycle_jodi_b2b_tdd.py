@@ -246,17 +246,35 @@ def test_given_rental_booking_when_date_collides_within_3_days_then_raises_409_a
 
 
 def test_given_studio_ui_when_loading_studio_page_then_renders_solah_shringar_and_lifecycle_controls() -> None:
-    """US-106: Studio UI serves Solah-Shringar preset pills and 1-click Jodi/Parivaar/B2B/Loupe controls."""
+    """US-106: Studio UI serves Solah-Shringar preset pills, lifecycle controls, and full-URL/data-URI adapter normalization."""
     # Given
+    import base64
+    import io
     from api_server import app
 
     client = TestClient(app)
 
-    # When
+    # When: 1. Load Studio UI
     res = client.get("/studio")
+
+    #When: 2. Call Parivaar Poll with full https:// URL and data:image/png;base64 URI (real browser DOM src edge case)
+    tiny_img = Image.new("RGB", (64, 80), (180, 24, 48))
+    buf = io.BytesIO()
+    tiny_img.save(buf, format="PNG")
+    b64_uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    poll_res = client.post(
+        "/api/v1/lifecycle/parivaar-poll-card",
+        json={
+            "look_a_image_url": "https://shaadivastra.aarambhax.in/static/models/model_female_4.jpg?v=123",
+            "look_b_image_url": b64_uri,
+            "title_a": "Full URL Look A",
+            "title_b": "Base64 URI Look B",
+        },
+    )
 
     # Then
     assert res.status_code == 200
+    assert poll_res.status_code == 200
     html = res.text
     assert "acc_bridal_kundan_nath" in html
     assert "acc_royal_matha_patti" in html
@@ -265,3 +283,4 @@ def test_given_studio_ui_when_loading_studio_page_then_renders_solah_shringar_an
     assert "runParivaarPollFromStudio()" in html
     assert "runB2BGaddiSheetFromStudio()" in html
     assert "toggleZariMagnifierLoupe(this)" in html
+    assert "_isDerivedCompositeUrl(" in html
