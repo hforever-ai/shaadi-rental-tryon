@@ -60,7 +60,7 @@ def extract_zari_gemstone_loupe_patch(
     """Extract a `4x` magnified circular Zari & Gemstone inspection loupe with a 22K gold bezel."""
     rgb = img.convert("RGB")
     w, h = rgb.size
-    cx, cy = center_xy if center_xy is not None else (int(w * 0.50), int(h * 0.30))
+    cx, cy = center_xy if center_xy is not None else (int(w * 0.50), int(h * 0.21))
     half_crop = max(18, int((out_size / max(1.5, zoom_factor)) / 2.0))
     x1 = max(0, min(w - 2 * half_crop, cx - half_crop))
     y1 = max(0, min(h - 2 * half_crop, cy - half_crop))
@@ -106,7 +106,7 @@ def render_jodi_couple_frame(
     # Royal Mandap golden arch border & header
     draw.rectangle([14, 14, W - 15, H - 15], outline=(232, 186, 62), width=3)
     draw.rectangle([24, 24, W - 25, 112], fill=(58, 18, 30), outline=(232, 186, 62), width=2)
-    draw.text((44, 38), f"SHAADIVASTRA JODI CO-TRY-ON  •  {couple_title.upper()}", fill=(250, 224, 132))
+    draw.text((44, 38), f"SHAADIVASTRA JODI CO-TRY-ON  |  {couple_title.upper()}", fill=(250, 224, 132))
     draw.text(
         (44, 70),
         f"Chromatic Harmony: {harmony_pct:.1f}% ({harmony_note})   |   Lighting: {venue_lighting_label}",
@@ -124,9 +124,9 @@ def render_jodi_couple_frame(
 
     # Role pills
     draw.rectangle([62, 144, 286, 182], fill=(42, 12, 22))
-    draw.text((76, 156), f"BRIDE LOOK • Rent Rs.{bride_rent_inr:,}", fill=(250, 224, 132))
+    draw.text((76, 156), f"BRIDE LOOK | Rent Rs.{bride_rent_inr:,}", fill=(250, 224, 132))
     draw.rectangle([640, 144, 872, 182], fill=(42, 12, 22))
-    draw.text((654, 156), f"GROOM LOOK • Rent Rs.{groom_rent_inr:,}", fill=(250, 224, 132))
+    draw.text((654, 156), f"GROOM LOOK | Rent Rs.{groom_rent_inr:,}", fill=(250, 224, 132))
 
     # Center Harmony Emblem + 4x Loupe
     loupe = extract_zari_gemstone_loupe_patch(bride_img, zoom_factor=4.0, out_size=156)
@@ -141,7 +141,7 @@ def render_jodi_couple_frame(
     )
     draw.text(
         (44, 896),
-        f"Estimated Retail MRP: Rs.{estimated_mrp:,}   •   YOU SAVE Rs.{savings_inr:,} (Zero Dry-Clean Hassle)",
+        f"Estimated Retail MRP: Rs.{estimated_mrp:,}   |   YOU SAVE Rs.{savings_inr:,} (Zero Dry-Clean Hassle)",
         fill=(252, 240, 216),
     )
     return canvas, harmony_pct, harmony_note, combined_rent, savings_inr
@@ -166,7 +166,7 @@ def render_parivaar_whatsapp_poll_card(
 
     draw.rectangle([16, 16, W - 17, H - 17], outline=(236, 190, 64), width=3)
     draw.rectangle([28, 28, W - 29, 136], fill=(56, 18, 30), outline=(236, 190, 64), width=2)
-    draw.text((48, 46), "SHAADIVASTRA  •  PARIVAAR WHATSAPP APPROVAL POLL", fill=(252, 224, 128))
+    draw.text((48, 46), "SHAADIVASTRA  |  PARIVAAR WHATSAPP APPROVAL POLL", fill=(252, 224, 128))
     draw.text((48, 84), family_note[:82], fill=(244, 236, 224))
 
     pw, ph = 492, 880
@@ -232,7 +232,7 @@ def render_b2b_gaddi_four_drape_sheet(
     draw.rectangle([26, 26, W - 27, 134], fill=(54, 18, 28), outline=(236, 190, 64), width=2)
     draw.text(
         (46, 44),
-        f"B2B GADDI DIGITAL DRAPE CATALOG  •  SKU: {sku_code}  •  {title.upper()}",
+        f"B2B GADDI DIGITAL DRAPE CATALOG  |  SKU: {sku_code}  |  {title.upper()}",
         fill=(252, 224, 128),
     )
     draw.text(
@@ -267,7 +267,7 @@ def render_b2b_gaddi_four_drape_sheet(
     sheet.paste(border_img, (248, 1378))
 
     draw.text((534, 1290), "COUNTER PACKET TO 4 REGIONAL DRAPES (ZERO MANNEQUIN NEEDED)", fill=(252, 224, 128))
-    draw.text((534, 1330), "• Left Swatch Top: Exact Unchanged Silk Body Weave", fill=(244, 236, 224))
-    draw.text((534, 1366), "• Left Swatch Bottom: Exact Unchanged High-Chroma Zari Pallu Border", fill=(244, 236, 224))
-    draw.text((534, 1406), "• Built for Surat, Banaras, Kanchipuram & Jaipur Wholesale Gaddis", fill=(140, 244, 184))
+    draw.text((534, 1330), "- Left Swatch Top: Exact Unchanged Silk Body Weave", fill=(244, 236, 224))
+    draw.text((534, 1366), "- Left Swatch Bottom: Exact Unchanged High-Chroma Zari Pallu Border", fill=(244, 236, 224))
+    draw.text((534, 1406), "- Built for Surat, Banaras, Kanchipuram & Jaipur Wholesale Gaddis", fill=(140, 244, 184))
     return sheet, tuple(rendered_styles)
