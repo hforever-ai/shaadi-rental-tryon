@@ -562,6 +562,7 @@
     let dailyPureBaseImageUrl = '/static/models/model_mature_female_1.jpg';
     let uploadedMultiPhotoUrls = [];
     let uploadedCustomerFile = null;
+    let _dailyStageReqSeq = 0;
 
     function _getDailyModelsList() {
       const models = (window.SVState && Array.isArray(window.SVState.models) && window.SVState.models.length > 0)
@@ -605,7 +606,7 @@
       }).join('');
     }
 
-    function selectDailyModel(modelId) {
+    async function selectDailyModel(modelId, skipPreview = false) {
       dailySelectedModelId = modelId;
       uploadedCustomerFile = null;
       const m = _getDailyModelsList().find((x) => x.id === modelId);
@@ -619,7 +620,7 @@
         document.getElementById('dailyDownloadLink').href = imgUrl;
       }
       renderDailyModelGrid();
-      applyDailyComplexionAndSwatch();
+      if (!skipPreview) await applyDailyComplexionAndSwatch();
     }
 
     function filterDailyOutfits(segKey, btnEl) {
@@ -654,7 +655,7 @@
       }).join('');
     }
 
-    function selectDailyOutfit(designId) {
+    async function selectDailyOutfit(designId, skipPreview = false) {
       dailySelectedDesignId = designId;
       uploadedMultiPhotoUrls = [];
       const d = ((window.SVState && window.SVState.catalog) || []).find((x) => x.id === designId);
@@ -674,7 +675,7 @@
         });
       }
       renderDailyOutfitGrid();
-      applyDailyComplexionAndSwatch();
+      if (!skipPreview) await applyDailyComplexionAndSwatch();
     }
 
     function selectDailyComplexion(toneKey, btnEl) {
@@ -709,11 +710,12 @@
       document.querySelectorAll('.swatch-pill').forEach((b) => {
         b.classList.toggle('active', b.getAttribute('data-swatch') === dailyColorSwatch);
       });
-      selectDailyOutfit(designId);
-      selectDailyModel(modelId);
+      await selectDailyOutfit(designId, true);
+      await selectDailyModel(modelId, false);
     }
 
     async function applyDailyComplexionAndSwatch() {
+      const reqId = ++_dailyStageReqSeq;
       const statusEl = document.getElementById('dailyStatusLive');
       const pricePill = document.getElementById('dailyPriceSummaryPill');
       const includeStitch = Boolean(document.getElementById('dailyIncludeStitchingToggle')?.checked);
@@ -732,7 +734,7 @@
           }),
         });
         const data = await resp.json();
-        if (!resp.ok || data.status !== 'success') return;
+        if (reqId !== _dailyStageReqSeq || !resp.ok || data.status !== 'success') return;
         document.getElementById('dailyResultImage').src = data.output_url;
         document.getElementById('dailyDownloadLink').href = data.output_url;
         if (pricePill) {
@@ -812,6 +814,7 @@
     }
 
     async function runMultiPhotoReferenceSheet() {
+      const reqId = ++_dailyStageReqSeq;
       const btn = document.getElementById('multiPhotoRefBtn');
       const statusEl = document.getElementById('dailyStatusLive');
       const d = ((window.SVState && window.SVState.catalog) || []).find((x) => x.id === dailySelectedDesignId) || {};
@@ -833,6 +836,7 @@
           }),
         });
         const data = await resp.json();
+        if (reqId !== _dailyStageReqSeq) return;
         if (!resp.ok || data.status !== 'success') {
           throw new Error(data.message || data.detail || 'Multi-photo scan failed');
         }
@@ -853,6 +857,7 @@
     }
 
     async function generateDailyMasterjiSlip() {
+      const reqId = ++_dailyStageReqSeq;
       const statusEl = document.getElementById('dailyStatusLive');
       const m = _getDailyModelsList().find((x) => x.id === dailySelectedModelId) || {};
       const isKid = m.model_area === 'Kids' || String(m.age_group || '').includes('Kids');
@@ -873,6 +878,7 @@
           }),
         });
         const data = await resp.json();
+        if (reqId !== _dailyStageReqSeq) return;
         if (resp.ok && data.output_url) {
           document.getElementById('dailyResultImage').src = data.output_url;
           document.getElementById('dailyDownloadLink').href = data.output_url;
@@ -949,8 +955,8 @@
       }
       renderDailyModelGrid();
       renderDailyOutfitGrid();
-      selectDailyOutfit(dailySelectedDesignId);
-      selectDailyModel(dailySelectedModelId);
+      await selectDailyOutfit(dailySelectedDesignId, true);
+      await selectDailyModel(dailySelectedModelId, false);
     }
 
     initDailyStudioPage();
