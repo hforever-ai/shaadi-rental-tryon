@@ -22,11 +22,11 @@ def _blur_2d(arr: np.ndarray, radius: float = 6.0) -> np.ndarray:
 
 
 def _skin_mask_ycbcr(ycbcr: np.ndarray, rgb: np.ndarray) -> np.ndarray:
-    """Calibrated Fitzpatrick II–VI Indian skin mask in YCbCr + RGB space (excludes pale ivory walls/turbans)."""
+    """Calibrated Fitzpatrick II–VI Indian skin mask in YCbCr + RGB space (excludes pale & warm wedding walls)."""
     Yf, Cbf, Crf = ycbcr[:, :, 0], ycbcr[:, :, 1], ycbcr[:, :, 2]
     R, G, B = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
     not_pale_wall = ~((Yf > 184.0) & ((R - B) < 48.0))
-    return (
+    raw_skin = (
         not_pale_wall
         & (Yf >= 28.0)
         & (Yf <= 238.0)
@@ -37,6 +37,20 @@ def _skin_mask_ycbcr(ycbcr: np.ndarray, rgb: np.ndarray) -> np.ndarray:
         & ((Crf - Cbf) >= 12.0)
         & (R > G)
     )
+    H_arr, W_arr = Yf.shape[:2]
+    b_w = max(2, int(W_arr * 0.06))
+    border_raw = np.concatenate([raw_skin[:, :b_w].reshape(-1), raw_skin[:, -b_w:].reshape(-1)])
+    if border_raw.size > 0 and float(border_raw.mean()) > 0.45:
+        bg_Y = float(np.median(np.concatenate([Yf[:, :b_w].reshape(-1), Yf[:, -b_w:].reshape(-1)])))
+        bg_Cb = float(np.median(np.concatenate([Cbf[:, :b_w].reshape(-1), Cbf[:, -b_w:].reshape(-1)])))
+        bg_Cr = float(np.median(np.concatenate([Crf[:, :b_w].reshape(-1), Crf[:, -b_w:].reshape(-1)])))
+        is_warm_wall = (
+            (np.abs(Cbf - bg_Cb) < 5.0)
+            & (np.abs(Crf - bg_Cr) < 5.0)
+            & (np.abs(Yf - bg_Y) < 12.0)
+        )
+        raw_skin = raw_skin & (~is_warm_wall)
+    return raw_skin
 
 
 def detect_dynamic_head_bounds(orig_rgb_pil: Image.Image) -> Tuple[int, int, int, int]:
@@ -99,7 +113,7 @@ def detect_dynamic_head_bounds(orig_rgb_pil: Image.Image) -> Tuple[int, int, int
 
     # Framing-aware anatomical bounds: tight collar/shoulder guard for full-body models,
     # expanded bounds for close-up selfies / half-body portraits / round faces.
-    is_full_body_head = (face_w <= int(W * 0.21)) and (face_top_y <= int(H * 0.15))
+    is_full_body_head = (face_w <= int(W * 0.168)) and (face_top_y <= int(H * 0.145))
     max_chin_search_y = min(search_h, face_top_y + int(face_w * (1.22 if is_full_body_head else 1.44)))
     face_band = skin_full[face_top_y:max_chin_search_y, h_xmin:h_xmax]
     ys, xs = np.where(face_band)
@@ -157,7 +171,8 @@ def _detect_tight_head_oval(pil_img: Image.Image) -> Tuple[int, int, int, int]:
     rgb = np.asarray(pil_img.convert("RGB"), dtype=np.float32)
     search_h = int(H * 0.78)
     w1, w2 = int(W * 0.12), int(W * 0.88)
-    skin = _skin_mask_ycbcr(ycbcr[:search_h, w1:w2], rgb[:search_h, w1:w2])
+    skin_full = _skin_mask_ycbcr(ycbcr[:search_h, :, :], rgb[:search_h, :, :])
+    skin = skin_full[:, w1:w2]
     row_counts = skin.sum(axis=1)
     valid_rows = np.where(row_counts >= 5)[0]
     if valid_rows.size < 6:

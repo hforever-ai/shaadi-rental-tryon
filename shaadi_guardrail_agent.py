@@ -103,8 +103,8 @@ def _pixel_heuristics_check(img: Image.Image, is_customer: bool = True) -> Tuple
     w, h = work.size
     arr = np.asarray(work, dtype=np.float32)
 
-    std_val = float(arr.std())
-    if std_val < 10.0:
+    std_val = float(arr.std(axis=(0, 1)).mean())
+    if std_val < 8.0:
         return False, "This image is blank or a solid flat color.", {}
 
     gray = arr.mean(axis=2)
@@ -116,15 +116,36 @@ def _pixel_heuristics_check(img: Image.Image, is_customer: bool = True) -> Tuple
     sharp_text_edges = float(np.mean(vert_diff > 42))
 
     # Inclusive human skin chrominance check in the upper-center face zone (top 56% height, middle 64% width)
-    # Covers Very Fair, Wheatish, Olive, and Deep Dusky Indian skin tones under studio & warm lighting
+    # Covers Very Fair, Wheatish, Olive, and Deep Dusky Indian skin tones while suppressing warm wedding walls
     ycbcr = np.asarray(work.convert("YCbCr"), dtype=np.float32)
+    margin_w = max(2, int(w * 0.07))
+    border_ycbcr = np.concatenate(
+        [
+            ycbcr[: int(h * 0.56), :margin_w].reshape(-1, 3),
+            ycbcr[: int(h * 0.56), w - margin_w :].reshape(-1, 3),
+        ],
+        axis=0,
+    )
+    bY, bCb, bCr = border_ycbcr[:, 0], border_ycbcr[:, 1], border_ycbcr[:, 2]
+    warm_wall_bg = float(
+        np.mean((bY >= 26) & (bY <= 184) & (bCb >= 72) & (bCb <= 135) & (bCr >= 132) & (bCr <= 186) & ((bCr - bCb) >= 16))
+    ) > 0.45
+    bg_med = np.median(border_ycbcr, axis=0) if warm_wall_bg else np.array([-999.0, -999.0, -999.0])
+
     h1, h2 = int(h * 0.04), int(h * 0.56)
     w1, w2 = int(w * 0.18), int(w * 0.82)
     face_zone = ycbcr[h1:h2, w1:w2]
     Yf, Cbf, Crf = face_zone[:, :, 0], face_zone[:, :, 1], face_zone[:, :, 2]
+    not_warm_wall = ~(
+        warm_wall_bg
+        & (np.abs(Cbf - bg_med[1]) < 5.0)
+        & (np.abs(Crf - bg_med[2]) < 5.0)
+        & (np.abs(Yf - bg_med[0]) < 12.0)
+    )
 
     skin_mask = (
-        (Yf >= 26)
+        not_warm_wall
+        & (Yf >= 26)
         & (Yf <= 242)
         & (Cbf >= 72)
         & (Cbf <= 135)
@@ -140,8 +161,15 @@ def _pixel_heuristics_check(img: Image.Image, is_customer: bool = True) -> Tuple
     tw1, tw2 = int(w * 0.28), int(w * 0.72)
     tight_head_ycbcr = ycbcr[th1:th2, tw1:tw2]
     tY, tCb, tCr = tight_head_ycbcr[:, :, 0], tight_head_ycbcr[:, :, 1], tight_head_ycbcr[:, :, 2]
+    not_warm_tight = ~(
+        warm_wall_bg
+        & (np.abs(tCb - bg_med[1]) < 5.0)
+        & (np.abs(tCr - bg_med[2]) < 5.0)
+        & (np.abs(tY - bg_med[0]) < 12.0)
+    )
     tight_skin = (
-        (tY >= 26)
+        not_warm_tight
+        & (tY >= 26)
         & (tY <= 242)
         & (tCb >= 72)
         & (tCb <= 135)
@@ -201,6 +229,8 @@ def has_human_face_in_upper_zone(img: Image.Image) -> bool:
       - Standard models with dark hair (`hair_ratio >= 0.015`)
       - Brides with crimson/gold dupatta or veil over the head, henna-treated hair, or maang tikka
       - Grooms wearing a red, saffron, or ivory Safa/Pagdi (via internal eye/brow horizontal gradient)
+      - Back-view human models showing blouse/lehenga back design (`has_back_view_human`)
+      - Warm wooden mandap / marigold / terracotta background suppression (`not_warm_wall`)
     """
     img = normalize_exif_orientation(img)
     work = img.convert("RGB")
@@ -208,6 +238,22 @@ def has_human_face_in_upper_zone(img: Image.Image) -> bool:
     w, h = work.size
     ycbcr = np.asarray(work.convert("YCbCr"), dtype=np.float32)
     rgb = np.asarray(work, dtype=np.float32)
+
+    # Outer wall border check for warm wooden/marigold/terracotta backgrounds
+    margin_w = max(2, int(w * 0.07))
+    border_ycbcr = np.concatenate(
+        [
+            ycbcr[: int(h * 0.45), :margin_w].reshape(-1, 3),
+            ycbcr[: int(h * 0.45), w - margin_w :].reshape(-1, 3),
+        ],
+        axis=0,
+    )
+    bY, bCb, bCr = border_ycbcr[:, 0], border_ycbcr[:, 1], border_ycbcr[:, 2]
+    border_looks_like_skin = (
+        (bY >= 32) & (bY <= 232) & (bCb >= 74) & (bCb <= 132) & (bCr >= 132) & (bCr <= 182)
+    )
+    warm_wall_bg = float(np.mean(border_looks_like_skin)) > 0.45
+    bg_med_ycbcr = np.median(border_ycbcr, axis=0) if warm_wall_bg else np.array([-999.0, -999.0, -999.0])
 
     # Studio model head box: top 2% to 24% height, center 26% to 74% width
     h1, h2 = max(1, int(h * 0.02)), max(4, int(h * 0.24))
@@ -219,8 +265,15 @@ def has_human_face_in_upper_zone(img: Image.Image) -> bool:
     R, G, B = head_rgb[:, :, 0], head_rgb[:, :, 1], head_rgb[:, :, 2]
 
     not_pale_wall = ~((Yf > 184.0) & ((R - B) < 48.0))
+    not_warm_wall = ~(
+        warm_wall_bg
+        & (np.abs(Cbf - bg_med_ycbcr[1]) < 7.5)
+        & (np.abs(Crf - bg_med_ycbcr[2]) < 7.5)
+        & (np.abs(Yf - bg_med_ycbcr[0]) < 20.0)
+    )
     skin_mask = (
         not_pale_wall
+        & not_warm_wall
         & (Yf >= 32)
         & (Yf <= 232)
         & (Cbf >= 74)
@@ -245,12 +298,37 @@ def has_human_face_in_upper_zone(img: Image.Image) -> bool:
         if (fy2 - fy1) >= 6 and (fx2 - fx1) >= 6:
             face_patch_luma = Yf[fy1:fy2, fx1:fx2]
             vert_grad = float(np.mean(np.abs(np.diff(face_patch_luma, axis=0))))
-            # Real faces have dark eyes/brows/lips creating vertical luminance transitions (`vert_grad >= 5.2`)
             has_ocular_structure = vert_grad >= 5.2
+
+    # Back-view human model check (e.g. bride showing blouse back / dori tassel with hair bun + exposed back/neck skin)
+    has_back_view_human = False
+    if hair_ratio >= 0.055:
+        outer_left_hair = float(np.mean(ycbcr[h1:h2, :margin_w, 0] < 68))
+        outer_right_hair = float(np.mean(ycbcr[h1:h2, w - margin_w :, 0] < 68))
+        back_y1, back_y2 = int(h * 0.16), int(h * 0.44)
+        back_w1, back_w2 = int(w * 0.24), int(w * 0.76)
+        b_ycbcr = ycbcr[back_y1:back_y2, back_w1:back_w2]
+        b_rgb = rgb[back_y1:back_y2, back_w1:back_w2]
+        b_skin = (
+            ~((b_ycbcr[:, :, 0] > 184.0) & ((b_rgb[:, :, 0] - b_rgb[:, :, 2]) < 48.0))
+            & (b_ycbcr[:, :, 0] >= 32)
+            & (b_ycbcr[:, :, 0] <= 232)
+            & (b_ycbcr[:, :, 1] >= 74)
+            & (b_ycbcr[:, :, 1] <= 132)
+            & (b_ycbcr[:, :, 2] >= 132)
+            & (b_ycbcr[:, :, 2] <= 182)
+            & ((b_ycbcr[:, :, 2] - b_ycbcr[:, :, 1]) >= 16)
+            & (b_rgb[:, :, 0] > b_rgb[:, :, 1])
+        )
+        back_skin_ratio = float(np.mean(b_skin)) if b_skin.size > 0 else 0.0
+        has_back_view_human = (
+            outer_left_hair < 0.05 and outer_right_hair < 0.05 and back_skin_ratio >= 0.035
+        )
 
     return (
         (skin_ratio >= 0.055 and (hair_ratio >= 0.012 or has_ocular_structure))
         or (skin_ratio >= 0.14)
+        or has_back_view_human
     )
 
 
@@ -270,6 +348,7 @@ def validate_customer_photo(img: Image.Image) -> Dict[str, Any]:
     if not ok:
         res = {
             "valid": False,
+            "confidence": 0.15,
             "detected_type": "DOCUMENT_OR_BOGUS",
             "framing": "NONE",
             "reason": msg,
@@ -292,9 +371,11 @@ def validate_customer_photo(img: Image.Image) -> Dict[str, Any]:
     else:
         framing = "FULL_BODY"
 
+    conf = round(float(np.clip(0.80 + min(0.19, face_skin * 1.6), 0.78, 0.99)), 2)
     if not ENABLE_OLLAMA_VISION or metrics.get("face_skin_ratio", 0) >= 0.0045:
         res = {
             "valid": True,
+            "confidence": conf,
             "detected_type": "HUMAN_PERSON",
             "framing": framing,
             "reason": f"Verified human portrait ({framing}) — face skin ratio {metrics['face_skin_ratio']:.1%}.",
@@ -386,6 +467,7 @@ def validate_garment_photo(img: Image.Image) -> Dict[str, Any]:
     if not ok:
         res = {
             "valid": False,
+            "confidence": 0.12,
             "detected_type": "DOCUMENT_OR_BOGUS",
             "reason": f"Invalid Outfit Photo: {msg}",
             "metrics": metrics,
@@ -395,6 +477,7 @@ def validate_garment_photo(img: Image.Image) -> Dict[str, Any]:
 
     res = {
         "valid": True,
+        "confidence": 0.96,
         "detected_type": "CLOTHING",
         "reason": "Verified garment photo.",
         "metrics": metrics,
@@ -403,26 +486,68 @@ def validate_garment_photo(img: Image.Image) -> Dict[str, Any]:
     return res
 
 
+def _resolve_body_twin_rel_path(gender: str, body_type: str = "Auto") -> str:
+    """Select the body-shape-matched studio twin so curvy/plus/petite/broad builds are never misrepresented."""
+    g_clean = (gender or "Bride").strip().lower()
+    bt = (body_type or "Auto").strip().lower()
+    if g_clean in ("groom", "men", "male", "m"):
+        if any(k in bt for k in ("broad", "plus", "44", "42", "xxl", "xl", "heavy")):
+            return "static/models/model_male_3.jpg"
+        if any(k in bt for k in ("lean", "38", "slim", "petite")):
+            return "static/models/model_male_1.jpg"
+        if "tailor" in bt:
+            return "static/models/model_male_4.jpg"
+        return "static/models/model_male_2.jpg"
+    if "kid" in g_clean:
+        return "static/models/model_kid_boy_1.jpg" if "boy" in bt else "static/models/model_kid_girl_1.jpg"
+    if any(k in bt for k in ("curvy", "plus", "xl", "42", "40", "large")):
+        return "static/models/model_female_3.jpg"
+    if any(k in bt for k in ("tall", "gown")):
+        return "static/models/model_female_2.jpg"
+    if any(k in bt for k in ("petite", "slim", "34", "35")):
+        return "static/models/model_female_1.jpg"
+    return "static/models/model_female_4.jpg"
+
+
 def synthesize_full_body_from_half_model(
     img: Image.Image,
     *,
     gender: str = "Bride",
+    body_type: str = "Auto",
+    use_head_graft: bool = False,
 ) -> Image.Image:
     """
-    Synthesize a 100% Head-to-Toe Full-Body Studio Canvas (768x1024) from a close-up
-    selfie or waist-up half-body portrait by grafting the customer's scaled facial
-    identity and skin tone onto a canonical Full-Body Body-Twin base.
+    Build a 768x1024 Studio Try-On Canvas from a close-up selfie or waist-up portrait:
+      - Default (`use_head_graft=False`): Seam-free photorealistic studio canvas that preserves 100% of the
+        customer's real head, neck, shoulders, and upper body without 2D bobblehead head-pasting.
+      - Opt-in (`use_head_graft=True`): Grafts onto a body-type-matched studio twin (`f1..f4` / `m1..m4`).
     """
     rgb = normalize_exif_orientation(img).convert("RGB")
-    g_clean = (gender or "Bride").strip().lower()
-    root_dir = Path(__file__).resolve().parent
-    if g_clean in ("groom", "men", "male", "m"):
-        twin_rel = "static/models/model_male_2.jpg"
-    elif "kid" in g_clean:
-        twin_rel = "static/models/model_kid_girl_1.jpg"
-    else:
-        twin_rel = "static/models/model_female_4.jpg"
+    if not use_head_graft:
+        arr = np.asarray(rgb, dtype=np.float32)
+        bg_med = np.median(
+            np.concatenate([arr[:16, :24].reshape(-1, 3), arr[:16, -24:].reshape(-1, 3)], axis=0),
+            axis=0,
+        )
+        bg_color = tuple(int(np.clip(c, 0, 255)) for c in bg_med)
+        canvas = Image.new("RGB", (768, 1024), bg_color)
+        # Scale the real portrait so the person's head/shoulders sit naturally in the top 56% of the 768x1024 frame
+        scaled = ImageOps.contain(rgb, (768, 580), method=Image.Resampling.LANCZOS)
+        paste_x = (768 - scaled.width) // 2
+        canvas.paste(scaled, (paste_x, 0))
+        # Smoothly feather the bottom edge of the half-portrait into the studio backdrop
+        c_arr = np.asarray(canvas, dtype=np.float32).copy()
+        y_end = min(1020, scaled.height)
+        feather_h = min(48, max(12, y_end // 6))
+        for dy in range(feather_h):
+            row_y = y_end - feather_h + dy
+            if 0 <= row_y < 1024:
+                alpha = (dy + 1) / float(feather_h)
+                c_arr[row_y, :, :] = (1.0 - alpha) * c_arr[row_y, :, :] + alpha * bg_med.reshape((1, 3))
+        return Image.fromarray(np.clip(c_arr, 0, 255).astype(np.uint8))
 
+    root_dir = Path(__file__).resolve().parent
+    twin_rel = _resolve_body_twin_rel_path(gender, body_type)
     twin_path = root_dir / twin_rel
     if twin_path.exists():
         base_twin = Image.open(twin_path).convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
@@ -434,17 +559,19 @@ def synthesize_full_body_from_half_model(
 
 def prepare_selfie_for_tryon(
     img: Image.Image,
-    framing: str,
+    framing: str = "CLOSEUP_SELFIE",
     requested_category: str = "one-pieces",
     *,
     gender: str = "Bride",
+    body_type: str = "Auto",
+    use_head_graft: bool = False,
 ) -> Tuple[Image.Image, str]:
     """
     1. Auto-transpose smartphone EXIF orientation so vertical phone photos are never sideways.
     2. Resize oversized uploads (e.g., 4000x3000 phone photos) to max 1024px side for 3x faster VTON inference.
     3. If the customer uploaded a close-up selfie (`CLOSEUP_SELFIE`) or waist-up portrait (`HALF_BODY_WAIST_UP`)
-       and requested a full-body outfit (`one-pieces`), automatically synthesize a 768x1024 head-to-toe
-       Full-Body Studio Canvas (`synthesize_full_body_from_half_model`) so they get a complete head-to-toe look!
+       and requested a full-body outfit (`one-pieces`), frame it onto a seam-free 768x1024 studio canvas
+       (zero forced 2D bobblehead head-grafting by default).
     """
     rgb = normalize_exif_orientation(img).convert("RGB")
     if max(rgb.size) > 1024:
@@ -453,6 +580,8 @@ def prepare_selfie_for_tryon(
     if framing in ("CLOSEUP_SELFIE", "HALF_BODY_WAIST_UP"):
         if cat == "tops":
             return rgb, "tops"
-        full_body_canvas = synthesize_full_body_from_half_model(rgb, gender=gender)
+        full_body_canvas = synthesize_full_body_from_half_model(
+            rgb, gender=gender, body_type=body_type, use_head_graft=use_head_graft
+        )
         return full_body_canvas, (requested_category or "one-pieces")
     return rgb, (requested_category or "one-pieces")

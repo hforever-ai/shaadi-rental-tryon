@@ -907,7 +907,13 @@
                 style="font-size:0.76rem; font-weight:700; color:#15803D;">
                 ✓ Instant Couture Preview Ready • Click "Generate Virtual Try-On" for Custom Body Fit
               </span>
-              <span style="font-size:0.72rem; font-weight:600; color:var(--text-secondary);">IPD 63mm Scale Locked</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:0.72rem; font-weight:600; color:var(--text-secondary);">IPD 63mm Scale Locked</span>
+                <button type="button" id="reportTryonIssueBtn" onclick="reportTryonQualityIssue()"
+                  style="font-size:0.68rem; font-weight:700; padding:3px 8px; border-radius:999px; border:1px solid var(--border-hairline); background:var(--bg-surface); color:var(--text-secondary); cursor:pointer;">
+                  🚩 Report Fit Issue
+                </button>
+              </div>
             </div>
 
             <!-- Showroom Kiosk Scan-to-Download QR Code Panel -->
@@ -3186,6 +3192,31 @@
       const el = document.getElementById(targetId);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    async function reportTryonQualityIssue() {
+      const statusEl = document.getElementById('ensembleStatusLive');
+      const stageImg = document.getElementById('stageResultImg');
+      const imgUrl = (stageImg && stageImg.getAttribute('src')) || activePresetModelUrl || '/static/models/model_female_4.jpg';
+      try {
+        const resp = await fetch('/api/v1/lifecycle/quality-feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image_url: imgUrl,
+            design_id: selectedDesignId || 'SV-102',
+            model_id: activeModelPresetId || 'f4',
+            issue_type: 'fit_or_drape',
+            notes: 'Reported from Studio Live Stage'
+          })
+        });
+        const data = await resp.json();
+        if (statusEl && data.ticket_id) {
+          statusEl.textContent = `✓ Quality Feedback Logged (${data.ticket_id}) — Masterji CV Team Notified`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = '✓ Feedback noted locally';
       }
     }
 

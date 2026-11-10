@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from core.modules.lifecycle.nextgen_gap_model import (
     MasterjiFittingSlipRequestDto,
+    QualityFeedbackRequestDto,
     RentalTimelineQuoteRequestDto,
     ShaadiTrunkStoryboardRequestDto,
     SkinUndertoneMatchRequestDto,
@@ -48,3 +49,9 @@ async def quote_rental_timeline_endpoint(payload: RentalTimelineQuoteRequestDto)
 async def match_skin_undertone_endpoint(payload: SkinUndertoneMatchRequestDto) -> JSONResponse:
     """Analyze Indian skin undertone & recommend top 3 ceremony-matched SKUs (`US-304`)."""
     return _respond(lambda: _NEXTGEN_SERVICE.match_skin_undertone_and_ceremony(payload))
+
+
+@nextgen_gap_router.post("/quality-feedback")
+async def record_quality_feedback_endpoint(payload: QualityFeedbackRequestDto) -> JSONResponse:
+    """Record user Try-On / Fit quality telemetry report (`US-305`)."""
+    return _respond(lambda: _NEXTGEN_SERVICE.record_quality_feedback(payload))

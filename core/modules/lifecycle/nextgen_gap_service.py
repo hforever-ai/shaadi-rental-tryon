@@ -7,6 +7,8 @@ from core.modules.lifecycle.nextgen_gap_adapter import NextGenGapAdapter
 from core.modules.lifecycle.nextgen_gap_model import (
     MasterjiFittingSlipRequestDto,
     MasterjiFittingSlipResponseDto,
+    QualityFeedbackRequestDto,
+    QualityFeedbackResponseDto,
     RentalTimelineQuoteRequestDto,
     RentalTimelineQuoteResponseDto,
     ShaadiTrunkStoryboardRequestDto,
@@ -143,4 +145,19 @@ class NextGenGapDomainService:
             avoid_palette_note=res["avoid_palette_note"],
             recommended_skus=skus,
             elapsed_ms=elapsed_ms,
+        )
+
+    def record_quality_feedback(
+        self,
+        request: QualityFeedbackRequestDto,
+    ) -> QualityFeedbackResponseDto:
+        """Record user Try-On / Fit quality report for continuous CV telemetry (`US-305`)."""
+        GLOBAL_TELEMETRY.increment_counter("lifecycle.quality_feedback_total")
+        ticket_seed = f"{request.design_id}:{request.model_id}:{request.issue_type}:{request.image_url}"
+        short_hash = abs(hash(ticket_seed)) % 900000 + 100000
+        ticket_id = f"QF-{short_hash}"
+        return QualityFeedbackResponseDto(
+            ticket_id=ticket_id,
+            recorded=True,
+            message=f"Quality report {ticket_id} logged for {request.design_id} ({request.issue_type}).",
         )

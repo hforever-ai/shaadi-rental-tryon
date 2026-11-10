@@ -39,11 +39,8 @@ _PATH_TO_MODEL_ID: dict[str, str] = {
     "model_male_3": "m3",
     "model_male_4": "m4",
     "model_kid_girl_1": "k1",
-    "model_kid_girl_2": "k3",
     "model_kid_boy_1": "k2",
-    "model_kid_1": "k1",
-    "model_kid_2": "k2",
-    "model_kid_3": "k3",
+    "model_kid_girl_2": "k3",
 }
 
 

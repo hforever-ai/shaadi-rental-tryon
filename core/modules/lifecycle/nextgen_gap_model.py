@@ -1,10 +1,8 @@
-"""Layer 1 (Model): Phase 8 Next-Gen India Shaadi Gap-Closure DTOs (US-301 to US-304)."""
+"""Layer 1 (Model): Phase 8 Next-Gen India Shaadi Gap-Closure DTOs (US-301 to US-305)."""
 
 from __future__ import annotations
-
 from pydantic import Field, field_validator
 from core.utils.core_utils import BaseDto, StringUtils
-
 
 class MasterjiFittingSlipRequestDto(BaseDto):
     """Request DTO for AI Masterji Sizing, Heel-Height & Blouse/Choli Customizer (`US-301`)."""
@@ -28,7 +26,6 @@ class MasterjiFittingSlipRequestDto(BaseDto):
             raise ValueError("base_image_url cannot be empty")
         return val.strip()
 
-
 class MasterjiFittingSlipResponseDto(BaseDto):
     """Response DTO for a rendered 1200x900 Masterji Tailoring & Blouse-Cut Blueprint Card (`US-301`)."""
     status: str = "success"
@@ -48,7 +45,6 @@ class MasterjiFittingSlipResponseDto(BaseDto):
     masterji_summary: str
     elapsed_ms: float
 
-
 class ShaadiTrunkStoryboardRequestDto(BaseDto):
     """Request DTO for a 4-Ceremony Complete Shaadi Trunk Storyboard (`US-302`)."""
     role: str = "Bride"
@@ -58,7 +54,6 @@ class ShaadiTrunkStoryboardRequestDto(BaseDto):
     wedding_image_url: str = ""
     trunk_title: str = "Complete 4-Ceremony Shaadi Trunk (25% Full-Wedding Bundle Off)"
     rents_inr: tuple[int, int, int, int] = (2499, 3999, 4499, 5999)
-
 
 class ShaadiTrunkStoryboardResponseDto(BaseDto):
     """Response DTO for a rendered 1440x960 4-Ceremony Shaadi Trunk Storyboard (`US-302`)."""
@@ -71,7 +66,6 @@ class ShaadiTrunkStoryboardResponseDto(BaseDto):
     trunk_savings_inr: int
     elapsed_ms: float
 
-
 class RentalTimelineQuoteRequestDto(BaseDto):
     """Request DTO for Fear-Free 3-Day Advance Trial Timeline & ₹299 Stain/Zari Waiver (`US-303`)."""
     design_id: str = "SV-101"
@@ -81,7 +75,6 @@ class RentalTimelineQuoteRequestDto(BaseDto):
     base_deposit_inr: int = Field(default=8000, ge=0, le=500000)
     opt_in_stain_protection_waiver: bool = True
     heel_inches: float = Field(default=2.5, ge=0.0, le=6.0)
-
 
 class RentalTimelineQuoteResponseDto(BaseDto):
     """Response DTO for Fear-Free 3-Day Advance Trial Timeline & ₹299 Zari/Stain Waiver (`US-303`)."""
@@ -102,7 +95,6 @@ class RentalTimelineQuoteResponseDto(BaseDto):
     damage_coverage_limit_inr: int
     timeline_summary: str
 
-
 class UndertoneMatchedSkuDto(BaseDto):
     """Single recommended catalog SKU matched to customer's skin undertone & ceremony light (`US-304`)."""
     sku_id: str
@@ -111,7 +103,6 @@ class UndertoneMatchedSkuDto(BaseDto):
     rent_price_inr: int
     match_score_pct: float
     why_it_glows: str
-
 
 class SkinUndertoneMatchRequestDto(BaseDto):
     """Request DTO for Deterministic CV Skin-Undertone & Ceremony Color Matchmaker (`US-304`)."""
@@ -126,7 +117,6 @@ class SkinUndertoneMatchRequestDto(BaseDto):
             raise ValueError("person_image_url cannot be empty")
         return val.strip()
 
-
 class SkinUndertoneMatchResponseDto(BaseDto):
     """Response DTO for Deterministic CV Skin-Undertone & Ceremony Color Matchmaker (`US-304`)."""
     status: str = "success"
@@ -137,3 +127,18 @@ class SkinUndertoneMatchResponseDto(BaseDto):
     avoid_palette_note: str
     recommended_skus: tuple[UndertoneMatchedSkuDto, ...]
     elapsed_ms: float
+
+class QualityFeedbackRequestDto(BaseDto):
+    """Request DTO for Customer Try-On / Fit Quality Issue Telemetry (`US-305`)."""
+    image_url: str = "/static/models/model_female_4.jpg"
+    design_id: str = "SV-102"
+    model_id: str = "f4"
+    issue_type: str = "fit_or_drape"
+    notes: str = ""
+
+class QualityFeedbackResponseDto(BaseDto):
+    """Response DTO for Customer Try-On / Fit Quality Issue Telemetry (`US-305`)."""
+    status: str = "success"
+    ticket_id: str
+    recorded: bool = True
+    message: str

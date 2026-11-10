@@ -12,7 +12,7 @@ Enforces the core motto "Do Not Change the Object" while eliminating flat 2D ove
 from __future__ import annotations
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from core.modules.accessory.accessory_model import (
     AccessoryCategory,
@@ -56,18 +56,42 @@ def detect_anatomical_landmarks_from_image(
 ) -> AnatomicalLandmarksDto:
     """
     Detect calibrated `IPD = 63mm` face, eye, ear, neck, crown & wrist landmarks on any portrait.
-    Supports both centered studio models and off-center customer selfies (`x in 64..704`), while
-    ignoring central forehead Bindi / Tilak marks via bilateral left+right ocular strip sampling.
+    Supports both centered studio models and off-center customer selfies (`x in 64..704`), preserves
+    aspect ratio on non-3:4 uploads, suppresses warm wedding walls, and ignores central Bindi/Tilak marks.
     """
-    std_img = img.convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
+    rgb_in = img.convert("RGB")
+    in_w, in_h = rgb_in.size
+    if abs((in_w / max(1, in_h)) - 0.75) > 0.08:
+        in_arr = np.asarray(rgb_in, dtype=np.float32)
+        bg_pad = tuple(
+            int(v)
+            for v in np.median(
+                np.concatenate([in_arr[:12, :12].reshape(-1, 3), in_arr[:12, -12:].reshape(-1, 3)], axis=0),
+                axis=0,
+            )
+        )
+        std_img = ImageOps.pad(
+            rgb_in,
+            (768, 1024),
+            method=Image.Resampling.LANCZOS,
+            color=bg_pad,
+            centering=(0.5, 0.5),
+        )
+    else:
+        std_img = rgb_in.resize((768, 1024), Image.Resampling.LANCZOS)
     arr = np.asarray(std_img, dtype=np.float32)
     bg_corner = np.median(arr[:35, :35], axis=(0, 1))
     bg_upper = np.median(arr[35:60, 260:310], axis=(0, 1))
+    bg_left_edge = np.median(arr[:320, :36], axis=(0, 1))
+    bg_right_edge = np.median(arr[:320, 732:], axis=(0, 1))
 
     def _find_skin_in_box(y0: int, y1: int, x0: int, x1: int) -> tuple[np.ndarray, np.ndarray]:
         roi = arr[y0:y1, x0:x1]
-        not_bg = (np.linalg.norm(roi - bg_corner, axis=-1) > 26.0) & (
-            np.linalg.norm(roi - bg_upper, axis=-1) > 24.0
+        not_bg = (
+            (np.linalg.norm(roi - bg_corner, axis=-1) > 24.0)
+            & (np.linalg.norm(roi - bg_upper, axis=-1) > 22.0)
+            & (np.linalg.norm(roi - bg_left_edge, axis=-1) > 22.0)
+            & (np.linalg.norm(roi - bg_right_edge, axis=-1) > 22.0)
         )
         r, g, b = roi[:, :, 0], roi[:, :, 1], roi[:, :, 2]
         luma = roi.mean(axis=-1)
@@ -95,7 +119,7 @@ def detect_anatomical_landmarks_from_image(
             model_id=model_id, name="Custom Model", model_area=model_area,
             face_bbox=(344, 78, 424, 192), cx=384, eye_y=124, ipd_px=34,
             left_ear=(344, 144), right_ear=(424, 144), tikka_anchor=(384, 92),
-            neck_y=214, neck_width_px=78, crown_y=64, wrist_anchor=(434, 480),
+            neck_y=214, neck_width_px=78, crown_y=64, wrist_anchor=(448, 528),
         )
 
     y_top = int(np.percentile(ys, 4))
@@ -128,13 +152,15 @@ def detect_anatomical_landmarks_from_image(
         eye_y = fy1 + int(fh * 0.36)
     ear_y = eye_y + int(fh * 0.16)
     ipd_px = int(np.clip(fw * 0.44, 30, 42))
+    wrist_x = int(np.clip(cx + fw * 0.92, 420, 680))
+    wrist_y = int(np.clip(fy2 + fh * 3.15, 485, 620))
     return AnatomicalLandmarksDto(
         model_id=model_id, name="Custom Model", model_area=model_area,
         face_bbox=(fx1, fy1, fx2, fy2), cx=cx, eye_y=eye_y, ipd_px=ipd_px,
         left_ear=(max(8, fx1 - 2), ear_y), right_ear=(min(760, fx2 + 2), ear_y),
         tikka_anchor=(cx, fy1 + 8), neck_y=fy2 + int(fh * 0.24),
         neck_width_px=int(np.clip(fw * 1.05, 68, 92)),
-        crown_y=max(24, eye_y - int(fh * 0.38)), wrist_anchor=(min(740, cx + 56), min(980, fy2 + 245)),
+        crown_y=max(24, eye_y - int(fh * 0.38)), wrist_anchor=(wrist_x, wrist_y),
     )
 
 
