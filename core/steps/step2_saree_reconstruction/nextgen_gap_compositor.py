@@ -93,10 +93,10 @@ def render_masterji_fitting_slip(
     W, H = 1200, 900
     canvas = Image.new("RGB", (W, H), (250, 247, 240))
     draw = ImageDraw.Draw(canvas)
-    f_title = _font(20)
-    f_sub = _font(15)
-    f_sec = _font(16)
-    f_row = _font(14)
+    f_title = _font(22)
+    f_sub = _font(16)
+    f_sec = _font(17)
+    f_row = _font(15)
 
     # Top Royal Header Banner
     draw.rectangle([0, 0, W, 78], fill=(28, 17, 20))
@@ -269,9 +269,9 @@ def render_shaadi_trunk_storyboard(
     W, H = 1440, 960
     canvas = Image.new("RGB", (W, H), (28, 16, 20))
     draw = ImageDraw.Draw(canvas)
-    f_title = _font(20)
-    f_sub = _font(15)
-    f_card = _font(15)
+    f_title = _font(22)
+    f_sub = _font(16)
+    f_card = _font(16)
 
     draw.rectangle([0, 0, W, 86], fill=(42, 20, 27))
     draw.text(

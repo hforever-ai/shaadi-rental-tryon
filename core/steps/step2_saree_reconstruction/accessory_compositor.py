@@ -389,24 +389,31 @@ def unfold_flat_cloth_to_royal_safa(
     std_base = base_img.convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
     canvas = np.asarray(std_base, dtype=np.float32).copy()
     head_span = max(78, landmarks.right_ear[0] - landmarks.left_ear[0])
-    sw = int(head_span * 1.44)
-    bot_y = max(78, landmarks.eye_y - 14)
-    top_y = max(20, min(landmarks.crown_y - 12, bot_y - 68))
+    sw = int(head_span * 1.46)
+    bot_y = max(82, landmarks.eye_y - 8)
+    top_y = max(20, min(landmarks.crown_y - 12, bot_y - 72))
     sh = bot_y - top_y
 
-    # Cleanly erase/inpaint any pre-existing turban or crown dome above the eyebrow line
-    # using row-interpolated studio background wall pixels before compositing the new Safa.
-    erase_x1 = max(48, landmarks.cx - int(sw * 0.58))
-    erase_x2 = min(720, landmarks.cx + int(sw * 0.58))
+    # Cleanly erase/inpaint any pre-existing turban dome above the forehead line (y < eye_y - 24)
+    # using adjacent studio wall pixels and a feathered foreground mask so there is zero box seam.
+    erase_x1 = max(64, landmarks.cx - int(sw * 0.56))
+    erase_x2 = min(704, landmarks.cx + int(sw * 0.56))
     erase_y1 = 4
-    erase_y2 = max(erase_y1 + 10, bot_y - 4)
+    erase_y2 = max(erase_y1 + 12, landmarks.eye_y - 24)
     if erase_x2 > erase_x1 + 8 and erase_y2 > erase_y1:
         span_w = erase_x2 - erase_x1
         t_x = np.linspace(0.0, 1.0, span_w, dtype=np.float32)[None, :, None]
-        left_wall = np.median(canvas[erase_y1:erase_y2, 12:44], axis=1, keepdims=True)
-        right_wall = np.median(canvas[erase_y1:erase_y2, 724:756], axis=1, keepdims=True)
+        left_wall = np.median(canvas[erase_y1:erase_y2, max(0, erase_x1 - 24) : max(4, erase_x1 - 4)], axis=1, keepdims=True)
+        right_wall = np.median(canvas[erase_y1:erase_y2, min(760, erase_x2 + 4) : min(768, erase_x2 + 24)], axis=1, keepdims=True)
         wall_fill = left_wall * (1.0 - t_x) + right_wall * t_x
-        canvas[erase_y1:erase_y2, erase_x1:erase_x2] = wall_fill
+        patch_cur = canvas[erase_y1:erase_y2, erase_x1:erase_x2]
+        fg_turban = (np.linalg.norm(patch_cur - wall_fill, axis=-1) > 8.0).astype(np.float32)
+        # Taper mask smoothly at bottom (near forehead) and left/right borders
+        eh, ew = fg_turban.shape
+        vy = np.clip((eh - np.arange(eh, dtype=np.float32)) / 8.0, 0.0, 1.0)[:, None]
+        vx = np.clip(np.minimum(np.arange(ew, dtype=np.float32), ew - 1 - np.arange(ew, dtype=np.float32)) / 8.0, 0.0, 1.0)[None, :]
+        erase_alpha = _blur_mask(fg_turban * vy * vx, radius=2.5)[:, :, None]
+        canvas[erase_y1:erase_y2, erase_x1:erase_x2] = patch_cur * (1.0 - erase_alpha) + wall_fill * erase_alpha
 
     if cloth_img is not None:
         c_arr = np.asarray(cloth_img.convert("RGB").resize((64, 64), Image.Resampling.LANCZOS), dtype=np.float32)

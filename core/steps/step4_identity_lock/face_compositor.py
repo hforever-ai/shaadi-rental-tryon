@@ -117,6 +117,41 @@ def detect_dynamic_head_bounds(orig_rgb_pil: Image.Image) -> Tuple[int, int, int
     return eff_top_y, chin_y, head_left_x, head_right_x
 
 
+def _detect_tight_head_oval(pil_img: Image.Image) -> Tuple[int, int, int, int]:
+    """
+    Locate tight anatomical `(head_top_y, chin_y, tight_left_x, tight_right_x)` without outer-box clamping
+    so `graft_identity_onto_full_body` computes exact 1:1 head scale between half-body and full-body photos.
+    """
+    W, H = pil_img.size
+    ycbcr = np.asarray(pil_img.convert("YCbCr"), dtype=np.float32)
+    rgb = np.asarray(pil_img.convert("RGB"), dtype=np.float32)
+    search_h = int(H * 0.65)
+    w1, w2 = int(W * 0.16), int(W * 0.84)
+    skin = _skin_mask_ycbcr(ycbcr[:search_h, w1:w2], rgb[:search_h, w1:w2])
+    row_counts = skin.sum(axis=1)
+    valid_rows = np.where(row_counts >= 5)[0]
+    if valid_rows.size < 6:
+        return int(H * 0.04), int(H * 0.18), int(W * 0.42), int(W * 0.58)
+
+    face_top_y = int(valid_rows[0])
+    probe_h = max(16, int(H * 0.14))
+    pys, pxs = np.where(skin[face_top_y : min(search_h, face_top_y + probe_h), :])
+    if pys.size < 10:
+        return int(H * 0.04), int(H * 0.18), int(W * 0.42), int(W * 0.58)
+
+    fx1 = w1 + int(np.percentile(pxs, 4))
+    fx2 = w1 + int(np.percentile(pxs, 96))
+    fw = max(32, fx2 - fx1)
+
+    max_chin = min(search_h, face_top_y + int(fw * 1.36))
+    ys, _xs = np.where(skin[face_top_y:max_chin, :])
+    chin_y = face_top_y + (int(np.percentile(ys, 96)) if ys.size >= 10 else int(fw * 1.22))
+    chin_y = min(chin_y, face_top_y + int(fw * 1.26))
+    head_top_y = max(4, face_top_y - int(fw * 0.36))
+    pad_w = max(6, int(fw * 0.16))
+    return head_top_y, chin_y, max(4, fx1 - pad_w), min(W - 4, fx2 + pad_w)
+
+
 def graft_identity_onto_full_body(
     source_person_pil: Image.Image,
     target_full_body_pil: Image.Image,
@@ -132,13 +167,13 @@ def graft_identity_onto_full_body(
     tgt_rgb = target_full_body_pil.convert("RGB")
     W, H = tgt_rgb.size
 
-    s_top, s_chin, s_left, s_right = detect_dynamic_head_bounds(src_rgb)
-    t_top, t_chin, t_left, t_right = detect_dynamic_head_bounds(tgt_rgb)
+    s_top, s_chin, s_left, s_right = _detect_tight_head_oval(src_rgb)
+    t_top, t_chin, t_left, t_right = _detect_tight_head_oval(tgt_rgb)
 
-    sw = max(24, s_right - s_left)
-    sh = max(28, s_chin - s_top)
-    tw = max(24, t_right - t_left)
-    th = max(28, t_chin - t_top)
+    sw = max(28, s_right - s_left)
+    sh = max(32, s_chin - s_top)
+    tw = max(28, t_right - t_left)
+    th = max(32, t_chin - t_top)
 
     src_arr = np.asarray(src_rgb, dtype=np.float32)
     tgt_arr = np.asarray(tgt_rgb, dtype=np.float32).copy()
@@ -160,11 +195,11 @@ def graft_identity_onto_full_body(
     # 2. Extract and proportionally scale the source head+face patch to match target head dimensions
     pad_s_top = max(0, s_top - int(sh * 0.08))
     pad_s_bot = min(src_rgb.height, s_chin + int(sh * 0.08))
-    pad_s_l = max(0, s_left - int(sw * 0.08))
-    pad_s_r = min(src_rgb.width, s_right + int(sw * 0.08))
+    pad_s_l = max(0, s_left - int(sw * 0.10))
+    pad_s_r = min(src_rgb.width, s_right + int(sw * 0.10))
 
     head_crop = src_rgb.crop((pad_s_l, pad_s_top, pad_s_r, pad_s_bot))
-    scale = float(np.clip(0.5 * (tw / float(sw) + th / float(sh)), 0.22, 2.2))
+    scale = float(np.clip(1.04 * 0.5 * (tw / float(sw) + th / float(sh)), 0.24, 2.2))
     new_w = max(28, int(round(head_crop.width * scale)))
     new_h = max(32, int(round(head_crop.height * scale)))
     scaled_head = np.asarray(head_crop.resize((new_w, new_h), Image.Resampling.LANCZOS), dtype=np.float32)
@@ -175,20 +210,23 @@ def graft_identity_onto_full_body(
     paste_x = cx_target - new_w // 2
     paste_y = t_chin - chin_offset_in_crop
 
-    # 3. Cleanly erase any old hair/crown above target forehead before grafting new head
-    bg_sample = np.median(tgt_arr[max(0, t_top - 10) : max(4, t_top + 6), max(0, t_left - 20) : min(W, t_left + 4)], axis=(0, 1))
-    erase_y1, erase_y2 = max(0, min(t_top, paste_y) - 6), min(H, t_chin - int(th * 0.25))
-    erase_x1, erase_x2 = max(0, min(t_left, paste_x) - 8), min(W, max(t_right, paste_x + new_w) + 8)
-    if erase_y2 > erase_y1 and erase_x2 > erase_x1:
-        yy_e, xx_e = np.mgrid[erase_y1:erase_y2, erase_x1:erase_x2].astype(np.float32)
-        ecx = 0.5 * (erase_x1 + erase_x2)
-        ecy = 0.5 * (erase_y1 + erase_y2)
-        erx = max(12.0, 0.48 * (erase_x2 - erase_x1))
-        ery = max(12.0, 0.48 * (erase_y2 - erase_y1))
-        e_mask = _blur_2d((((xx_e - ecx) / erx) ** 2 + ((yy_e - ecy) / ery) ** 2 <= 1.0).astype(np.float32), radius=4.0)[:, :, None]
-        tgt_arr[erase_y1:erase_y2, erase_x1:erase_x2] = (
-            tgt_arr[erase_y1:erase_y2, erase_x1:erase_x2] * (1.0 - e_mask * 0.85) + bg_sample.reshape((1, 1, 3)) * (e_mask * 0.85)
-        )
+    # 3. Cleanly erase any old hair/crown above target neck using row-interpolated adjacent studio wall
+    erase_y1 = max(2, min(t_top, paste_y) - 8)
+    erase_y2 = min(H - 4, t_chin - int(th * 0.14))
+    erase_x1 = max(24, min(t_left, paste_x) - 14)
+    erase_x2 = min(W - 24, max(t_right, paste_x + new_w) + 14)
+    if erase_y2 > erase_y1 + 6 and erase_x2 > erase_x1 + 8:
+        ew = erase_x2 - erase_x1
+        tx = np.linspace(0.0, 1.0, ew, dtype=np.float32)[None, :, None]
+        l_wall = np.median(tgt_arr[erase_y1:erase_y2, max(0, erase_x1 - 20) : max(4, erase_x1 - 2)], axis=1, keepdims=True)
+        r_wall = np.median(tgt_arr[erase_y1:erase_y2, min(W - 4, erase_x2 + 2) : min(W, erase_x2 + 20)], axis=1, keepdims=True)
+        wall_fill = l_wall * (1.0 - tx) + r_wall * tx
+        cur_sub = tgt_arr[erase_y1:erase_y2, erase_x1:erase_x2]
+        fg_old = (np.linalg.norm(cur_sub - wall_fill, axis=-1) > 8.0).astype(np.float32)
+        eh = erase_y2 - erase_y1
+        vy = np.clip((eh - np.arange(eh, dtype=np.float32)) / 8.0, 0.0, 1.0)[:, None]
+        e_alpha = _blur_2d(fg_old * vy, radius=2.5)[:, :, None]
+        tgt_arr[erase_y1:erase_y2, erase_x1:erase_x2] = cur_sub * (1.0 - e_alpha) + wall_fill * e_alpha
 
     # 4. Build elliptical head+face alpha mask (rejecting bright studio background corners from source crop)
     yy_p, xx_p = np.mgrid[0:new_h, 0:new_w].astype(np.float32)
