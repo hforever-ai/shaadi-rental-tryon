@@ -132,9 +132,14 @@ def unfold_saree_to_draped_reference(
     drape_style: str = "Nivi Classic Drape",
     *,
     extra_garment_images: Sequence[Image.Image] | None = None,
+    precomputed_components: dict[str, Any] | None = None,
 ) -> tuple[Image.Image, dict[str, Any]]:
     """Convert a folded or multi-side saree scan into a 768x1024 Draped Saree Reference."""
-    comp = extract_folded_saree_components(folded_pil, extra_garment_images=extra_garment_images)
+    comp = (
+        dict(precomputed_components)
+        if precomputed_components is not None
+        else extract_folded_saree_components(folded_pil, extra_garment_images=extra_garment_images)
+    )
     body_swatch = comp["body_swatch"]
     border_strip = comp["border_strip"]
     pallu_panel = comp["pallu_panel"]

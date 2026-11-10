@@ -225,24 +225,31 @@ def test_given_rental_booking_when_date_collides_within_3_days_then_raises_409_a
         design_id="SV-102", size="M", event_date="2026-12-21", existing_bookings=existing_ledger
     )
 
-    # When / Then: 3. POST /api/v1/bookings returns Hygiene Passport & blocks duplicate date
-    client = TestClient(app)
-    unique_date = "2028-11-18"
-    b1 = client.post(
-        "/api/v1/bookings",
-        json={"design_id": "SV-104", "size": "L", "event_date": unique_date, "customer_name": "Aarav"},
-    )
-    assert b1.status_code == 200
-    b1_json = b1.json()["booking"]
-    assert "hygiene_passport" in b1_json
-    assert b1_json["hygiene_passport"]["certificate_id"].startswith("HYG-")
+    # When / Then: 3. POST /api/v1/bookings returns Hygiene Passport & blocks duplicate date (idempotent fixture)
+    import api_server
+    orig_bookings = api_server._load_json_file(api_server.BOOKINGS_FILE, api_server.DEFAULT_BOOKINGS)
+    clean_bookings = [b for b in orig_bookings if b.get("event_date") not in ("2028-11-18", "2028-11-20")]
+    api_server._save_json_file(api_server.BOOKINGS_FILE, clean_bookings)
+    try:
+        client = TestClient(app)
+        unique_date = "2028-11-18"
+        b1 = client.post(
+            "/api/v1/bookings",
+            json={"design_id": "SV-104", "size": "L", "event_date": unique_date, "customer_name": "Aarav"},
+        )
+        assert b1.status_code == 200
+        b1_json = b1.json()["booking"]
+        assert "hygiene_passport" in b1_json
+        assert b1_json["hygiene_passport"]["certificate_id"].startswith("HYG-")
 
-    b2_conflict = client.post(
-        "/api/v1/bookings",
-        json={"design_id": "SV-104", "size": "L", "event_date": "2028-11-20", "customer_name": "Rohan"},
-    )
-    assert b2_conflict.status_code == 409
-    assert b2_conflict.json()["code"] == "CONFLICT"
+        b2_conflict = client.post(
+            "/api/v1/bookings",
+            json={"design_id": "SV-104", "size": "L", "event_date": "2028-11-20", "customer_name": "Rohan"},
+        )
+        assert b2_conflict.status_code == 409
+        assert b2_conflict.json()["code"] == "CONFLICT"
+    finally:
+        api_server._save_json_file(api_server.BOOKINGS_FILE, clean_bookings)
 
 
 def test_given_studio_ui_when_loading_studio_page_then_renders_solah_shringar_and_lifecycle_controls() -> None:

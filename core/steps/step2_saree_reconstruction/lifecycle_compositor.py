@@ -244,9 +244,12 @@ def render_b2b_gaddi_four_drape_sheet(
     positions = ((36, 152), (612, 152), (36, 706), (612, 706))
     qw, qh = 552, 534
     rendered_styles: list[str] = []
+    comp_swatches = extract_folded_saree_components(packet_img)
 
     for (style_id, style_label, _model_fname), (px, py) in zip(drape_specs, positions):
-        draped, _comp = unfold_saree_to_draped_reference(packet_img, drape_style=style_id)
+        draped, _comp = unfold_saree_to_draped_reference(
+            packet_img, drape_style=style_id, precomputed_components=comp_swatches
+        )
         tile = draped.resize((qw, qh), Image.Resampling.LANCZOS)
         sheet.paste(tile, (px, py))
         draw.rectangle([px - 2, py - 2, px + qw + 1, py + qh + 1], outline=(236, 190, 64), width=2)
@@ -260,7 +263,6 @@ def render_b2b_gaddi_four_drape_sheet(
     sheet.paste(pkt_thumb, (44, 1278))
     draw.rectangle([42, 1276, 222, 1456], outline=(236, 190, 64), width=2)
 
-    comp_swatches = extract_folded_saree_components(packet_img)
     body_img = Image.fromarray(comp_swatches["body_swatch"]).resize((260, 74), Image.Resampling.LANCZOS)
     border_img = Image.fromarray(comp_swatches["border_strip"]).resize((260, 74), Image.Resampling.LANCZOS)
     sheet.paste(body_img, (248, 1280))
