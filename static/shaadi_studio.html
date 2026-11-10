@@ -3284,9 +3284,6 @@
       const gImg = document.getElementById('selectedDesignThumb');
       const gSrc = (gImg && gImg.getAttribute('src')) || d.image_url || '/static/catalog/SV-125.jpg';
       const photos = [gSrc];
-      if (d.shopping_segment === 'daily_wear') {
-        photos.push(gSrc);
-      }
       if (btn) {
         btn.disabled = true;
         btn.textContent = 'Extracting 4 AI Zones...';

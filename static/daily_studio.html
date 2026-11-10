@@ -816,7 +816,7 @@
       const statusEl = document.getElementById('dailyStatusLive');
       const d = ((window.SVState && window.SVState.catalog) || []).find((x) => x.id === dailySelectedDesignId) || {};
       const baseUrl = d.image_url || '/static/catalog/SV-125.jpg';
-      const photosToSend = uploadedMultiPhotoUrls.length > 0 ? uploadedMultiPhotoUrls : [baseUrl, baseUrl];
+      const photosToSend = uploadedMultiPhotoUrls.length > 0 ? uploadedMultiPhotoUrls : [baseUrl];
 
       btn.disabled = true;
       btn.textContent = 'Scanning 4 Zones...';

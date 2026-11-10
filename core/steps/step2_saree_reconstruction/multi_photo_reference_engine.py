@@ -87,13 +87,20 @@ def compose_multi_photo_reference_sheet(
     primary = images[0].convert("RGB")
     pw, ph = primary.size
 
-    # Extract or assign the 4 conditioning views
+    # Extract or assign the 4 conditioning views (never include head/face y < 0.22H in Zone 2)
     view_main = primary
+    has_distinct_second = False
     if len(images) >= 2:
+        cand_2 = images[1].convert("RGB")
+        has_distinct_second = not np.array_equal(
+            np.asarray(cand_2.resize((48, 48))),
+            np.asarray(primary.resize((48, 48))),
+        )
+    if len(images) >= 2 and has_distinct_second:
         view_yoke = images[1].convert("RGB")
         yoke_source = "Uploaded Angle 2 (Neck / Pallu / Back Photo)"
     else:
-        view_yoke = primary.crop((int(pw * 0.24), int(ph * 0.18), int(pw * 0.76), int(ph * 0.50)))
+        view_yoke = primary.crop((int(pw * 0.26), int(ph * 0.22), int(pw * 0.74), int(ph * 0.46)))
         yoke_source = "Catalog Auto-Extracted Zone 2 (Neckline / Pallu / Yoke)"
 
     if len(images) >= 3:
