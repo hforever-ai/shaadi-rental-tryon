@@ -529,7 +529,7 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js?v=e884029ec4"></script>
+  <script src="/static/shaadi_common.js?v=312cb6d71e"></script>
   <script>
     renderTopNavbar('daily');
     renderGlobalFooter();
@@ -595,10 +595,11 @@
 
       grid.innerHTML = filtered.map((m) => {
         const imgUrl = m.url || m.image_url || '/static/models/model_mature_female_1.jpg';
+        const thumbUrl = m.thumb_url || imgUrl.replace('/static/models/', '/static/thumbs/models/').replace('.jpg', '.webp');
         const subText = m.meta || m.subtitle || m.age_group || '';
         return `
           <div class="daily-model-card ${m.id === dailySelectedModelId ? 'active' : ''}" onclick="selectDailyModel('${m.id}')">
-            <img src="${imgUrl}" alt="${escapeHtml(m.name)}" loading="lazy" />
+            <img src="${thumbUrl}" alt="${escapeHtml(m.name)}" width="120" height="160" loading="lazy" decoding="async" />
             <div style="font-size:0.68rem; font-weight:800; color:var(--ink); margin-top:4px; line-height:1.15;">${escapeHtml(m.name)}</div>
             <div style="font-size:0.62rem; color:var(--text-secondary); font-weight:600;">${escapeHtml(subText)}</div>
           </div>
@@ -642,9 +643,10 @@
       grid.innerHTML = items.map((d) => {
         const buyInr = d.buy_price || d.mrp || 1499;
         const stitchInr = d.stitching_price || 399;
+        const thumbUrl = d.thumb_url || d.image_url;
         return `
           <div class="daily-outfit-card ${d.id === dailySelectedDesignId ? 'active' : ''}" onclick="selectDailyOutfit('${d.id}')">
-            <img src="${d.image_url}" alt="${escapeHtml(d.title)}" loading="lazy" />
+            <img src="${thumbUrl}" alt="${escapeHtml(d.title)}" width="92" height="120" loading="lazy" decoding="async" />
             <div style="min-width:0; flex:1;">
               <div style="font-size:0.64rem; font-weight:800; color:#1D4ED8; text-transform:uppercase;">${escapeHtml(d.id)} • ${d.shopping_segment === 'daily_wear' ? 'Daily/Tailor' : 'Couture'}</div>
               <div style="font-size:0.74rem; font-weight:800; color:var(--ink); line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${escapeHtml(d.title)}</div>

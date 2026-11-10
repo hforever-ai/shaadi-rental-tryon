@@ -573,7 +573,7 @@ function _applyBootstrapData(data) {
 async function refreshGlobalStateSummary(forceNetwork = false) {
   try {
     if (!forceNetwork) {
-      const cached = sessionStorage.getItem('sv_bootstrap_v7');
+      const cached = sessionStorage.getItem('sv_bootstrap_v8');
       if (cached) {
         try {
           const parsed = JSON.parse(cached);
@@ -586,7 +586,7 @@ async function refreshGlobalStateSummary(forceNetwork = false) {
                 if (fresh && fresh.success) {
                   const freshStr = JSON.stringify(fresh);
                   const changed = freshStr !== cached;
-                  sessionStorage.setItem('sv_bootstrap_v7', freshStr);
+                  sessionStorage.setItem('sv_bootstrap_v8', freshStr);
                   _applyBootstrapData(fresh);
                   if (changed && typeof window.onCatalogUpdated === 'function') {
                     window.onCatalogUpdated();
@@ -603,7 +603,7 @@ async function refreshGlobalStateSummary(forceNetwork = false) {
     const res = await fetch('/api/v1/bootstrap');
     const data = await res.json();
     if (data && data.success) {
-      sessionStorage.setItem('sv_bootstrap_v7', JSON.stringify(data));
+      sessionStorage.setItem('sv_bootstrap_v8', JSON.stringify(data));
       _applyBootstrapData(data);
     }
     return window.SVState;

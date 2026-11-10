@@ -292,6 +292,13 @@ for _m in ALL_STUDIO_MODELS:
     if _fp.exists():
         _h = hashlib.md5(_fp.read_bytes()).hexdigest()[:8]
         _m["url"] = f"/{_rel}?v={_h}"
+    _thumb_rel = f"static/thumbs/models/{_fp.stem}.webp"
+    _thumb_fp = _PROJECT_ROOT / _thumb_rel
+    if _thumb_fp.exists():
+        _th = hashlib.md5(_thumb_fp.read_bytes()).hexdigest()[:8]
+        _m["thumb_url"] = f"/{_thumb_rel}?v={_th}"
+    else:
+        _m["thumb_url"] = _m["url"]
 
 
 def get_body_twin_by_id(model_id: str) -> Optional[Dict[str, Any]]:

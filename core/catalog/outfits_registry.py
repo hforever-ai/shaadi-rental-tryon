@@ -692,6 +692,13 @@ for _item in ALL_CATALOG_OUTFITS:
     if _fp.exists():
         _h = hashlib.md5(_fp.read_bytes()).hexdigest()[:8]
         _item["image_url"] = f"/{_rel}?v={_h}"
+    _thumb_rel = f"static/thumbs/catalog/{_fp.stem}.webp"
+    _thumb_fp = _PROJECT_ROOT / _thumb_rel
+    if _thumb_fp.exists():
+        _th = hashlib.md5(_thumb_fp.read_bytes()).hexdigest()[:8]
+        _item["thumb_url"] = f"/{_thumb_rel}?v={_th}"
+    else:
+        _item["thumb_url"] = _item["image_url"]
     _cid = _item["id"]
     _gtype = _item.get("garment_type", "Lehenga")
     _item.setdefault("recommended_model_id", _DEFAULT_MODEL_BY_GARMENT.get(_gtype, "f4"))

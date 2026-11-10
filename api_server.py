@@ -68,6 +68,7 @@ from core.modules.accessory import (
     accessory_router,
 )
 from core.modules.lifecycle import LifecycleDomainService, lifecycle_router
+from core.modules.catalog_db import router as catalog_db_router
 from core.utils.core_utils import AppBaseError, InMemoryTtlCache, TimeUtils
 
 _ACCESSORY_SERVICE = AccessoryDomainService()
@@ -308,6 +309,7 @@ app = FastAPI(
 app.include_router(tryon_enterprise_router)
 app.include_router(accessory_router)
 app.include_router(lifecycle_router)
+app.include_router(catalog_db_router)
 
 # CORS middleware to allow requests from Next.js frontend
 app.add_middleware(

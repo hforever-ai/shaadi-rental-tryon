@@ -48,20 +48,26 @@ class NextGenGapAdapter(LifecyclePipelineAdapter):
         custom_waist_in: float | None = None,
     ) -> tuple[str, dict[str, Any]]:
         """Render and save a `1200x900` Masterji Tailoring & Blouse-Cut Blueprint Sheet (`US-301`)."""
-        slip_img, meta = render_masterji_fitting_slip(
-            base_img,
-            gender=gender,
-            height_cm=height_cm,
-            heel_inches=heel_inches,
-            fit_preference=fit_preference,
-            blouse_cut=blouse_cut,
-            sleeve_length=sleeve_length,
-            midriff_coverage=midriff_coverage,
-            standard_size=standard_size,
-            custom_chest_in=custom_chest_in,
-            custom_waist_in=custom_waist_in,
+        kp = (
+            self._img_sig(base_img), gender, height_cm, heel_inches, fit_preference,
+            blouse_cut, sleeve_length, midriff_coverage, standard_size, custom_chest_in, custom_waist_in,
         )
-        return self._save_jpeg(slip_img, "masterji_slip"), meta
+        def _run() -> tuple[str, dict[str, Any]]:
+            slip_img, meta = render_masterji_fitting_slip(
+                base_img,
+                gender=gender,
+                height_cm=height_cm,
+                heel_inches=heel_inches,
+                fit_preference=fit_preference,
+                blouse_cut=blouse_cut,
+                sleeve_length=sleeve_length,
+                midriff_coverage=midriff_coverage,
+                standard_size=standard_size,
+                custom_chest_in=custom_chest_in,
+                custom_waist_in=custom_waist_in,
+            )
+            return self._save_jpeg(slip_img, "masterji_slip"), meta
+        return self._cached_cv("masterji_slip", kp, _run)
 
     def build_shaadi_trunk_storyboard(
         self,
@@ -77,20 +83,17 @@ class NextGenGapAdapter(LifecyclePipelineAdapter):
         """Render and save a `1440x960` 4-Ceremony Complete Shaadi Trunk Storyboard (`US-302`)."""
         key = "Groom" if role.strip().lower() == "groom" else "Bride"
         d_h, d_m, d_s, d_w = self._TRUNK_DEFAULTS[key]
-        img_h = self.load_image_from_url(haldi_url or d_h)
-        img_m = self.load_image_from_url(mehendi_url or d_m)
-        img_s = self.load_image_from_url(sangeet_url or d_s)
-        img_w = self.load_image_from_url(wedding_url or d_w)
-        board_img, labels, indiv_total, bundle_rent, savings_inr = render_shaadi_trunk_storyboard(
-            img_h,
-            img_m,
-            img_s,
-            img_w,
-            role=key,
-            trunk_title=trunk_title,
-            rents_inr=rents_inr,
-        )
-        return self._save_jpeg(board_img, f"shaadi_trunk_{key.lower()}"), labels, indiv_total, bundle_rent, savings_inr
+        kp = (key, haldi_url or d_h, mehendi_url or d_m, sangeet_url or d_s, wedding_url or d_w, trunk_title, rents_inr)
+        def _run() -> tuple[str, tuple[str, ...], int, int, int]:
+            img_h = self.load_image_from_url(haldi_url or d_h)
+            img_m = self.load_image_from_url(mehendi_url or d_m)
+            img_s = self.load_image_from_url(sangeet_url or d_s)
+            img_w = self.load_image_from_url(wedding_url or d_w)
+            board_img, labels, indiv_total, bundle_rent, savings_inr = render_shaadi_trunk_storyboard(
+                img_h, img_m, img_s, img_w, role=key, trunk_title=trunk_title, rents_inr=rents_inr
+            )
+            return self._save_jpeg(board_img, f"shaadi_trunk_{key.lower()}"), labels, indiv_total, bundle_rent, savings_inr
+        return self._cached_cv("shaadi_trunk", kp, _run)
 
     def analyze_undertone_match(
         self,
@@ -100,10 +103,10 @@ class NextGenGapAdapter(LifecyclePipelineAdapter):
         ceremony_time: str,
     ) -> dict[str, Any]:
         """Run deterministic CV skin undertone analysis and return top 3 ceremony SKUs (`US-304`)."""
-        return analyze_skin_undertone_and_match(
-            person_img,
-            gender=gender,
-            ceremony_time=ceremony_time,
+        kp = (self._img_sig(person_img), gender, ceremony_time)
+        return self._cached_cv(
+            "undertone", kp,
+            lambda: analyze_skin_undertone_and_match(person_img, gender=gender, ceremony_time=ceremony_time),
         )
 
     def build_daily_retail_preview(
@@ -115,14 +118,14 @@ class NextGenGapAdapter(LifecyclePipelineAdapter):
         garment_zone: str,
     ) -> tuple[str, str, str]:
         """Render and save an Indian Complexion & 5-Color Retail Swatch preview (`US-306`)."""
-        base_img = self.load_image_from_url(image_url)
-        out_img, c_label, s_label = apply_indian_complexion_and_swatch_preview(
-            base_img,
-            complexion_tone=complexion_tone,
-            swatch_color=swatch_color,
-            garment_zone=garment_zone,
-        )
-        return self._save_jpeg(out_img, "daily_retail_preview"), c_label, s_label
+        kp = (image_url, complexion_tone, swatch_color, garment_zone)
+        def _run() -> tuple[str, str, str]:
+            base_img = self.load_image_from_url(image_url)
+            out_img, c_label, s_label = apply_indian_complexion_and_swatch_preview(
+                base_img, complexion_tone=complexion_tone, swatch_color=swatch_color, garment_zone=garment_zone
+            )
+            return self._save_jpeg(out_img, "daily_retail_preview"), c_label, s_label
+        return self._cached_cv("daily_retail_preview", kp, _run)
 
     def build_multi_photo_reference_sheet(
         self,
@@ -135,10 +138,10 @@ class NextGenGapAdapter(LifecyclePipelineAdapter):
         from core.steps.step2_saree_reconstruction.multi_photo_reference_engine import (
             compose_multi_photo_reference_sheet,
         )
-        imgs = [self.load_image_from_url(u) for u in (image_urls or ["/static/catalog/SV-125.jpg"])[:4]]
-        sheet_img, meta = compose_multi_photo_reference_sheet(
-            imgs,
-            design_id=design_id,
-            scan_mode=scan_mode,
-        )
-        return self._save_jpeg(sheet_img, "multi_photo_ref"), meta
+        eff_urls = tuple((image_urls or ["/static/catalog/SV-125.jpg"])[:4])
+        kp = (eff_urls, design_id, scan_mode)
+        def _run() -> tuple[str, dict[str, Any]]:
+            imgs = [self.load_image_from_url(u) for u in eff_urls]
+            sheet_img, meta = compose_multi_photo_reference_sheet(imgs, design_id=design_id, scan_mode=scan_mode)
+            return self._save_jpeg(sheet_img, "multi_photo_ref"), meta
+        return self._cached_cv("multi_photo_ref", kp, _run)

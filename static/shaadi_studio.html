@@ -1600,7 +1600,7 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js?v=e884029ec4"></script>
+  <script src="/static/shaadi_common.js?v=312cb6d71e"></script>
   <script>
     renderTopNavbar('studio');
     renderGlobalFooter();
@@ -1832,7 +1832,7 @@
           class="studio-cat-card ${d.id === selectedDesignId ? 'active' : ''}"
           onclick="selectStudioDesign('${d.id}')"
         >
-          <img src="${d.image_url}" alt="${d.title}" loading="lazy" />
+          <img src="${d.thumb_url || d.image_url}" alt="${d.title}" width="120" height="160" loading="lazy" decoding="async" />
           <div class="studio-cat-info">
             <span class="studio-cat-badge">${d.garment_type || d.gender}</span>
             <div class="studio-cat-title">${d.title}</div>

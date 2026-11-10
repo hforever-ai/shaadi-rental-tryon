@@ -470,6 +470,9 @@ RETAIL_SWATCH_PROFILES: dict[str, tuple[str, str, float, float, float]] = {
 }
 
 
+_SILHOUETTE_HULL_CACHE: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
+
+
 def apply_indian_complexion_and_swatch_preview(
     img: Image.Image,
     *,
@@ -486,50 +489,64 @@ def apply_indian_complexion_and_swatch_preview(
          preserving 100% of the customer/model face (`y < 0.21H`), fabric folds, and Zari highlights.
     """
     rgb_pil = img.convert("RGB")
+    c_key = (complexion_tone or "original").strip().lower()
+    s_key = (swatch_color or "original").strip().lower()
+    if c_key not in INDIAN_COMPLEXION_PROFILES and s_key not in RETAIL_SWATCH_PROFILES:
+        return rgb_pil, "Original Model Complexion", "Original Catalog Color"
+
     W, H = rgb_pil.size
     ycbcr = np.asarray(rgb_pil.convert("YCbCr"), dtype=np.float32).copy()
     rgb = np.asarray(rgb_pil, dtype=np.float32)
-
-    # 2D Studio Wall Reference (row-wise vertical wall profile + horizontal center vignette compensation)
-    row_bg_rgb = 0.5 * (
-        np.median(rgb[:, :32, :], axis=1, keepdims=True)
-        + np.median(rgb[:, -32:, :], axis=1, keepdims=True)
-    )
-    top_center_rgb = np.median(rgb[:20, int(W * 0.35) : int(W * 0.65), :], axis=(0, 1))
-    top_edge_rgb = np.median(row_bg_rgb[:20, 0, :], axis=0)
-    center_gain = np.maximum(0.0, top_center_rgb - top_edge_rgb).reshape((1, 1, 3))
-    horiz_profile = (np.clip(np.sin(np.pi * np.linspace(0.0, 1.0, W, dtype=np.float32)), 0.0, 1.0) ** 1.2).reshape((1, W, 1))
-    bg_2d_rgb = row_bg_rgb + horiz_profile * center_gain
-    dist_bg = np.linalg.norm(rgb - bg_2d_rgb, axis=-1)
-
-    # Row-by-row left/right silhouette hull scan in the human corridor [0.29W, 0.71W]
-    grad_x = np.zeros((H, W), dtype=np.float32)
-    grad_x[:, 1:-1] = np.linalg.norm(rgb[:, 2:, :] - rgb[:, :-2, :], axis=-1) * 0.5
     yy, xx = np.ogrid[:H, :W]
-    fg_edge = ((dist_bg >= 34.0) | ((dist_bg >= 20.0) & (grad_x >= 9.0))) & (xx >= int(W * 0.29)) & (xx <= int(W * 0.71))
 
-    x_left_arr = np.full(H, int(W * 0.36), dtype=np.int32)
-    x_right_arr = np.full(H, int(W * 0.64), dtype=np.int32)
-    valid_rows = np.zeros(H, dtype=bool)
-    for r_idx in range(H):
-        xs = np.flatnonzero(fg_edge[r_idx])
-        if xs.size >= 8:
-            x_left_arr[r_idx] = int(xs[0])
-            x_right_arr[r_idx] = int(xs[-1])
-            valid_rows[r_idx] = True
+    hull_key = f"{W}x{H}:{int(rgb[H // 2, W // 2, 0])}:{int(rgb[H // 3, W // 2, 1])}:{int(rgb[2 * H // 3, W // 2, 2])}:{int(rgb.mean() * 100)}"
+    cached_hull = _SILHOUETTE_HULL_CACHE.get(hull_key)
+    if cached_hull is not None:
+        dist_bg, grad_x, inside_silhouette, x_left_arr, x_right_arr = cached_hull
+    else:
+        # 2D Studio Wall Reference (row-wise vertical wall profile + horizontal center vignette compensation)
+        row_bg_rgb = 0.5 * (
+            np.median(rgb[:, :32, :], axis=1, keepdims=True)
+            + np.median(rgb[:, -32:, :], axis=1, keepdims=True)
+        )
+        top_center_rgb = np.median(rgb[:20, int(W * 0.35) : int(W * 0.65), :], axis=(0, 1))
+        top_edge_rgb = np.median(row_bg_rgb[:20, 0, :], axis=0)
+        center_gain = np.maximum(0.0, top_center_rgb - top_edge_rgb).reshape((1, 1, 3))
+        horiz_profile = (np.clip(np.sin(np.pi * np.linspace(0.0, 1.0, W, dtype=np.float32)), 0.0, 1.0) ** 1.2).reshape((1, W, 1))
+        bg_2d_rgb = row_bg_rgb + horiz_profile * center_gain
+        dist_bg = np.linalg.norm(rgb - bg_2d_rgb, axis=-1)
 
-    # Smooth silhouette bounds vertically (21-row median) to eliminate any wall shadow step
-    inside_silhouette = np.zeros((H, W), dtype=bool)
-    for r_idx in range(H):
-        if not valid_rows[r_idx]:
-            continue
-        r0, r1 = max(0, r_idx - 10), min(H, r_idx + 11)
-        xl = int(np.median(x_left_arr[r0:r1]))
-        xr = int(np.median(x_right_arr[r0:r1]))
-        if xr > xl + 12:
-            inside_silhouette[r_idx, xl : xr + 1] = True
-            x_left_arr[r_idx] = xl
-            x_right_arr[r_idx] = xr
+        # Row-by-row left/right silhouette hull scan in the human corridor [0.29W, 0.71W]
+        grad_x = np.zeros((H, W), dtype=np.float32)
+        grad_x[:, 1:-1] = np.linalg.norm(rgb[:, 2:, :] - rgb[:, :-2, :], axis=-1) * 0.5
+        fg_edge = ((dist_bg >= 34.0) | ((dist_bg >= 20.0) & (grad_x >= 9.0))) & (xx >= int(W * 0.29)) & (xx <= int(W * 0.71))
+
+        x_left_arr = np.full(H, int(W * 0.36), dtype=np.int32)
+        x_right_arr = np.full(H, int(W * 0.64), dtype=np.int32)
+        valid_rows = np.zeros(H, dtype=bool)
+        for r_idx in range(H):
+            xs = np.flatnonzero(fg_edge[r_idx])
+            if xs.size >= 8:
+                x_left_arr[r_idx] = int(xs[0])
+                x_right_arr[r_idx] = int(xs[-1])
+                valid_rows[r_idx] = True
+
+        # Smooth silhouette bounds vertically (21-row median) to eliminate any wall shadow step
+        inside_silhouette = np.zeros((H, W), dtype=bool)
+        for r_idx in range(H):
+            if not valid_rows[r_idx]:
+                continue
+            r0, r1 = max(0, r_idx - 10), min(H, r_idx + 11)
+            xl = int(np.median(x_left_arr[r0:r1]))
+            xr = int(np.median(x_right_arr[r0:r1]))
+            if xr > xl + 12:
+                inside_silhouette[r_idx, xl : xr + 1] = True
+                x_left_arr[r_idx] = xl
+                x_right_arr[r_idx] = xr
+
+        if len(_SILHOUETTE_HULL_CACHE) >= 32:
+            _SILHOUETTE_HULL_CACHE.pop(next(iter(_SILHOUETTE_HULL_CACHE)), None)
+        _SILHOUETTE_HULL_CACHE[hull_key] = (dist_bg, grad_x, inside_silhouette, x_left_arr, x_right_arr)
 
     not_bg = inside_silhouette
     total_mod_mask = np.zeros((H, W), dtype=np.float32)
