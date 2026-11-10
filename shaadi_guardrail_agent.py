@@ -487,10 +487,16 @@ def validate_garment_photo(img: Image.Image) -> Dict[str, Any]:
 
 
 def _resolve_body_twin_rel_path(gender: str, body_type: str = "Auto") -> str:
-    """Select the body-shape-matched studio twin so curvy/plus/petite/broad builds are never misrepresented."""
+    """Select the age & body-shape matched studio twin across Kids, Young, 50+ Active & 65+ Seniors."""
     g_clean = (gender or "Bride").strip().lower()
     bt = (body_type or "Auto").strip().lower()
+    if "kid" in g_clean or "child" in bt or "bache" in bt:
+        return "static/models/model_kid_boy_1.jpg" if ("boy" in bt or g_clean in ("groom", "men", "male", "m")) else "static/models/model_kid_girl_1.jpg"
     if g_clean in ("groom", "men", "male", "m"):
+        if any(k in bt for k in ("senior", "elder", "dada", "nana", "boodhe", "65", "68", "70")):
+            return "static/models/model_senior_male_1.jpg"
+        if any(k in bt for k in ("50", "mature", "uncle", "papa", "father", "52")):
+            return "static/models/model_mature_male_1.jpg"
         if any(k in bt for k in ("broad", "plus", "44", "42", "xxl", "xl", "heavy")):
             return "static/models/model_male_3.jpg"
         if any(k in bt for k in ("lean", "38", "slim", "petite")):
@@ -498,8 +504,10 @@ def _resolve_body_twin_rel_path(gender: str, body_type: str = "Auto") -> str:
         if "tailor" in bt:
             return "static/models/model_male_4.jpg"
         return "static/models/model_male_2.jpg"
-    if "kid" in g_clean:
-        return "static/models/model_kid_boy_1.jpg" if "boy" in bt else "static/models/model_kid_girl_1.jpg"
+    if any(k in bt for k in ("senior", "elder", "dadi", "nani", "boodhe", "65", "66", "70")):
+        return "static/models/model_senior_female_1.jpg"
+    if any(k in bt for k in ("50", "mature", "aunty", "mummy", "mother", "52")):
+        return "static/models/model_mature_female_1.jpg"
     if any(k in bt for k in ("curvy", "plus", "xl", "42", "40", "large")):
         return "static/models/model_female_3.jpg"
     if any(k in bt for k in ("tall", "gown")):

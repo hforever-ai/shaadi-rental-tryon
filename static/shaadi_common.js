@@ -548,13 +548,14 @@ function showSVToast(message) {
 
 function _applyBootstrapData(data) {
   if (!data || !data.success) return;
-  window.SVState.catalog = data.designs || window.SVState.catalog;
+  window.SVState.catalog = data.all_designs || data.designs || window.SVState.catalog;
+  window.SVState.models = data.all_models || data.models || [];
   window.SVState.wishlistIds = data.wishlist_ids || [];
   window.SVState.savedLooksCount = data.saved_looks_count || 0;
   window.SVState.bookingsCount = data.bookings_count || 0;
 
   const catBadge = document.getElementById('navBadgeCatalog');
-  if (catBadge) catBadge.textContent = data.catalog_count || window.SVState.catalog.length;
+  if (catBadge) catBadge.textContent = data.all_catalog_count || data.catalog_count || window.SVState.catalog.length;
 
   const wardBadge = document.getElementById('navBadgeWardrobe');
   if (wardBadge) {
@@ -566,7 +567,7 @@ function _applyBootstrapData(data) {
 async function refreshGlobalStateSummary(forceNetwork = false) {
   try {
     if (!forceNetwork) {
-      const cached = sessionStorage.getItem('sv_bootstrap_v5');
+      const cached = sessionStorage.getItem('sv_bootstrap_v6');
       if (cached) {
         try {
           const parsed = JSON.parse(cached);
@@ -578,7 +579,7 @@ async function refreshGlobalStateSummary(forceNetwork = false) {
               if (fresh && fresh.success) {
                 const freshStr = JSON.stringify(fresh);
                 const changed = freshStr !== cached;
-                sessionStorage.setItem('sv_bootstrap_v5', freshStr);
+                sessionStorage.setItem('sv_bootstrap_v6', freshStr);
                 _applyBootstrapData(fresh);
                 if (changed && typeof window.onCatalogUpdated === 'function') {
                   window.onCatalogUpdated();
@@ -594,7 +595,7 @@ async function refreshGlobalStateSummary(forceNetwork = false) {
     const res = await fetch('/api/v1/bootstrap');
     const data = await res.json();
     if (data && data.success) {
-      sessionStorage.setItem('sv_bootstrap_v5', JSON.stringify(data));
+      sessionStorage.setItem('sv_bootstrap_v6', JSON.stringify(data));
       _applyBootstrapData(data);
     }
     return window.SVState;
@@ -662,7 +663,10 @@ function renderDressCardHTML(d, options = {}) {
       </header>
       <div class="card-body">
         <div class="price-row">
-          <span class="rent-price">₹${d.rent_price.toLocaleString('en-IN')} <small>/ 3 Days Rent</small></span>
+          ${d.shopping_segment === 'daily_wear'
+            ? `<span class="rent-price">₹${(d.buy_price || d.mrp).toLocaleString('en-IN')} <small>Buy · +₹${(d.stitching_price || 399).toLocaleString('en-IN')} Stitch</small></span>`
+            : `<span class="rent-price">₹${d.rent_price.toLocaleString('en-IN')} <small>/ 3 Days Rent</small></span>`
+          }
           <span class="mrp-strike">MRP ₹${d.mrp.toLocaleString('en-IN')}</span>
         </div>
       </div>

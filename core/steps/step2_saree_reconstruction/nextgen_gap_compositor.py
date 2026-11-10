@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from core.steps.step2_saree_reconstruction.accessory_compositor import (
     detect_anatomical_landmarks_from_image,
@@ -452,3 +452,228 @@ def analyze_skin_undertone_and_match(
         "avoid_palette_note": avoid_note,
         "recommended_skus": skus,
     }
+
+
+INDIAN_COMPLEXION_PROFILES: dict[str, tuple[str, str, float, float, float]] = {
+    "kashmiri_ivory": ("Fair Kashmiri Ivory", "#E6B896", 196.0, 111.0, 143.0),
+    "warm_wheatish": ("Warm Wheatish", "#D69F78", 174.0, 108.0, 147.0),
+    "golden_medium": ("Golden Medium", "#C4885E", 150.0, 104.0, 151.0),
+    "rich_dusky": ("Rich Dusky Bronze", "#A66C46", 118.0, 106.0, 149.0),
+}
+
+RETAIL_SWATCH_PROFILES: dict[str, tuple[str, str, float, float, float]] = {
+    "royal_navy": ("Royal Navy Blue", "#1E3A5F", 68.0, 154.0, 112.0),
+    "emerald_olive": ("Emerald Olive Green", "#1F5C46", 82.0, 114.0, 102.0),
+    "mustard_haldi": ("Mustard Haldi Gold", "#C88A1E", 152.0, 78.0, 158.0),
+    "wine_maroon": ("Rich Wine Maroon", "#6E1E2A", 64.0, 122.0, 166.0),
+    "classic_charcoal": ("Classic Charcoal Black", "#2B2D34", 54.0, 131.0, 126.0),
+}
+
+
+def apply_indian_complexion_and_swatch_preview(
+    img: Image.Image,
+    *,
+    complexion_tone: str = "original",
+    swatch_color: str = "original",
+    garment_zone: str = "one-pieces",
+) -> tuple[Image.Image, str, str]:
+    """
+    Deterministic CV Indian Skin Complexion Calibration & 5-Color Retail Swatch Switcher (`Phase 12`):
+      1. `complexion_tone`: Calibrates exposed face/neck skin to `kashmiri_ivory`, `warm_wheatish`,
+         `golden_medium`, or `rich_dusky` while locking eyes, hair, background, and 100% of the garment.
+      2. `swatch_color`: Recolors the garment (`one-pieces`, `tops`, or `bottoms` zone) to any of 5 retail
+         dyes (`royal_navy`, `emerald_olive`, `mustard_haldi`, `wine_maroon`, `classic_charcoal`) while
+         preserving 100% of the customer/model face (`y < 0.21H`), fabric folds, and Zari highlights.
+    """
+    rgb_pil = img.convert("RGB")
+    W, H = rgb_pil.size
+    ycbcr = np.asarray(rgb_pil.convert("YCbCr"), dtype=np.float32).copy()
+    rgb = np.asarray(rgb_pil, dtype=np.float32)
+
+    # 2D Studio Wall Reference (row-wise vertical wall profile + horizontal center vignette compensation)
+    row_bg_rgb = 0.5 * (
+        np.median(rgb[:, :32, :], axis=1, keepdims=True)
+        + np.median(rgb[:, -32:, :], axis=1, keepdims=True)
+    )
+    top_center_rgb = np.median(rgb[:20, int(W * 0.35) : int(W * 0.65), :], axis=(0, 1))
+    top_edge_rgb = np.median(row_bg_rgb[:20, 0, :], axis=0)
+    center_gain = np.maximum(0.0, top_center_rgb - top_edge_rgb).reshape((1, 1, 3))
+    horiz_profile = (np.clip(np.sin(np.pi * np.linspace(0.0, 1.0, W, dtype=np.float32)), 0.0, 1.0) ** 1.2).reshape((1, W, 1))
+    bg_2d_rgb = row_bg_rgb + horiz_profile * center_gain
+    dist_bg = np.linalg.norm(rgb - bg_2d_rgb, axis=-1)
+
+    # Row-by-row left/right silhouette hull scan in the human corridor [0.29W, 0.71W]
+    grad_x = np.zeros((H, W), dtype=np.float32)
+    grad_x[:, 1:-1] = np.linalg.norm(rgb[:, 2:, :] - rgb[:, :-2, :], axis=-1) * 0.5
+    yy, xx = np.ogrid[:H, :W]
+    fg_edge = ((dist_bg >= 34.0) | ((dist_bg >= 20.0) & (grad_x >= 9.0))) & (xx >= int(W * 0.29)) & (xx <= int(W * 0.71))
+
+    x_left_arr = np.full(H, int(W * 0.36), dtype=np.int32)
+    x_right_arr = np.full(H, int(W * 0.64), dtype=np.int32)
+    valid_rows = np.zeros(H, dtype=bool)
+    for r_idx in range(H):
+        xs = np.flatnonzero(fg_edge[r_idx])
+        if xs.size >= 8:
+            x_left_arr[r_idx] = int(xs[0])
+            x_right_arr[r_idx] = int(xs[-1])
+            valid_rows[r_idx] = True
+
+    # Smooth silhouette bounds vertically (21-row median) to eliminate any wall shadow step
+    inside_silhouette = np.zeros((H, W), dtype=bool)
+    for r_idx in range(H):
+        if not valid_rows[r_idx]:
+            continue
+        r0, r1 = max(0, r_idx - 10), min(H, r_idx + 11)
+        xl = int(np.median(x_left_arr[r0:r1]))
+        xr = int(np.median(x_right_arr[r0:r1]))
+        if xr > xl + 12:
+            inside_silhouette[r_idx, xl : xr + 1] = True
+            x_left_arr[r_idx] = xl
+            x_right_arr[r_idx] = xr
+
+    not_bg = inside_silhouette
+    total_mod_mask = np.zeros((H, W), dtype=np.float32)
+
+    Yf, Cbf, Crf = ycbcr[:, :, 0], ycbcr[:, :, 1], ycbcr[:, :, 2]
+    R, G, B = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+
+    # 1. Apply Indian Skin Complexion Calibration (restricted to face/neck skin `y < 0.21H`)
+    c_key = (complexion_tone or "original").strip().lower()
+    applied_complexion = "Original Model Complexion"
+    if c_key in INDIAN_COMPLEXION_PROFILES:
+        c_label, _c_hex, tgt_Y, tgt_Cb, tgt_Cr = INDIAN_COMPLEXION_PROFILES[c_key]
+        applied_complexion = c_label
+        in_face_neck_zone = (
+            (yy >= int(H * 0.05))
+            & (yy < int(H * 0.205))
+            & (xx >= int(W * 0.38))
+            & (xx <= int(W * 0.62))
+        )
+        skin_mask = (
+            in_face_neck_zone
+            & not_bg
+            & (dist_bg >= 30.0)
+            & (Yf >= 60.0)
+            & (Yf <= 212.0)
+            & (Cbf >= 74.0)
+            & (Cbf <= 128.0)
+            & (Crf >= 134.0)
+            & (Crf <= 176.0)
+            & ((Crf - Cbf) >= 18.0)
+            & (R > G)
+        )
+        if np.any(skin_mask):
+            alpha_u8 = (skin_mask.astype(np.uint8)) * 255
+            alpha = (
+                np.asarray(
+                    Image.fromarray(alpha_u8, mode="L").filter(ImageFilter.GaussianBlur(radius=1.6)),
+                    dtype=np.float32,
+                )
+                / 255.0
+            ) * not_bg.astype(np.float32)
+            total_mod_mask = np.maximum(total_mod_mask, alpha)
+            med_skin_Y = float(np.median(Yf[skin_mask]))
+            new_Y = np.clip(tgt_Y + (Yf - med_skin_Y) * 0.82, 32.0, 242.0)
+            new_Cb = tgt_Cb + (Cbf - float(np.median(Cbf[skin_mask]))) * 0.35
+            new_Cr = tgt_Cr + (Crf - float(np.median(Crf[skin_mask]))) * 0.35
+            ycbcr[:, :, 0] = Yf * (1.0 - alpha) + new_Y * alpha
+            ycbcr[:, :, 1] = Cbf * (1.0 - alpha) + new_Cb * alpha
+            ycbcr[:, :, 2] = Crf * (1.0 - alpha) + new_Cr * alpha
+            Yf, Cbf, Crf = ycbcr[:, :, 0], ycbcr[:, :, 1], ycbcr[:, :, 2]
+
+    # 2. Apply 5-Color Retail Garment Swatch Switcher (`tops` | `bottoms` | `one-pieces`)
+    s_key = (swatch_color or "original").strip().lower()
+    applied_swatch = "Original Catalog Color"
+    if s_key in RETAIL_SWATCH_PROFILES:
+        s_label, _s_hex, s_Y, s_Cb, s_Cr = RETAIL_SWATCH_PROFILES[s_key]
+        applied_swatch = s_label
+        zone = (garment_zone or "one-pieces").strip().lower()
+        if zone == "tops":
+            y_min, y_max = int(H * 0.21), int(H * 0.79)
+        elif zone == "bottoms":
+            y_min, y_max = int(H * 0.52), int(H * 0.91)
+        else:
+            y_min, y_max = int(H * 0.21), int(H * 0.91)
+
+        # Reference face skin stats (from original image before complexion shift) to distinguish arm skin from pastel cloth
+        orig_ycbcr = np.asarray(rgb_pil.convert("YCbCr"), dtype=np.float32)
+        oY, oCb, oCr = orig_ycbcr[:, :, 0], orig_ycbcr[:, :, 1], orig_ycbcr[:, :, 2]
+        face_patch = (
+            (yy >= int(H * 0.06))
+            & (yy < int(H * 0.17))
+            & (xx >= int(W * 0.42))
+            & (xx <= int(W * 0.58))
+            & (oY >= 60.0)
+            & (oY <= 200.0)
+            & ((oCr - oCb) >= 18.0)
+        )
+        ref_skin_Y = float(np.median(oY[face_patch])) if np.any(face_patch) else 135.0
+        ref_skin_Cr = float(np.median(oCr[face_patch])) if np.any(face_patch) else 150.0
+
+        in_garment_zone = (yy >= y_min) & (yy < y_max) & inside_silhouette
+        xl_col = x_left_arr.reshape((H, 1))
+        xr_col = x_right_arr.reshape((H, 1))
+        near_arm_or_neck = (
+            (yy < int(H * 0.28))
+            | (xx < (xl_col + 42))
+            | (xx > (xr_col - 42))
+        )
+        is_exposed_skin = (
+            near_arm_or_neck
+            & (np.abs(oY - ref_skin_Y) <= 34.0)
+            & (np.abs(oCr - ref_skin_Cr) <= 14.0)
+            & ((oCr - oCb) >= 20.0)
+            & (R > G)
+        )
+        # Exclude studio wall/baseboard shadows along the lower outer left/right flanks (`y >= 0.56H`)
+        is_flank_wall = (
+            (yy >= int(H * 0.56))
+            & ((xx < int(W * 0.39)) | (xx > int(W * 0.61)))
+            & (R > G)
+            & (G > B)
+            & (dist_bg < 52.0)
+            & (grad_x < 10.0)
+        )
+        is_arm_wall_gap = (dist_bg < 11.0) & ((xx < (xl_col + 28)) | (xx > (xr_col - 28)))
+        is_white_bottom_in_tops = (
+            (zone == "tops")
+            & (yy >= int(H * 0.60))
+            & (oY >= 205.0)
+            & ((oCr - oCb) < 11.5)
+        )
+        is_bright_zari = (Yf > 218.0) & ((R - B) > 55.0)
+        garment_mask = (
+            in_garment_zone
+            & (~is_exposed_skin)
+            & (~is_flank_wall)
+            & (~is_arm_wall_gap)
+            & (~is_white_bottom_in_tops)
+            & (~is_bright_zari)
+        )
+        if np.any(garment_mask):
+            g_alpha_u8 = (garment_mask.astype(np.uint8)) * 255
+            g_alpha = (
+                np.asarray(
+                    Image.fromarray(g_alpha_u8, mode="L").filter(ImageFilter.GaussianBlur(radius=1.5)),
+                    dtype=np.float32,
+                )
+                / 255.0
+            ) * not_bg.astype(np.float32)
+            # Zero out any blur bleed above y_min or below y_max so face (`y < 0.21H`) and other zones stay 100% locked
+            g_alpha[:y_min, :] = 0.0
+            g_alpha[y_max:, :] = 0.0
+            total_mod_mask = np.maximum(total_mod_mask, g_alpha)
+            med_g_Y = float(np.median(Yf[garment_mask]))
+            shaded_Y = np.clip(s_Y + (Yf - med_g_Y) * 0.78, 18.0, 238.0)
+            ycbcr[:, :, 0] = Yf * (1.0 - g_alpha) + shaded_Y * g_alpha
+            ycbcr[:, :, 1] = Cbf * (1.0 - g_alpha * 0.88) + s_Cb * (g_alpha * 0.88)
+            ycbcr[:, :, 2] = Crf * (1.0 - g_alpha * 0.88) + s_Cr * (g_alpha * 0.88)
+
+    mod_rgb = np.asarray(
+        Image.fromarray(np.clip(ycbcr, 0, 255).astype(np.uint8), mode="YCbCr").convert("RGB"),
+        dtype=np.float32,
+    )
+    m3 = total_mod_mask[:, :, None]
+    final_rgb = np.clip(rgb * (1.0 - m3) + mod_rgb * m3, 0, 255).astype(np.uint8)
+    out_pil = Image.fromarray(final_rgb, mode="RGB")
+    return out_pil, applied_complexion, applied_swatch

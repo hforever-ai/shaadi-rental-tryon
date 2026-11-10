@@ -989,12 +989,13 @@
         <!-- ==================== TAB 1: MODEL & OUTFIT (DEFAULT OPEN) ==================== -->
         <div id="studioCfgTab1">
           <div class="step-heading">
-            <span class="step-label">1. Choose Model Twin or Upload Photo</span>
+            <span class="step-label">1. Choose Model Twin or Upload Photo (All Ages)</span>
             <div class="model-gender-tabs">
               <button type="button" class="model-gender-tab" id="modelTabFemale" onclick="filterStudioModels('Bride')">👩 Women (4)</button>
               <button type="button" class="model-gender-tab" id="modelTabMale" onclick="filterStudioModels('Groom')">👨 Men (4)</button>
+              <button type="button" class="model-gender-tab" id="modelTabSeniors" onclick="filterStudioModels('Seniors')">🧓 50+ &amp; Seniors (4)</button>
               <button type="button" class="model-gender-tab" id="modelTabKids" onclick="filterStudioModels('Kids')">👧 Kids (3)</button>
-              <button type="button" class="model-gender-tab active" id="modelTabAll" onclick="filterStudioModels('ALL')">All (11)</button>
+              <button type="button" class="model-gender-tab active" id="modelTabAll" onclick="filterStudioModels('ALL')">All (15)</button>
             </div>
           </div>
 
@@ -1042,7 +1043,7 @@
 
           <!-- Step 2: Clean Catalog Outfit Switcher + AI Skin-Undertone Matchmaker (US-304) -->
           <div class="step-heading">
-            <span class="step-label">2. Switch Outfit (24 Couture Designs)</span>
+            <span class="step-label">2. Switch Outfit (28 Daily &amp; Couture Designs)</span>
             <label
               style="font-size:0.72rem; font-weight:700; color:var(--text-secondary); display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
               <input type="checkbox" id="autoSyncGenderToggle" checked />
@@ -1070,14 +1071,64 @@
             <div id="undertoneMatchResultBox" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid var(--border-hairline); font-size:0.74rem;"></div>
           </div>
 
+          <!-- Phase 12: Indian Skin Complexion, 5-Color Retail Swatch & Daily Buy/Stitch Studio Bar -->
+          <div id="dailyRetailAndComplexionBar" style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:12px; padding:10px 11px; margin-bottom:10px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:7px;">
+              <span style="font-size:0.74rem; font-weight:800; color:#78350F;">
+                🇮🇳 Indian Skin Complexion, 5-Color Swatch &amp; Daily Buy/Stitch
+              </span>
+              <span style="font-size:0.66rem; font-weight:800; color:#15803D; background:#DCFCE7; padding:2px 7px; border-radius:999px;">
+                ₹0 Deposit on Buy/Stitch
+              </span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:7px;">
+              <div>
+                <label for="studioComplexionSelect" style="display:block; font-size:0.66rem; font-weight:800; color:#78350F; margin-bottom:2px;">Indian Skin Complexion</label>
+                <select id="studioComplexionSelect" class="select-input" style="font-size:0.73rem; padding:5px 7px;">
+                  <option value="original" selected>Original Model Tone</option>
+                  <option value="kashmiri_ivory">🌕 Kashmiri / Fair Ivory (#E6B896)</option>
+                  <option value="warm_wheatish">🌖 Warm Wheatish (#D69F78)</option>
+                  <option value="golden_medium">🌗 Golden Medium (#C4885E)</option>
+                  <option value="rich_dusky">🌘 Rich Dusky (#A66C46)</option>
+                </select>
+              </div>
+              <div>
+                <label for="studioSwatchSelect" style="display:block; font-size:0.66rem; font-weight:800; color:#78350F; margin-bottom:2px;">5-Color Retail Swatch</label>
+                <select id="studioSwatchSelect" class="select-input" style="font-size:0.73rem; padding:5px 7px;">
+                  <option value="original" selected>Original Outfit Color</option>
+                  <option value="royal_navy">🔵 Royal Indigo Navy</option>
+                  <option value="emerald_olive">🟢 Panna / Sage Emerald</option>
+                  <option value="mustard_haldi">🟡 Jaipur Mustard Gold</option>
+                  <option value="wine_maroon">🔴 Bridal Wine Maroon</option>
+                  <option value="classic_charcoal">⚫ Formal Slate Charcoal</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1.25fr 1fr; gap:6px; align-items:center;">
+              <select id="studioPurchaseModeSelect" class="select-input" style="font-size:0.73rem; padding:6px 7px;">
+                <option value="buy_stitched" selected>🪡 Buy + Custom Stitch (₹0 Deposit)</option>
+                <option value="buy_ready">🛍️ Buy Ready-to-Wear (₹0 Deposit)</option>
+                <option value="buy_unstitched">📦 Buy Unstitched Thaan Cut-Piece</option>
+                <option value="rent_trial">💎 3-Day Couture Rental</option>
+              </select>
+              <button type="button" id="applyComplexionSwatchBtn" class="btn-primary"
+                style="padding:6px 10px; font-size:0.73rem; font-weight:800; background:#78350F; border-color:#78350F;"
+                onclick="runDailyRetailPreviewFromStudio()">
+                🎨 Apply Tone &amp; Swatch
+              </button>
+            </div>
+            <div id="dailyRetailPriceSummaryBox" style="display:none; margin-top:7px; padding-top:6px; border-top:1px dashed #FCD34D; font-size:0.72rem; color:#78350F; font-weight:700;"></div>
+          </div>
+
           <div id="catalogModeSection">
             <div class="catalog-filter-pills" id="studioCatalogPills">
-              <button type="button" class="cat-pill active" onclick="setStudioCatalogFilter('ALL', this)">All (24)</button>
+              <button type="button" class="cat-pill active" onclick="setStudioCatalogFilter('ALL', this)">All (28)</button>
+              <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Daily_Wear', this)">🛍️ Daily &amp; Office</button>
               <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Sherwani_Kurta', this)">🤵 Sherwani &amp; Kurta</button>
               <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Lehenga', this)">💃 Lehengas</button>
               <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Saree', this)">🧣 Sarees</button>
-              <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Anarkali_Gown', this)">👘 Salwar &amp; Gown</button>
-              <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Shirt_Suit', this)">👔 Men's Suit</button>
+              <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Anarkali_Gown', this)">👘 Salwar &amp; Kurti</button>
+              <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Shirt_Suit', this)">👔 Shirt &amp; Suit</button>
               <button type="button" class="cat-pill" onclick="setStudioCatalogFilter('Kids', this)">👧 Kids</button>
             </div>
 
@@ -1539,20 +1590,25 @@
     renderGlobalFooter();
 
     const STUDIO_MODELS = [
-      // Area 1: Women's Full-Body Studio Models (4 distinct garment bases & body types)
-      { id: 'f4', url: '/static/models/model_female_4.jpg?v=c2c61181', name: 'Priya', badge: 'Saree & Lehenga Base', meta: 'Classic M (36") • 5\'6" Body Twin', gender: 'Bride' },
-      { id: 'f1', url: '/static/models/model_female_1.jpg?v=c5041abe', name: 'Ananya', badge: 'Salwar & Kurta Base', meta: 'Petite S/M (35") • 5\'5" Body Twin', gender: 'Bride' },
-      { id: 'f2', url: '/static/models/model_female_2.jpg?v=47a7ba39', name: 'Kavya', badge: 'Tall Gown & Saree Base', meta: 'Tall S (34") • 5\'7" Body Twin', gender: 'Bride' },
-      { id: 'f3', url: '/static/models/model_female_3.jpg?v=8a96d98a', name: 'Meera', badge: 'Curvy Plus Base', meta: 'Curvy Plus XL (42") • 5\'5" Body Twin', gender: 'Bride' },
-      // Area 2: Men's Full-Body Studio Models (4 distinct garment bases & body types)
-      { id: 'm2', url: '/static/models/model_male_2.jpg?v=e823be32', name: 'Rohan', badge: 'Sherwani & Kurta Base', meta: 'Royal 40 • 5\'10" Body Twin', gender: 'Groom' },
-      { id: 'm1', url: '/static/models/model_male_1.jpg?v=67168170', name: 'Aarav', badge: 'Suit & Shirt-Pant Base', meta: 'Lean 38 • 5\'9" Body Twin', gender: 'Groom' },
-      { id: 'm3', url: '/static/models/model_male_3.jpg?v=f14a47e0', name: 'Vikram', badge: 'Broad Royal Base', meta: 'Broad Plus 44 • 6\'0" Body Twin', gender: 'Groom' },
-      { id: 'm4', url: '/static/models/model_male_4.jpg?v=f4f53409', name: 'Kabir', badge: 'Classic Tailored Base', meta: 'Tailored 40 • 5\'11" Body Twin', gender: 'Groom' },
-      // Area 3: Kids' Full-Body Studio Models (3 distinct girl & boy full-body bases)
-      { id: 'k1', url: '/static/models/model_kid_girl_1.jpg?v=1e70bfd9', name: 'Diya (Girl)', badge: 'Pattu & Kurta Base', meta: '8 Yrs • 4\'2" Full Body', gender: 'Kids' },
-      { id: 'k3', url: '/static/models/model_kid_girl_2.jpg?v=4e5d017b', name: 'Myra (Girl)', badge: 'Lehenga & Saree Base', meta: '11 Yrs • 4\'8" Full Body', gender: 'Kids' },
-      { id: 'k2', url: '/static/models/model_kid_boy_1.jpg?v=24d951ba', name: 'Aarav Jr. (Boy)', badge: 'Sherwani & Kurta Base', meta: '8 Yrs • 4\'3" Full Body', gender: 'Kids' }
+      // Area 1: Women's Full-Body Studio Models (4 distinct garment bases & Indian skin complexions)
+      { id: 'f4', url: '/static/models/model_female_4.jpg?v=c2c61181', name: 'Priya', badge: 'Saree & Lehenga Base', meta: 'Golden Medium • M (36") • 5\'6"', gender: 'Bride', complexion: 'golden_medium' },
+      { id: 'f1', url: '/static/models/model_female_1.jpg?v=c5041abe', name: 'Ananya', badge: 'Salwar & Kurti Base', meta: 'Warm Wheatish • S/M (35") • 5\'5"', gender: 'Bride', complexion: 'warm_wheatish' },
+      { id: 'f2', url: '/static/models/model_female_2.jpg?v=47a7ba39', name: 'Kavya', badge: 'Tall Gown & Saree Base', meta: 'Kashmiri Ivory • S (34") • 5\'7"', gender: 'Bride', complexion: 'kashmiri_ivory' },
+      { id: 'f3', url: '/static/models/model_female_3.jpg?v=8a96d98a', name: 'Meera', badge: 'Curvy Plus Base', meta: 'Rich Dusky • XL (42") • 5\'5"', gender: 'Bride', complexion: 'rich_dusky' },
+      // Area 2: Men's Full-Body Studio Models (4 distinct garment bases & Indian skin complexions)
+      { id: 'm2', url: '/static/models/model_male_2.jpg?v=e823be32', name: 'Rohan', badge: 'Sherwani & Kurta Base', meta: 'Golden Medium • 40 • 5\'10"', gender: 'Groom', complexion: 'golden_medium' },
+      { id: 'm1', url: '/static/models/model_male_1.jpg?v=67168170', name: 'Aarav', badge: 'Suit & Shirt-Pant Base', meta: 'Warm Wheatish • 38 • 5\'9"', gender: 'Groom', complexion: 'warm_wheatish' },
+      { id: 'm3', url: '/static/models/model_male_3.jpg?v=f14a47e0', name: 'Vikram', badge: 'Broad Royal Base', meta: 'Rich Dusky • 44 • 6\'0"', gender: 'Groom', complexion: 'rich_dusky' },
+      { id: 'm4', url: '/static/models/model_male_4.jpg?v=f4f53409', name: 'Kabir', badge: 'Classic Tailored Base', meta: 'Kashmiri Ivory • 40 • 5\'11"', gender: 'Groom', complexion: 'kashmiri_ivory' },
+      // Area 3: 50+ Active ("50 Wale Jawan") & 65+ Senior ("Boodhe Dada/Dadi") Studio Models (4)
+      { id: 's1', url: '/static/models/model_mature_female_1.jpg?v=50w1', name: 'Sunita Ji (50 Yrs)', badge: 'Cotton & Silk Saree Base', meta: '50 Yrs Active • Warm Wheatish • L', gender: 'Seniors', subGender: 'Bride', complexion: 'warm_wheatish' },
+      { id: 's2', url: '/static/models/model_mature_male_1.jpg?v=52m1', name: 'Rajesh Ji (52 Yrs)', badge: 'Linen Shirt & Kurta Base', meta: '52 Yrs Fit • Golden Medium • 42', gender: 'Seniors', subGender: 'Groom', complexion: 'golden_medium' },
+      { id: 's3', url: '/static/models/model_senior_female_1.jpg?v=66w1', name: 'Kamla Devi (66 Yrs)', badge: 'Dadi Silk & Puja Saree', meta: '66 Yrs Senior • Warm Ivory • L', gender: 'Seniors', subGender: 'Bride', complexion: 'kashmiri_ivory' },
+      { id: 's4', url: '/static/models/model_senior_male_1.jpg?v=68m1', name: 'Harish Ji (68 Yrs)', badge: 'Dada Kurta & Nehru Base', meta: '68 Yrs Senior • Warm Wheatish • 42', gender: 'Seniors', subGender: 'Groom', complexion: 'warm_wheatish' },
+      // Area 4: Kids' Full-Body Studio Models (3 distinct girl & boy full-body bases)
+      { id: 'k1', url: '/static/models/model_kid_girl_1.jpg?v=1e70bfd9', name: 'Diya (Girl)', badge: 'Pattu & Kurta Base', meta: '8 Yrs • Warm Wheatish • 4\'2"', gender: 'Kids', complexion: 'warm_wheatish' },
+      { id: 'k3', url: '/static/models/model_kid_girl_2.jpg?v=4e5d017b', name: 'Myra (Girl)', badge: 'Lehenga & Saree Base', meta: '11 Yrs • Golden Medium • 4\'8"', gender: 'Kids', complexion: 'golden_medium' },
+      { id: 'k2', url: '/static/models/model_kid_boy_1.jpg?v=24d951ba', name: 'Aarav Jr. (Boy)', badge: 'Sherwani & Kurta Base', meta: '8 Yrs • Warm Wheatish • 4\'3"', gender: 'Kids', complexion: 'warm_wheatish' }
     ];
 
     let activeModelFilter = 'ALL';
@@ -1641,21 +1697,28 @@
       const areas = [
         {
           key: 'Bride',
-          title: '👩 Area 1: Women\'s Full-Body Models (4)',
-          sub: 'Saree, Lehenga, Salwar & Gown Base',
+          title: '👩 Area 1: Young Women\'s Models (4)',
+          sub: 'Saree, Lehenga, Kurti, Salwar & Gown Base',
           gridClass: 'model-preset-grid',
           models: STUDIO_MODELS.filter((m) => m.gender === 'Bride')
         },
         {
           key: 'Groom',
-          title: '👨 Area 2: Men\'s Full-Body Models (4)',
+          title: '👨 Area 2: Young Men\'s Models (4)',
           sub: 'Sherwani, Kurta, Suit & Shirt-Pant Base',
           gridClass: 'model-preset-grid',
           models: STUDIO_MODELS.filter((m) => m.gender === 'Groom')
         },
         {
+          key: 'Seniors',
+          title: '🧓👵 Area 3: 50+ Active & 65+ Senior Models (4)',
+          sub: '50 Wale Fit Mummy/Papa & 65+ Dada/Dadi Base',
+          gridClass: 'model-preset-grid',
+          models: STUDIO_MODELS.filter((m) => m.gender === 'Seniors')
+        },
+        {
           key: 'Kids',
-          title: '👧👦 Area 3: Kids\' Full-Body Models (3)',
+          title: '👧👦 Area 4: Kids\' Full-Body Models (3)',
           sub: 'Pattu Pavadai, Lehenga & Boy Kurta Base',
           gridClass: 'model-preset-grid kids-grid',
           models: STUDIO_MODELS.filter((m) => m.gender === 'Kids')
@@ -1690,6 +1753,8 @@
       document.getElementById('modelTabAll').classList.toggle('active', gender === 'ALL');
       document.getElementById('modelTabFemale').classList.toggle('active', gender === 'Bride');
       document.getElementById('modelTabMale').classList.toggle('active', gender === 'Groom');
+      const tabSeniors = document.getElementById('modelTabSeniors');
+      if (tabSeniors) tabSeniors.classList.toggle('active', gender === 'Seniors');
       const tabKids = document.getElementById('modelTabKids');
       if (tabKids) tabKids.classList.toggle('active', gender === 'Kids');
       renderModelPresetGrid();
@@ -1725,9 +1790,12 @@
       const gType = (item.garment_type || '').toLowerCase();
       const title = (item.title || '').toLowerCase();
       const coll = (item.collection || '').toLowerCase();
+      if (filterKey === 'Daily_Wear') {
+        return item.shopping_segment === 'daily_wear' || coll.includes('daily') || ['SV-107', 'SV-115', 'SV-116', 'SV-118', 'SV-119', 'SV-120', 'SV-124', 'SV-125', 'SV-126', 'SV-127', 'SV-128'].includes(item.id);
+      }
       if (filterKey === 'Saree') return gType === 'saree' || title.includes('saree');
       if (filterKey === 'Lehenga') return (gType === 'lehenga' || title.includes('lehenga')) && !coll.includes('kids');
-      if (filterKey === 'Anarkali_Gown') return gType === 'anarkali' || gType === 'gown' || gType === 'salwar suit' || title.includes('anarkali') || title.includes('gown') || title.includes('salwar');
+      if (filterKey === 'Anarkali_Gown') return gType === 'anarkali' || gType === 'gown' || gType === 'salwar suit' || gType.includes('kurti') || title.includes('anarkali') || title.includes('gown') || title.includes('salwar') || title.includes('kurti');
       if (filterKey === 'Sherwani_Kurta') return (gType === 'sherwani' || gType === 'bandhgala' || gType === 'kurta set') && !coll.includes('kids');
       if (filterKey === 'Shirt_Suit') return gType === 'shirt & pant' || gType === 'suit & tuxedo' || title.includes('shirt') || title.includes('suit') || title.includes('tuxedo');
       if (filterKey === 'Kids') return coll.includes('kids') || gType.includes('kids') || title.includes('kids') || title.includes('pattu pavadai');
@@ -1738,7 +1806,11 @@
       const grid = document.getElementById('studioCatalogGrid');
       if (!grid) return;
       const list = (window.SVState.catalog || []).filter((d) => matchesCatalogFilter(d, activeCatalogFilter));
-      grid.innerHTML = list.map((d) => `
+      grid.innerHTML = list.map((d) => {
+        const priceLabel = d.shopping_segment === 'daily_wear'
+          ? `Buy ₹${(d.buy_price || d.mrp).toLocaleString('en-IN')} · Rent ₹${d.rent_price.toLocaleString('en-IN')}`
+          : `₹${d.rent_price.toLocaleString('en-IN')} Rent`;
+        return `
         <button
           type="button"
           class="studio-cat-card ${d.id === selectedDesignId ? 'active' : ''}"
@@ -1748,10 +1820,11 @@
           <div class="studio-cat-info">
             <span class="studio-cat-badge">${d.garment_type || d.gender}</span>
             <div class="studio-cat-title">${d.title}</div>
-            <div class="studio-cat-price">₹${d.rent_price.toLocaleString('en-IN')} Rent</div>
+            <div class="studio-cat-price">${priceLabel}</div>
           </div>
         </button>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function updateActivePairBanner() {
@@ -1768,7 +1841,9 @@
         subEl.textContent = `Full-Body Custom Outfit Try-On`;
       } else if (d) {
         sumEl.textContent = `${activePresetModelLabel} + ${d.title}`;
-        subEl.textContent = `${d.garment_type || d.collection} • ₹${d.rent_price.toLocaleString('en-IN')} Rent (MRP ₹${d.mrp.toLocaleString('en-IN')})`;
+        subEl.textContent = d.shopping_segment === 'daily_wear'
+          ? `${d.garment_type || d.collection} • Buy ₹${(d.buy_price || d.mrp).toLocaleString('en-IN')} (+₹${(d.stitching_price || 399)} Stitch)`
+          : `${d.garment_type || d.collection} • ₹${d.rent_price.toLocaleString('en-IN')} Rent (MRP ₹${d.mrp.toLocaleString('en-IN')})`;
       }
     }
 
@@ -1781,12 +1856,17 @@
 
       document.getElementById('selectedDesignThumb').src = d.image_url;
       document.getElementById('selectedDesignTitle').textContent = d.title;
-      document.getElementById('selectedDesignMeta').textContent =
-        `₹${d.rent_price.toLocaleString('en-IN')} Rent · MRP ₹${d.mrp.toLocaleString('en-IN')}`;
+      document.getElementById('selectedDesignMeta').textContent = d.shopping_segment === 'daily_wear'
+        ? `Buy ₹${(d.buy_price || d.mrp).toLocaleString('en-IN')} · Stitch +₹${(d.stitching_price || 399)} · Rent ₹${d.rent_price.toLocaleString('en-IN')}`
+        : `₹${d.rent_price.toLocaleString('en-IN')} Rent · MRP ₹${d.mrp.toLocaleString('en-IN')}`;
       const savePill = document.getElementById('studioSavePctPill');
       if (savePill && d.mrp && d.rent_price) {
-        const pct = Math.max(50, Math.round((1 - d.rent_price / d.mrp) * 100));
-        savePill.textContent = `Save ${pct}% vs Buy`;
+        if (d.shopping_segment === 'daily_wear') {
+          savePill.textContent = 'Buy / Stitch (₹0 Deposit)';
+        } else {
+          const pct = Math.max(50, Math.round((1 - d.rent_price / d.mrp) * 100));
+          savePill.textContent = `Save ${pct}% vs Buy`;
+        }
       }
       document.getElementById('outfitStageBadge').textContent = d.badge === 'Folded Saree (Unopened)' ? 'Folded Packet' : (d.garment_type || d.gender);
       document.getElementById('categorySelect').value = d.vton_category || 'one-pieces';
@@ -1794,35 +1874,41 @@
 
       const isKidsItem = (d.collection || '').toLowerCase().includes('kids') || d.id === 'SV-121' || d.id === 'SV-122';
       const isSareeItem = (d.garment_type || '').toLowerCase() === 'saree' || (d.title || '').toLowerCase().includes('saree');
-      const isFoldedItem = (d.garment_photo_type || '').startsWith('folded-') || ['SV-117', 'SV-118', 'SV-119', 'SV-120'].includes(d.id);
+      const isFoldedItem = (d.garment_photo_type || '').startsWith('folded-') || ['SV-117', 'SV-118', 'SV-119', 'SV-120', 'SV-128'].includes(d.id);
       const isSuitOrShirt = (d.garment_type || '').toLowerCase().includes('shirt') || (d.garment_type || '').toLowerCase().includes('suit');
 
       const autoSync = document.getElementById('autoSyncGenderToggle');
       if (!skipAutoModelSync && !customerFile && (!autoSync || autoSync.checked)) {
-        const isCurrentModelFemale = activePresetModelUrl.includes('female') || activePresetModelUrl.includes('kiosk_cloth');
-        if (isKidsItem) {
-          filterStudioModels('Kids');
-          if (d.gender === 'Groom' || d.id === 'SV-122') {
-            selectPresetModel('/static/models/model_kid_boy_1.jpg?v=24d951ba', 'Aarav Jr. (Sherwani & Kurta Base)');
-          } else {
-            selectPresetModel('/static/models/model_kid_girl_1.jpg?v=1e70bfd9', 'Diya (Pattu & Kurta Base)');
-          }
-        } else if (d.gender === 'Groom') {
-          filterStudioModels('Groom');
-          if (isCurrentModelFemale || activePresetModelUrl.includes('model_kid_')) {
-            if (isSuitOrShirt) {
-              selectPresetModel('/static/models/model_male_1.jpg?v=67168170', 'Aarav (Suit & Shirt-Pant Base)');
+        const recModel = d.recommended_model_id ? STUDIO_MODELS.find((m) => m.id === d.recommended_model_id) : null;
+        if (recModel) {
+          filterStudioModels(recModel.gender);
+          selectPresetModel(recModel.url, `${recModel.name} (${recModel.badge})`);
+        } else {
+          const isCurrentModelFemale = activePresetModelUrl.includes('female') || activePresetModelUrl.includes('kiosk_cloth');
+          if (isKidsItem) {
+            filterStudioModels('Kids');
+            if (d.gender === 'Groom' || d.id === 'SV-122') {
+              selectPresetModel('/static/models/model_kid_boy_1.jpg?v=24d951ba', 'Aarav Jr. (Sherwani & Kurta Base)');
             } else {
-              selectPresetModel('/static/models/model_male_2.jpg?v=e823be32', 'Rohan (Sherwani & Kurta Base)');
+              selectPresetModel('/static/models/model_kid_girl_1.jpg?v=1e70bfd9', 'Diya (Pattu & Kurta Base)');
             }
-          }
-        } else if (d.gender === 'Bride') {
-          filterStudioModels('Bride');
-          if (!isCurrentModelFemale || activePresetModelUrl.includes('kiosk_cloth') || activePresetModelUrl.includes('model_kid_')) {
-            if (isSareeItem) {
-              selectPresetModel('/static/models/model_female_4.jpg?v=c2c61181', 'Priya (Saree & Lehenga Base)');
-            } else {
-              selectPresetModel('/static/models/model_female_1.jpg?v=c5041abe', 'Ananya (Salwar & Kurta Base)');
+          } else if (d.gender === 'Groom') {
+            filterStudioModels('Groom');
+            if (isCurrentModelFemale || activePresetModelUrl.includes('model_kid_')) {
+              if (isSuitOrShirt) {
+                selectPresetModel('/static/models/model_male_1.jpg?v=67168170', 'Aarav (Suit & Shirt-Pant Base)');
+              } else {
+                selectPresetModel('/static/models/model_male_2.jpg?v=e823be32', 'Rohan (Sherwani & Kurta Base)');
+              }
+            }
+          } else if (d.gender === 'Bride') {
+            filterStudioModels('Bride');
+            if (!isCurrentModelFemale || activePresetModelUrl.includes('kiosk_cloth') || activePresetModelUrl.includes('model_kid_')) {
+              if (isSareeItem) {
+                selectPresetModel('/static/models/model_female_4.jpg?v=c2c61181', 'Priya (Saree & Lehenga Base)');
+              } else {
+                selectPresetModel('/static/models/model_female_1.jpg?v=c5041abe', 'Ananya (Salwar & Kurti Base)');
+              }
             }
           }
         }
@@ -2619,7 +2705,12 @@
 
     function resolveCurrentModelArea() {
       const u = (activePresetModelUrl || '').toLowerCase();
-      if (u.includes('model_male_') || u.includes('model_kid_boy_')) return 'Men';
+      if (
+        u.includes('model_male_') ||
+        u.includes('model_mature_male_') ||
+        u.includes('model_senior_male_') ||
+        u.includes('model_kid_boy_')
+      ) return 'Men';
       if (u.includes('model_kid_')) return 'Kids';
       return 'Women';
     }
@@ -2939,6 +3030,49 @@
       }
     }
 
+    async function runDailyRetailPreviewFromStudio() {
+      const statusEl = document.getElementById('ensembleStatusLive');
+      const summaryBox = document.getElementById('dailyRetailPriceSummaryBox');
+      const resImg = document.getElementById('resultImage');
+      const currentLook = (resImg && resImg.style.display !== 'none' && resImg.getAttribute('src') && !_isDerivedCompositeUrl(resImg.getAttribute('src')))
+        ? resImg.getAttribute('src')
+        : (pureOutfitBaseUrl || activePresetModelUrl || '/static/models/model_female_1.jpg');
+      const complexionCode = document.getElementById('studioComplexionSelect')?.value || 'original';
+      const swatchCode = document.getElementById('studioSwatchSelect')?.value || 'original';
+      const purchaseMode = document.getElementById('studioPurchaseModeSelect')?.value || 'buy_stitched';
+      const fitScope = document.getElementById('categorySelect')?.value || 'one-pieces';
+      if (statusEl) statusEl.textContent = 'Applying Indian Skin Complexion & 5-Color Retail Swatch...';
+      try {
+        const resp = await fetch('/api/v1/lifecycle/daily-retail-preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image_url: currentLook,
+            design_id: selectedDesignId || 'SV-125',
+            complexion_tone: complexionCode,
+            swatch_color: swatchCode,
+            purchase_mode: purchaseMode,
+            garment_zone: fitScope,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.message || 'Daily retail preview failed');
+        await _setStageResultImageAndWait(data.output_url);
+        if (summaryBox) {
+          summaryBox.style.display = 'block';
+          summaryBox.innerHTML = `
+            <strong>${data.complexion_applied}</strong> • Swatch: <strong>${data.swatch_applied}</strong> •
+            <strong>${data.price_breakdown_label}</strong> (Total: ₹${data.final_payable_inr.toLocaleString('en-IN')}, Deposit: ₹${data.deposit_inr})
+          `;
+        }
+        if (statusEl) {
+          statusEl.textContent = `✓ ${data.complexion_applied} + ${data.swatch_applied} • ${data.price_breakdown_label} (Deposit ₹${data.deposit_inr})`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
     async function _setStageResultImageAndWait(url) {
       const resImg = document.getElementById('resultImage');
       if (!resImg) return;
@@ -3121,7 +3255,8 @@
         u.includes('/outputs/zari_storyboard_') ||
         u.includes('/outputs/baraat_family_') ||
         u.includes('/outputs/masterji_slip_') ||
-        u.includes('/outputs/shaadi_trunk_')
+        u.includes('/outputs/shaadi_trunk_') ||
+        u.includes('/outputs/daily_retail_')
       );
     }
 

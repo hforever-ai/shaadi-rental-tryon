@@ -88,8 +88,9 @@ class AccessoryDomainService:
             catalog_coll = (outfit_meta.get("collection", "") if outfit_meta else "").lower()
             if (
                 exp.startswith("m")
+                or exp in {"s2", "s4"}
                 or catalog_gender == "groom"
-                or any(k in clean_path for k in ("sv-101", "sv-104", "sv-105", "sv-109", "sv-113", "sv-114", "sv-115", "sv-119", "sv-120", "male", "groom"))
+                or any(k in clean_path for k in ("sv-101", "sv-104", "sv-105", "sv-109", "sv-113", "sv-114", "sv-115", "sv-119", "sv-120", "sv-127", "male", "groom"))
             ):
                 return "custom_groom"
             if exp.startswith("k") or "kid" in clean_path or "kid" in catalog_coll:

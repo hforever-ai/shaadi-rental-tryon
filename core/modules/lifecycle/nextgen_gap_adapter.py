@@ -8,6 +8,7 @@ from PIL import Image
 from core.modules.lifecycle.lifecycle_adapter import LifecyclePipelineAdapter
 from core.steps.step2_saree_reconstruction.nextgen_gap_compositor import (
     analyze_skin_undertone_and_match,
+    apply_indian_complexion_and_swatch_preview,
     render_masterji_fitting_slip,
     render_shaadi_trunk_storyboard,
 )
@@ -104,3 +105,21 @@ class NextGenGapAdapter(LifecyclePipelineAdapter):
             gender=gender,
             ceremony_time=ceremony_time,
         )
+
+    def build_daily_retail_preview(
+        self,
+        image_url: str,
+        *,
+        complexion_tone: str,
+        swatch_color: str,
+        garment_zone: str,
+    ) -> tuple[str, str, str]:
+        """Render and save an Indian Complexion & 5-Color Retail Swatch preview (`US-306`)."""
+        base_img = self.load_image_from_url(image_url)
+        out_img, c_label, s_label = apply_indian_complexion_and_swatch_preview(
+            base_img,
+            complexion_tone=complexion_tone,
+            swatch_color=swatch_color,
+            garment_zone=garment_zone,
+        )
+        return self._save_jpeg(out_img, "daily_retail_preview"), c_label, s_label

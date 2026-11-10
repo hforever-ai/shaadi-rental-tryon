@@ -57,7 +57,10 @@ PRESET_FOLDED_MAP = {
     "SV-118": "folded-salwar",
     "SV-119": "folded-shirting",
     "SV-120": "folded-kurta",
+    "SV-128": "folded-salwar",
 }
+
+DAILY_MIX_MATCH_SKUS = {"SV-115", "SV-116", "SV-125", "SV-127"}
 
 
 def enforce_garment_category(
@@ -67,15 +70,20 @@ def enforce_garment_category(
 ) -> str:
     """
     Server-side cross-validation between `preset_design_id`, `garment_photo_type`, and `category`.
-    Prevents a client from sending `category='tops'` or `'bottoms'` when a full-ensemble catalog
-    garment (Saree, Lehenga, Anarkali, Sherwani, Suit, Shirt+Pant, Kids) or folded packet is selected.
+    Allows `tops` / `bottoms` mix-and-match for daily Kurtis & Shirt-Pant sets (`DAILY_MIX_MATCH_SKUS`)
+    while locking full-ensemble Sarees, Lehengas, Sherwanis, and folded packets to `one-pieces`.
     """
     clean_id = (preset_design_id or "").strip().upper()
     gtype = (garment_photo_type or "model").strip().lower()
-    if clean_id.startswith("SV-") or gtype in FOLDED_GARMENT_TYPES:
-        return "one-pieces"
     cat = (requested_category or "one-pieces").strip().lower()
-    return cat if cat in ("one-pieces", "tops", "bottoms") else "one-pieces"
+    valid_cat = cat if cat in ("one-pieces", "tops", "bottoms") else "one-pieces"
+    if gtype in FOLDED_GARMENT_TYPES:
+        return "one-pieces"
+    if clean_id in DAILY_MIX_MATCH_SKUS:
+        return valid_cat
+    if clean_id.startswith("SV-"):
+        return "one-pieces"
+    return valid_cat
 
 
 def compute_tryon_cache_key(

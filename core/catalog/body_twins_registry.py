@@ -33,7 +33,10 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "garment_focus": "Best for Sarees & Lehengas",
         "size": "M",
         "height": "5'6\"",
-        "meta": "Full-Body Saree Base • Size M (5'6\")",
+        "complexion_code": "golden_medium",
+        "complexion_label": "Warm Golden",
+        "complexion_hex": "#CF966C",
+        "meta": "Warm Golden • Size M (5'6\")",
         "url": "/static/models/model_female_4.jpg",
     },
     {
@@ -42,10 +45,13 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "gender": "Bride",
         "model_area": "Women",
         "body_type": "Regular Ethnic Base",
-        "garment_focus": "Best for Salwar, Anarkali & Saree",
+        "garment_focus": "Best for Daily Kurti, Salwar & Saree",
         "size": "M",
         "height": "5'5\"",
-        "meta": "Full-Body Regular • Size M (5'5\")",
+        "complexion_code": "warm_wheatish",
+        "complexion_label": "Warm Wheatish",
+        "complexion_hex": "#D69F78",
+        "meta": "Warm Wheatish • Size M (5'5\")",
         "url": "/static/models/model_female_1.jpg",
     },
     {
@@ -54,10 +60,13 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "gender": "Bride",
         "model_area": "Women",
         "body_type": "Tall Slim Base",
-        "garment_focus": "Best for Gowns, Lehengas & Sarees",
+        "garment_focus": "Best for Gowns, Tops & Lehengas",
         "size": "S",
         "height": "5'7\"",
-        "meta": "Full-Body Slim • Size S (5'7\")",
+        "complexion_code": "kashmiri_ivory",
+        "complexion_label": "Fair Ivory",
+        "complexion_hex": "#E6B896",
+        "meta": "Fair Ivory • Size S (5'7\")",
         "url": "/static/models/model_female_2.jpg",
     },
     {
@@ -66,10 +75,13 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "gender": "Bride",
         "model_area": "Women",
         "body_type": "Curvy Plus Base",
-        "garment_focus": "Best for Plus-Size Saree & Salwar",
+        "garment_focus": "Best for Plus-Size Saree, Kurti & Salwar",
         "size": "XL",
         "height": "5'5\"",
-        "meta": "Full-Body Curvy Plus • Size XL (5'5\")",
+        "complexion_code": "golden_medium",
+        "complexion_label": "Golden Medium",
+        "complexion_hex": "#C4885E",
+        "meta": "Golden Medium • Curvy XL (5'5\")",
         "url": "/static/models/model_female_3.jpg",
     },
     # =========================================================================
@@ -84,7 +96,10 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "garment_focus": "Best for Sherwani & Kurta Sets",
         "size": "40",
         "height": "5'10\"",
-        "meta": "Full-Body Ethnic • Size 40 (5'10\")",
+        "complexion_code": "golden_medium",
+        "complexion_label": "Golden Olive",
+        "complexion_hex": "#C2885E",
+        "meta": "Golden Olive • Size 40 (5'10\")",
         "url": "/static/models/model_male_2.jpg",
     },
     {
@@ -93,10 +108,13 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "gender": "Groom",
         "model_area": "Men",
         "body_type": "Lean Formal Base",
-        "garment_focus": "Best for Shirt-Pant, Suit & Bandhgala",
+        "garment_focus": "Best for Daily Shirt-Pant, Suit & Bandhgala",
         "size": "38",
         "height": "5'9\"",
-        "meta": "Full-Body Lean • Size 38 (5'9\")",
+        "complexion_code": "warm_wheatish",
+        "complexion_label": "Warm Wheatish",
+        "complexion_hex": "#CE966E",
+        "meta": "Warm Wheatish • Size 38 (5'9\")",
         "url": "/static/models/model_male_1.jpg",
     },
     {
@@ -105,10 +123,13 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "gender": "Groom",
         "model_area": "Men",
         "body_type": "Broad Plus Base",
-        "garment_focus": "Best for Plus-Size Sherwani & Suits",
+        "garment_focus": "Best for Broad Plus-Size Shirts, Suits & Sherwani",
         "size": "44",
         "height": "6'0\"",
-        "meta": "Full-Body Broad • Size 44 (6'0\")",
+        "complexion_code": "rich_dusky",
+        "complexion_label": "Rich Dusky Bronze",
+        "complexion_hex": "#A66C46",
+        "meta": "Rich Dusky • Broad 44 (6'0\")",
         "url": "/static/models/model_male_3.jpg",
     },
     {
@@ -117,10 +138,13 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "gender": "Groom",
         "model_area": "Men",
         "body_type": "Classic Tailored Base",
-        "garment_focus": "Best for Tuxedo, Shirt & Kurta",
+        "garment_focus": "Best for Casual Linen Shirt, Chinos & Tuxedo",
         "size": "40",
         "height": "5'11\"",
-        "meta": "Full-Body Classic • Size 40 (5'11\")",
+        "complexion_code": "golden_medium",
+        "complexion_label": "Medium Golden Tan",
+        "complexion_hex": "#C68C62",
+        "meta": "Golden Tan • Size 40 (5'11\")",
         "url": "/static/models/model_male_4.jpg",
     },
     # =========================================================================
@@ -135,7 +159,10 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "garment_focus": "Best for Kids Pattu & Salwar",
         "size": "8 Yrs",
         "height": "4'2\"",
-        "meta": "Full-Body Girl • 8 Yrs (4'2\")",
+        "complexion_code": "warm_wheatish",
+        "complexion_label": "Warm Golden",
+        "complexion_hex": "#D49C74",
+        "meta": "Warm Golden • 8 Yrs (4'2\")",
         "url": "/static/models/model_kid_girl_1.jpg",
     },
     {
@@ -147,7 +174,10 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "garment_focus": "Best for Kids Lehenga & Saree",
         "size": "11 Yrs",
         "height": "4'8\"",
-        "meta": "Full-Body Girl • 11 Yrs (4'8\")",
+        "complexion_code": "warm_wheatish",
+        "complexion_label": "Warm Wheatish",
+        "complexion_hex": "#D8A27A",
+        "meta": "Warm Wheatish • 11 Yrs (4'8\")",
         "url": "/static/models/model_kid_girl_2.jpg",
     },
     {
@@ -155,21 +185,108 @@ BODY_TWIN_MODELS: List[Dict[str, Any]] = [
         "name": "Aarav Jr. (Kid Boy)",
         "gender": "Groom",
         "model_area": "Kids",
+        "age_group": "Kids (5-12 Yrs)",
+        "age_years": 8,
         "body_type": "Kids Boy Kurta Base",
         "garment_focus": "Best for Kids Kurta & Sherwani",
         "size": "8 Yrs",
         "height": "4'3\"",
-        "meta": "Full-Body Boy • 8 Yrs (4'3\")",
+        "complexion_code": "warm_wheatish",
+        "complexion_label": "Warm Golden",
+        "complexion_hex": "#D29A72",
+        "meta": "Warm Golden • 8 Yrs (4'3\")",
         "url": "/static/models/model_kid_boy_1.jpg",
     },
 ]
+
+# =========================================================================
+# AREA 4: 50+ ACTIVE ("50 WALE JAWAN") & 65+ SENIOR ELDERS ("BOODHE DADA/DADI")
+# =========================================================================
+GENERATION_STUDIO_MODELS: List[Dict[str, Any]] = [
+    {
+        "id": "s1",
+        "name": "Sunita Ji (50+ Active)",
+        "gender": "Bride",
+        "model_area": "50+ & Seniors",
+        "age_group": "50+ Active (48-55 Yrs)",
+        "age_years": 50,
+        "body_type": "50+ Graceful Ethnic Base",
+        "garment_focus": "Best for Daily Cotton/Silk Sarees, Kurtis & Salwar",
+        "size": "L",
+        "height": "5'4\"",
+        "complexion_code": "warm_wheatish",
+        "complexion_label": "Warm Wheatish",
+        "complexion_hex": "#D69F78",
+        "meta": "50 Yrs Active • Warm Wheatish • Size L",
+        "url": "/static/models/model_mature_female_1.jpg",
+    },
+    {
+        "id": "s2",
+        "name": "Rajesh Ji (50+ Fit)",
+        "gender": "Groom",
+        "model_area": "50+ & Seniors",
+        "age_group": "50+ Active (48-55 Yrs)",
+        "age_years": 52,
+        "body_type": "50+ Fit Executive Base",
+        "garment_focus": "Best for Linen Shirts, Chinos, Suits, Bandhgala & Kurta",
+        "size": "42",
+        "height": "5'10\"",
+        "complexion_code": "golden_medium",
+        "complexion_label": "Golden Medium",
+        "complexion_hex": "#C4885E",
+        "meta": "52 Yrs Fit • Golden Medium • Size 42",
+        "url": "/static/models/model_mature_male_1.jpg",
+    },
+    {
+        "id": "s3",
+        "name": "Kamla Devi (66+ Dadi)",
+        "gender": "Bride",
+        "model_area": "50+ & Seniors",
+        "age_group": "Seniors 65+ (Elders)",
+        "age_years": 66,
+        "body_type": "Senior Saree & Shawl Base",
+        "garment_focus": "Best for Traditional Sarees, Kasavu, Paithani & Suits",
+        "size": "L",
+        "height": "5'3\"",
+        "complexion_code": "kashmiri_ivory",
+        "complexion_label": "Warm Ivory-Wheatish",
+        "complexion_hex": "#DEB08E",
+        "meta": "66 Yrs Senior • Warm Ivory • Size L",
+        "url": "/static/models/model_senior_female_1.jpg",
+    },
+    {
+        "id": "s4",
+        "name": "Harish Ji (68+ Dada)",
+        "gender": "Groom",
+        "model_area": "50+ & Seniors",
+        "age_group": "Seniors 65+ (Elders)",
+        "age_years": 68,
+        "body_type": "Senior Kurta & Dhoti Base",
+        "garment_focus": "Best for Kurta-Pajama, Dhoti, Bandhgala & Sherwani",
+        "size": "42",
+        "height": "5'8\"",
+        "complexion_code": "warm_wheatish",
+        "complexion_label": "Warm Wheatish",
+        "complexion_hex": "#D29A72",
+        "meta": "68 Yrs Senior • Warm Wheatish • Size 42",
+        "url": "/static/models/model_senior_male_1.jpg",
+    },
+]
+
+ALL_STUDIO_MODELS: List[Dict[str, Any]] = BODY_TWIN_MODELS + GENERATION_STUDIO_MODELS
 
 
 import hashlib
 from pathlib import Path
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
-for _m in BODY_TWIN_MODELS:
+for _m in ALL_STUDIO_MODELS:
+    if _m["model_area"] == "Kids":
+        _m.setdefault("age_group", "Kids (5-12 Yrs)")
+        _m.setdefault("age_years", 11 if _m["id"] == "k3" else 8)
+    elif _m["model_area"] in ("Women", "Men"):
+        _m.setdefault("age_group", "Young Adults (22-32 Yrs)")
+        _m.setdefault("age_years", 26)
     _rel = _m.get("url", "").split("?")[0].lstrip("/")
     _fp = _PROJECT_ROOT / _rel
     if _fp.exists():
@@ -179,7 +296,7 @@ for _m in BODY_TWIN_MODELS:
 
 def get_body_twin_by_id(model_id: str) -> Optional[Dict[str, Any]]:
     clean_query = (model_id or "").split("?")[0]
-    for m in BODY_TWIN_MODELS:
+    for m in ALL_STUDIO_MODELS:
         if m["id"] == model_id or m["url"] == model_id or m["url"].split("?")[0] == clean_query:
             return m
     return None

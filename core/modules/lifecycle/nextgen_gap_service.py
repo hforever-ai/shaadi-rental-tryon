@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from core.catalog import get_outfit_by_id
+from core.modules.lifecycle.daily_retail_model import (
+    DailyRetailPreviewRequestDto,
+    DailyRetailPreviewResponseDto,
+)
 from core.modules.lifecycle.lifecycle_repository import LifecycleRepository
 from core.modules.lifecycle.nextgen_gap_adapter import NextGenGapAdapter
 from core.modules.lifecycle.nextgen_gap_model import (
@@ -17,6 +22,7 @@ from core.modules.lifecycle.nextgen_gap_model import (
     SkinUndertoneMatchResponseDto,
     UndertoneMatchedSkuDto,
 )
+from core.pipeline_orchestrator import enforce_garment_category
 from core.utils.core_utils import GLOBAL_TELEMETRY, TimeUtils
 
 
@@ -160,4 +166,54 @@ class NextGenGapDomainService:
             ticket_id=ticket_id,
             recorded=True,
             message=f"Quality report {ticket_id} logged for {request.design_id} ({request.issue_type}).",
+        )
+
+    def create_daily_retail_preview(
+        self,
+        request: DailyRetailPreviewRequestDto,
+    ) -> DailyRetailPreviewResponseDto:
+        """Render Indian Complexion + 5-Color Retail Swatch preview and compute Buy/Stitch/Rent pricing (`US-306`)."""
+        t0 = TimeUtils.start_timer_ns()
+        GLOBAL_TELEMETRY.increment_counter("lifecycle.daily_retail_preview_total")
+        sku = get_outfit_by_id(request.design_id) or get_outfit_by_id("SV-125") or {}
+        eff_zone = enforce_garment_category(request.design_id, sku.get("garment_photo_type", "model"), request.garment_zone)
+        out_url, c_label, s_label = self._adapter.build_daily_retail_preview(
+            request.image_url,
+            complexion_tone=request.complexion_tone,
+            swatch_color=request.swatch_color,
+            garment_zone=eff_zone,
+        )
+        buy_inr = int(sku.get("buy_price", 1499))
+        stitch_inr = int(sku.get("stitching_price", 349))
+        rent_inr = int(sku.get("rent_price", 599))
+        pm = (request.purchase_mode or "buy_stitched").strip().lower()
+        if pm == "buy_unstitched":
+            payable = buy_inr
+            dep = 0
+            label = f"Buy Unstitched Fabric: Rs.{buy_inr:,} (Zero Deposit)"
+        elif pm == "buy_ready":
+            payable = buy_inr
+            dep = 0
+            label = f"Buy Ready-to-Wear: Rs.{buy_inr:,} (Zero Deposit)"
+        elif pm == "rent_trial":
+            dep = int(sku.get("deposit", 1500))
+            payable = rent_inr + dep
+            label = f"3-Day Rental: Rs.{rent_inr:,} + Refundable Deposit Rs.{dep:,}"
+        else:
+            pm = "buy_stitched"
+            payable = buy_inr + stitch_inr
+            dep = 0
+            label = f"Buy + Masterji Custom Stitching: Rs.{buy_inr:,} + Rs.{stitch_inr:,} = Rs.{payable:,} (Zero Deposit)"
+        return DailyRetailPreviewResponseDto(
+            output_url=out_url,
+            design_id=sku.get("id", request.design_id),
+            recommended_model_id=sku.get("recommended_model_id", "f1"),
+            complexion_applied=c_label,
+            swatch_applied=s_label,
+            garment_zone=eff_zone,
+            purchase_mode=pm,
+            final_payable_inr=payable,
+            deposit_inr=dep,
+            price_breakdown_label=label,
+            elapsed_ms=TimeUtils.elapsed_ms(t0),
         )

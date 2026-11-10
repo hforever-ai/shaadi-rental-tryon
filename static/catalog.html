@@ -72,7 +72,10 @@
     <section class="catalog-toolbar" style="margin-bottom:18px;">
       <div class="filter-pills" id="catFilterPills">
         <button type="button" class="filter-chip active" data-filter="ALL" onclick="setFilter('ALL', this)">
-          All (<span id="totalDesignsCount">24</span>)
+          All (<span id="totalDesignsCount">28</span>)
+        </button>
+        <button type="button" class="filter-chip" data-filter="Daily_Wear" onclick="setFilter('Daily_Wear', this)">
+          🛍️ Daily &amp; Office (Buy/Stitch)
         </button>
         <button type="button" class="filter-chip" data-filter="Saree" onclick="setFilter('Saree', this)">
           Full-Body Sarees
@@ -197,9 +200,10 @@
         const isKids = coll.includes('kids') || gType.includes('kids');
         const matchCat =
           activeCategory === 'ALL' ||
+          (activeCategory === 'Daily_Wear' && (d.shopping_segment === 'daily_wear' || coll.includes('daily'))) ||
           (activeCategory === 'WISHLIST' && window.SVState.wishlistIds.includes(d.id)) ||
           (activeCategory === 'Saree' && (gType === 'saree' || coll.includes('saree'))) ||
-          (activeCategory === 'Gowns & Indo-Western' && (d.collection === 'Gowns & Indo-Western' || gType === 'anarkali' || gType === 'gown' || title.includes('salwar') || title.includes('anarkali'))) ||
+          (activeCategory === 'Gowns & Indo-Western' && (d.collection === 'Gowns & Indo-Western' || gType === 'anarkali' || gType === 'gown' || gType.includes('kurti') || title.includes('salwar') || title.includes('anarkali') || title.includes('kurti'))) ||
           (activeCategory === 'Kids Festive & Wedding' && isKids) ||
           (activeCategory === 'Groom' && d.gender === 'Groom' && !isKids) ||
           d.collection === activeCategory;

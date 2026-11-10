@@ -542,21 +542,182 @@ SHAADI_CATALOG: List[Dict[str, Any]] = [
     },
 ]
 
+DAILY_EXTENDED_CATALOG: List[Dict[str, Any]] = [
+    {
+        "id": "SV-125",
+        "title": "Lucknowi Pastel Peach Chikankari Office Kurti & Palazzo",
+        "designer": "Ada Hazratganj Lucknow Archive",
+        "collection": "Daily & Office Wear (Buy & Stitch)",
+        "garment_type": "Daily Kurti",
+        "gender": "Bride",
+        "occasion": "Daily & Office Wear",
+        "vton_category": "one-pieces",
+        "shopping_segment": "daily_wear",
+        "commerce_mode": "buy_and_rent",
+        "buy_price": 1499,
+        "stitching_price": 349,
+        "rent_price": 599,
+        "mrp": 2800,
+        "deposit": 0,
+        "fabric": "Pure Mulmul Cotton with Handwoven Palazzo",
+        "embroidery": "Authentic Lucknowi Shadow-Work Tepchi & Bakhiya Chikankari",
+        "includes": ["Straight Chikankari Kurti", "Cotton Palazzo Pant"],
+        "sizes": ["XS (32)", "S (34)", "M (36)", "L (38)", "XL (40)", "XXL (42)"],
+        "supported_vton_categories": ["one-pieces", "tops", "bottoms"],
+        "recommended_model_id": "f1",
+        "age_groups_supported": ["Young (22-32)", "50+ Active", "Seniors 65+"],
+        "rating": 4.9,
+        "reviews": 312,
+        "available": True,
+        "badge": "Daily Office Bestseller",
+        "image_url": "/static/catalog/SV-125.jpg",
+    },
+    {
+        "id": "SV-126",
+        "title": "Jaipur Indigo & Mulmul Handblock Daily Cotton Saree",
+        "designer": "Anokhi Bagru Handblock Looms",
+        "collection": "Daily & Office Wear (Buy & Stitch)",
+        "garment_type": "Saree",
+        "gender": "Bride",
+        "occasion": "Daily & Office Wear",
+        "vton_category": "one-pieces",
+        "shopping_segment": "daily_wear",
+        "commerce_mode": "buy_and_rent",
+        "buy_price": 1899,
+        "stitching_price": 249,
+        "rent_price": 699,
+        "mrp": 3400,
+        "deposit": 0,
+        "fabric": "100% Breathable Mulmul Cotton (All-Day Comfort)",
+        "embroidery": "Natural Indigo Dabu & Bagru Floral Block Print",
+        "includes": ["5.5m Mulmul Cotton Saree", "Indigo Cotton Blouse Piece", "Pre-Fall & Pico Done"],
+        "sizes": ["Free Size (S-XXL Blouse Included)"],
+        "supported_vton_categories": ["one-pieces"],
+        "recommended_model_id": "s1",
+        "age_groups_supported": ["Young (22-32)", "50+ Active", "Seniors 65+"],
+        "rating": 4.9,
+        "reviews": 248,
+        "available": True,
+        "badge": "Daily Cotton Saree",
+        "image_url": "/static/catalog/SV-126.jpg",
+    },
+    {
+        "id": "SV-127",
+        "title": "Sage-Olive Linen Casual Shirt & Beige Chino Set",
+        "designer": "Linen Club Everyday Studio",
+        "collection": "Daily & Office Wear (Buy & Stitch)",
+        "garment_type": "Shirt & Pant",
+        "gender": "Groom",
+        "occasion": "Daily & Office Wear",
+        "vton_category": "one-pieces",
+        "shopping_segment": "daily_wear",
+        "commerce_mode": "buy_and_rent",
+        "buy_price": 1999,
+        "stitching_price": 399,
+        "rent_price": 699,
+        "mrp": 3800,
+        "deposit": 0,
+        "fabric": "Pure Belgian Flax Linen Shirt & Stretch Cotton Twill Chinos",
+        "embroidery": "Breathable Enzyme-Washed Weave & Tailored Chino Fit",
+        "includes": ["Sage-Olive Linen Shirt", "Beige Tailored Chino Trouser"],
+        "sizes": ["S (38)", "M (40)", "L (42)", "XL (44)", "XXL (46)"],
+        "supported_vton_categories": ["one-pieces", "tops", "bottoms"],
+        "recommended_model_id": "s2",
+        "age_groups_supported": ["Young (22-32)", "50+ Active", "Seniors 65+"],
+        "rating": 4.9,
+        "reviews": 195,
+        "available": True,
+        "badge": "Daily Linen Combo",
+        "image_url": "/static/catalog/SV-127.jpg",
+    },
+    {
+        "id": "SV-128",
+        "title": "Unstitched Jaipur Mustard-Teal Cotton Kurti & Dupatta Thaan",
+        "designer": "Sanganeri Craft Cut-Piece Counter",
+        "collection": "Daily & Office Wear (Buy & Stitch)",
+        "garment_type": "Daily Kurti",
+        "gender": "Bride",
+        "occasion": "Daily & Office Wear",
+        "vton_category": "one-pieces",
+        "garment_photo_type": "folded-salwar",
+        "shopping_segment": "daily_wear",
+        "commerce_mode": "buy_and_rent",
+        "buy_price": 999,
+        "stitching_price": 450,
+        "rent_price": 499,
+        "mrp": 2200,
+        "deposit": 0,
+        "fabric": "2.5m Sanganeri Cambric Cotton Kurti + 2.25m Mulmul Dupatta + Teal Salwar",
+        "embroidery": "Hand-Embroidered Mirror Neckline Patch (Auto-Tailored Preview)",
+        "includes": ["2.5m Kurti Thaan Cut", "2.25m Printed Cotton Dupatta", "2.5m Teal Bottom Cloth"],
+        "sizes": ["Unstitched Thaan OR Stitched to Your Size (XS-XXL)"],
+        "supported_vton_categories": ["one-pieces", "tops"],
+        "recommended_model_id": "f1",
+        "age_groups_supported": ["Young (22-32)", "50+ Active", "Seniors 65+"],
+        "rating": 5.0,
+        "reviews": 176,
+        "available": True,
+        "badge": "Unstitched Daily Thaan",
+        "image_url": "/static/catalog/SV-128.jpg",
+    },
+]
+
+ALL_CATALOG_OUTFITS: List[Dict[str, Any]] = SHAADI_CATALOG + DAILY_EXTENDED_CATALOG
+
+_DEFAULT_MODEL_BY_GARMENT: Dict[str, str] = {
+    "Sherwani": "m2",
+    "Bandhgala": "m1",
+    "Kurta Set": "m2",
+    "Suit & Tuxedo": "m4",
+    "Shirt & Pant": "m1",
+    "Kids Kurta": "k2",
+    "Kids Lehenga": "k1",
+    "Saree": "f4",
+    "Lehenga": "f4",
+    "Anarkali": "f1",
+    "Daily Kurti": "f1",
+    "Gown": "f2",
+}
+
+_DAILY_ELIGIBLE_IDS = {"SV-115", "SV-116", "SV-117", "SV-118", "SV-119", "SV-120", "SV-125", "SV-126", "SV-127", "SV-128"}
+_MIX_MATCH_IDS = {"SV-115", "SV-116", "SV-118", "SV-119", "SV-120", "SV-125", "SV-127", "SV-128"}
 
 import hashlib
 from pathlib import Path
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
-for _item in SHAADI_CATALOG:
+for _item in ALL_CATALOG_OUTFITS:
     _rel = _item.get("image_url", "").split("?")[0].lstrip("/")
     _fp = _PROJECT_ROOT / _rel
     if _fp.exists():
         _h = hashlib.md5(_fp.read_bytes()).hexdigest()[:8]
         _item["image_url"] = f"/{_rel}?v={_h}"
+    _cid = _item["id"]
+    _gtype = _item.get("garment_type", "Lehenga")
+    _item.setdefault("recommended_model_id", _DEFAULT_MODEL_BY_GARMENT.get(_gtype, "f4"))
+    _item.setdefault("shopping_segment", "daily_wear" if _cid in _DAILY_ELIGIBLE_IDS else "wedding_couture")
+    _item.setdefault("commerce_mode", "buy_and_rent")
+    _item.setdefault(
+        "buy_price",
+        int(round(_item["rent_price"] * 1.45)) if _cid in _DAILY_ELIGIBLE_IDS else int(round(_item["mrp"] * 0.42)),
+    )
+    _item.setdefault("stitching_price", 399 if _cid in _DAILY_ELIGIBLE_IDS else 0)
+    _item.setdefault(
+        "supported_vton_categories",
+        ["one-pieces", "tops", "bottoms"] if _cid in _MIX_MATCH_IDS else ["one-pieces"],
+    )
+    _item.setdefault(
+        "available_swatch_colors",
+        ["original", "royal_navy", "emerald_olive", "mustard_haldi", "wine_maroon", "classic_charcoal"],
+    )
+    _item.setdefault(
+        "age_groups_supported",
+        ["Kids (5-12)"] if "Kids" in _gtype else ["Young (22-32)", "50+ Active", "Seniors 65+"],
+    )
 
 
 def get_outfit_by_id(design_id: str) -> Optional[Dict[str, Any]]:
-    for d in SHAADI_CATALOG:
+    for d in ALL_CATALOG_OUTFITS:
         if d["id"] == design_id:
             return d
     return None

@@ -35,7 +35,16 @@ except Exception:
     FashnVTONLocalAdapter = None
 from tryon.api.vton.fashn import FashnVTONAdapter
 
-from core.catalog import SHAADI_CATALOG, BODY_TWIN_MODELS, get_outfit_by_id, get_body_twin_by_id
+from core.catalog import (
+    SHAADI_CATALOG,
+    DAILY_EXTENDED_CATALOG,
+    ALL_CATALOG_OUTFITS,
+    BODY_TWIN_MODELS,
+    GENERATION_STUDIO_MODELS,
+    ALL_STUDIO_MODELS,
+    get_outfit_by_id,
+    get_body_twin_by_id,
+)
 from core.steps.step1_guardrail import (
     normalize_exif_orientation,
     validate_customer_photo,
@@ -1044,21 +1053,27 @@ async def validate_photo_endpoint(
 
 @app.get("/api/v1/body-twins")
 async def get_body_twins():
-    """Return all studio Body-Twin models (Slim S, Regular M, Curvy XL, Lean 38, Regular 40, Broad 44)."""
+    """Return all studio Body-Twin models plus 50+ Active & 65+ Senior Indian generation models."""
     return {
         "success": True,
         "total": len(BODY_TWIN_MODELS),
         "models": BODY_TWIN_MODELS,
+        "generation_models": GENERATION_STUDIO_MODELS,
+        "all_models": ALL_STUDIO_MODELS,
+        "all_total": len(ALL_STUDIO_MODELS),
     }
 
 
 @app.get("/api/v1/catalog")
 async def get_catalog():
-    """Return all available Shaadi rental designs with full metadata."""
+    """Return all available Shaadi & Daily Wear designs with full metadata."""
     return {
         "success": True,
         "total": len(SHAADI_CATALOG),
         "designs": SHAADI_CATALOG,
+        "daily_designs": DAILY_EXTENDED_CATALOG,
+        "all_designs": ALL_CATALOG_OUTFITS,
+        "all_total": len(ALL_CATALOG_OUTFITS),
     }
 
 
@@ -1278,8 +1293,10 @@ async def get_bootstrap():
     bookings = _load_json_file(BOOKINGS_FILE, DEFAULT_BOOKINGS)
     payload = {
         "success": True,
-        "designs": SHAADI_CATALOG,
-        "catalog_count": len(SHAADI_CATALOG),
+        "designs": ALL_CATALOG_OUTFITS,
+        "catalog_count": len(ALL_CATALOG_OUTFITS),
+        "models": ALL_STUDIO_MODELS,
+        "models_count": len(ALL_STUDIO_MODELS),
         "wishlist_count": len(wishlist),
         "saved_looks_count": len(saved_looks),
         "bookings_count": len(bookings),
@@ -1298,7 +1315,7 @@ async def get_state_summary():
     bookings = _load_json_file(BOOKINGS_FILE, DEFAULT_BOOKINGS)
     return {
         "success": True,
-        "catalog_count": len(SHAADI_CATALOG),
+        "catalog_count": len(ALL_CATALOG_OUTFITS),
         "wishlist_count": len(wishlist),
         "saved_looks_count": len(saved_looks),
         "bookings_count": len(bookings),
@@ -1310,7 +1327,7 @@ async def get_state_summary():
 async def get_wishlist():
     """Return all saved design IDs and full design objects."""
     wishlist_ids = _load_json_file(WISHLIST_FILE, DEFAULT_WISHLIST)
-    items = [d for d in SHAADI_CATALOG if d["id"] in wishlist_ids]
+    items = [d for d in ALL_CATALOG_OUTFITS if d["id"] in wishlist_ids]
     return {"success": True, "wishlist_ids": wishlist_ids, "designs": items}
 
 
