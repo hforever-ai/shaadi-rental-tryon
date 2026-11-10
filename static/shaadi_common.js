@@ -524,9 +524,24 @@ async function submitGlobalBooking(event, designId) {
       body: JSON.stringify(payload),
     });
     const data = await res.json();
+    if (!res.ok) {
+      msg.style.display = 'block';
+      msg.style.background = '#FEE2E2';
+      msg.style.borderColor = '#FCA5A5';
+      msg.style.color = '#7F1D1D';
+      msg.innerHTML = `<strong>📅 7-Day Rental Date-Collision Lock:</strong><br/>${escapeHtml(data.message || data.detail || 'Date unavailable due to ±3-day sanitization buffer.')}`;
+      return;
+    }
     if (data.success) {
       msg.style.display = 'block';
-      msg.innerHTML = `Booking <strong>${data.booking.booking_id}</strong> confirmed! View in <a href="/wardrobe" style="color:#14532D; font-weight:700; text-decoration:underline;">Saved &amp; Bookings</a>.`;
+      msg.style.background = '#DCFCE7';
+      msg.style.borderColor = '#86EFAC';
+      msg.style.color = '#14532D';
+      const hyg = data.booking.hygiene_passport || {};
+      const hygBadge = hyg.certificate_id
+        ? `<div style="margin-top:6px; font-size:0.8rem; color:#065F46;">🛡️ <strong>Hygiene Passport:</strong> ${escapeHtml(hyg.certificate_id)} · Seal <code>${escapeHtml(hyg.tamper_seal_code || '')}</code> (135°C Steam + 254nm UV-C)</div>`
+        : '';
+      msg.innerHTML = `Booking <strong>${data.booking.booking_id}</strong> confirmed! View in <a href="/wardrobe" style="color:#14532D; font-weight:700; text-decoration:underline;">Saved &amp; Bookings</a>.${hygBadge}`;
       showSVToast(`Booking ${data.booking.booking_id} confirmed!`);
       refreshGlobalStateSummary(true);
       if (typeof window.onBookingCreated === 'function') {

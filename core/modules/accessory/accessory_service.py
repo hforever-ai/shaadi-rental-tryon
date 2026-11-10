@@ -18,9 +18,12 @@ from core.modules.accessory.accessory_repository import AccessoryRepository
 from core.utils.core_utils import GLOBAL_TELEMETRY, StringUtils, TimeUtils
 
 _Z_ORDER_PRIORITY: dict[AccessoryCategory, int] = {
+    AccessoryCategory.WAIST_BELT: 8,
     AccessoryCategory.NECKLACE: 10,
     AccessoryCategory.JEWELLERY_SET: 20,
+    AccessoryCategory.HEADBAND: 25,
     AccessoryCategory.EARRINGS: 30,
+    AccessoryCategory.NOSE_RING: 35,
     AccessoryCategory.SAFA_TURBAN: 40,
     AccessoryCategory.EYEWEAR: 50,
     AccessoryCategory.POTLI_BAG: 60,

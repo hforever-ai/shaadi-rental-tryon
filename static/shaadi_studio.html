@@ -1152,6 +1152,21 @@
                   onclick="toggleEnsembleAccessory('acc_crimson_zardozi_potli', this)">
                   👛 Crimson Zardozi Potli Bag
                 </button>
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_bridal_kundan_nath"
+                  data-model-areas="Women,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_bridal_kundan_nath', this)">
+                  💍 Bridal Kundan Nath + Chain
+                </button>
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_royal_matha_patti"
+                  data-model-areas="Women,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_royal_matha_patti', this)">
+                  👑 Royal Jadau Matha Patti
+                </button>
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_zari_kamarbandh"
+                  data-model-areas="Women,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_zari_kamarbandh', this)">
+                  ✨ Temple Zari Kamarbandh
+                </button>
               </div>
 
               <!-- Custom Tray/Frame/Safa Scanner + Venue Lighting Controls -->
@@ -1195,6 +1210,33 @@
                   style="padding:6px 10px; font-size:0.74rem; font-weight:700; min-block-size:34px;"
                   onclick="resetEnsembleStack()">
                   ↺ Reset Layers
+                </button>
+              </div>
+
+              <!-- 5. India Wedding Lifecycle Bar: Jodi Couple Frame • Parivaar WhatsApp Poll • B2B 4-Drape Gaddi Sheet • 3x Zari Loupe -->
+              <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #D6C7B2; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                <span style="font-size:0.70rem; font-weight:800; color:#7F1D1D; text-transform:uppercase; margin-right:4px;">
+                  🇮🇳 Lifecycle Tools:
+                </span>
+                <button type="button" id="jodiFrameBtn" class="btn-secondary"
+                  style="padding:5px 10px; font-size:0.73rem; font-weight:800; background:#FDF2F8; border-color:#BE185D; color:#9D174D; min-block-size:32px;"
+                  onclick="runJodiCoupleFrameFromStudio()">
+                  💑 Jodi Couple Frame
+                </button>
+                <button type="button" id="parivaarPollBtn" class="btn-secondary"
+                  style="padding:5px 10px; font-size:0.73rem; font-weight:800; background:#ECFDF5; border-color:#059669; color:#065F46; min-block-size:32px;"
+                  onclick="runParivaarPollFromStudio()">
+                  📲 WhatsApp Family Poll Card
+                </button>
+                <button type="button" id="b2bGaddiSheetBtn" class="btn-secondary"
+                  style="padding:5px 10px; font-size:0.73rem; font-weight:800; background:#EFF6FF; border-color:#2563EB; color:#1E40AF; min-block-size:32px;"
+                  onclick="runB2BGaddiSheetFromStudio()">
+                  🏪 B2B 4-Drape Gaddi Sheet
+                </button>
+                <button type="button" id="zariLoupeToggleBtn" class="btn-secondary" aria-pressed="false"
+                  style="padding:5px 10px; font-size:0.73rem; font-weight:800; background:#FFFBEB; border-color:#D97706; color:#92400E; min-block-size:32px;"
+                  onclick="toggleZariMagnifierLoupe(this)">
+                  🔍 3× Zari/Gem Loupe
                 </button>
               </div>
             </div>
@@ -2082,7 +2124,23 @@
     }
 
     async function saveCurrentLookToWardrobe() {
-      if (!lastGeneratedResult) return;
+      const resImg = document.getElementById('resultImage');
+      const liveSrc = (resImg && resImg.getAttribute('src')) ? resImg.getAttribute('src') : '';
+      const activeDesign = (window.SVState.catalog || []).find((d) => d.id === selectedDesignId);
+      const payload = lastGeneratedResult ? { ...lastGeneratedResult } : {
+        design_id: activeDesign ? activeDesign.id : 'SV-102',
+        design_title: activeDesign ? activeDesign.title : 'Complete Shaadi Ensemble',
+        designer: activeDesign ? activeDesign.designer : 'ShaadiVastra Bespoke',
+        rent_price: activeDesign ? activeDesign.rent_price : 4200,
+        mrp: activeDesign ? activeDesign.mrp : 65000,
+        provider: 'ShaadiVastra Deep 3D-BRDF Ensemble',
+        framing: 'FULL_BODY',
+        model_image: activePresetModelUrl,
+        garment_image: activeDesign ? activeDesign.image_url : '',
+      };
+      if (liveSrc) {
+        payload.result_image = liveSrc;
+      }
       const btn = document.getElementById('saveLookBtn');
       btn.disabled = true;
       btn.textContent = 'Saving...';
@@ -2090,7 +2148,7 @@
         const res = await fetch('/api/v1/saved-looks', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(lastGeneratedResult),
+          body: JSON.stringify(payload),
         });
         const data = await res.json();
         if (data.success) {
@@ -2194,7 +2252,7 @@
       const area = resolveCurrentModelArea();
       const recommendedIds = area === 'Men'
         ? ['acc_jodhpuri_bandhani_safa', 'acc_groom_kanthla_mala', 'acc_haldi_gold_aviator']
-        : ['acc_kundan_bridal_set', 'acc_bridal_rosegold_cateye', 'acc_crimson_zardozi_potli'];
+        : ['acc_kundan_bridal_set', 'acc_bridal_kundan_nath', 'acc_royal_matha_patti', 'acc_zari_kamarbandh', 'acc_crimson_zardozi_potli'];
       recommendedIds.forEach((id) => activeEnsemblePresetIds.add(id));
       document.querySelectorAll('.ensemble-acc-btn').forEach((btn) => {
         const id = btn.getAttribute('data-acc-id');
@@ -2207,6 +2265,126 @@
         lightSel.value = area === 'Men' ? 'haldi_sunlight' : 'mandap_firelight';
       }
       applyEnsembleStackToCurrentLook();
+    }
+
+    async function runJodiCoupleFrameFromStudio() {
+      const statusEl = document.getElementById('ensembleStatusLive');
+      const resImg = document.getElementById('resultImage');
+      const currentSrc = (resImg && resImg.style.display !== 'none' && resImg.getAttribute('src'))
+        ? resImg.getAttribute('src')
+        : activePresetModelUrl;
+      const area = resolveCurrentModelArea();
+      const brideUrl = area === 'Men' ? '/static/models/model_female_4.jpg' : currentSrc;
+      const groomUrl = area === 'Men' ? currentSrc : '/static/models/model_male_1.jpg';
+      if (statusEl) statusEl.textContent = 'Composing Royal Mandap Jodi Couple Frame...';
+      try {
+        const resp = await fetch('/api/v1/lifecycle/jodi-frame', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bride_image_url: brideUrl,
+            groom_image_url: groomUrl,
+            couple_title: 'Shubh Vivah Royal Jodi Co-Try-On',
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.message || 'Jodi frame failed');
+        document.getElementById('afterEmptyMsg').style.display = 'none';
+        resImg.src = data.output_url;
+        resImg.style.display = 'block';
+        document.getElementById('saveLookBtn').style.display = 'inline-flex';
+        document.getElementById('downloadResultBtn').href = data.output_url;
+        document.getElementById('downloadResultBtn').style.display = 'inline-flex';
+        if (statusEl) {
+          statusEl.textContent = `✓ Jodi Harmony: ${data.harmony_score_pct}% (${data.harmony_note}) • Save ₹${data.bundle_savings_inr.toLocaleString('en-IN')}`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function runParivaarPollFromStudio() {
+      const statusEl = document.getElementById('ensembleStatusLive');
+      const resImg = document.getElementById('resultImage');
+      const currentSrc = (resImg && resImg.style.display !== 'none' && resImg.getAttribute('src'))
+        ? resImg.getAttribute('src')
+        : activePresetModelUrl;
+      const lookAUrl = pinnedLookA ? pinnedLookA.url : activePresetModelUrl;
+      const activeDesign = (window.SVState.catalog || []).find((d) => d.id === selectedDesignId);
+      if (statusEl) statusEl.textContent = 'Building Parivaar WhatsApp Poll Card + 4× Zari Loupe...';
+      try {
+        const resp = await fetch('/api/v1/lifecycle/parivaar-poll-card', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            look_a_image_url: lookAUrl,
+            look_b_image_url: currentSrc,
+            title_a: pinnedLookA ? pinnedLookA.title : 'Look A: Classic Ensemble',
+            title_b: activeDesign ? activeDesign.title : 'Look B: Solah-Shringar Couture',
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.message || 'Parivaar poll failed');
+        document.getElementById('afterEmptyMsg').style.display = 'none';
+        resImg.src = data.output_url;
+        resImg.style.display = 'block';
+        document.getElementById('saveLookBtn').style.display = 'inline-flex';
+        document.getElementById('downloadResultBtn').href = data.output_url;
+        document.getElementById('downloadResultBtn').style.display = 'inline-flex';
+        if (statusEl) {
+          statusEl.innerHTML = `✓ Poll Card Ready (4× Loupe) • <a href="${data.whatsapp_share_url}" target="_blank" rel="noopener" style="color:#065F46;text-decoration:underline;">Share on WhatsApp &rarr;</a>`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function runB2BGaddiSheetFromStudio() {
+      const statusEl = document.getElementById('ensembleStatusLive');
+      const resImg = document.getElementById('resultImage');
+      if (statusEl) statusEl.textContent = 'Unfolding Counter Saree into 4 Regional Drapes (Nivi, Gujarati, Bengali, Nauvari)...';
+      try {
+        const resp = await fetch('/api/v1/lifecycle/b2b-gaddi-sheet', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            packet_image_url: '/static/catalog/folded_saree_packet_real.jpg',
+            sku_code: 'SV-GADDI-117',
+            title: 'Surat / Banaras Zari Counter Saree',
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.message || 'B2B Gaddi sheet failed');
+        document.getElementById('afterEmptyMsg').style.display = 'none';
+        resImg.src = data.output_url;
+        resImg.style.display = 'block';
+        document.getElementById('saveLookBtn').style.display = 'inline-flex';
+        document.getElementById('downloadResultBtn').href = data.output_url;
+        document.getElementById('downloadResultBtn').style.display = 'inline-flex';
+        if (statusEl) {
+          statusEl.textContent = `✓ B2B 4-Drape Sheet Ready (${data.drapes_rendered.join(', ')}) • 100% True Fabric Swatch`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    let zariLoupeActive = false;
+    function toggleZariMagnifierLoupe(btnEl) {
+      zariLoupeActive = !zariLoupeActive;
+      btnEl.classList.toggle('active', zariLoupeActive);
+      btnEl.setAttribute('aria-pressed', zariLoupeActive ? 'true' : 'false');
+      const resImg = document.getElementById('resultImage');
+      if (!resImg) return;
+      resImg.style.transition = 'transform 0.25s ease';
+      resImg.style.transformOrigin = '50% 26%';
+      resImg.style.transform = zariLoupeActive ? 'scale(2.35)' : 'scale(1)';
+      const statusEl = document.getElementById('ensembleStatusLive');
+      if (statusEl) {
+        statusEl.textContent = zariLoupeActive
+          ? '🔍 3× Zari & Gemstone Loupe Active (Inspecting Neckline, Nath & Zari Weave)'
+          : 'IPD 63mm Scale Locked • Zero Stone/Rim Hallucination';
+      }
     }
 
     function toggleEnsembleAccessory(presetId, btnEl) {

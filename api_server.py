@@ -56,9 +56,11 @@ from core.modules.accessory import (
     VenueLightingMode,
     accessory_router,
 )
-from core.utils.core_utils import TimeUtils
+from core.modules.lifecycle import LifecycleDomainService, lifecycle_router
+from core.utils.core_utils import AppBaseError, TimeUtils
 
 _ACCESSORY_SERVICE = AccessoryDomainService()
+_LIFECYCLE_SERVICE = LifecycleDomainService()
 
 import asyncio
 import hashlib
@@ -293,6 +295,7 @@ app = FastAPI(
 )
 app.include_router(tryon_enterprise_router)
 app.include_router(accessory_router)
+app.include_router(lifecycle_router)
 
 # CORS middleware to allow requests from Next.js frontend
 app.add_middleware(
@@ -1345,26 +1348,41 @@ async def get_bookings():
 
 @app.post("/api/v1/bookings")
 async def create_booking(payload: dict = Body(...)):
-    """Create a persistent 3-day wedding rental booking with custom measurements."""
+    """Create a persistent 3-day wedding rental booking with 7-day collision lock & Hygiene Passport."""
     bookings = _load_json_file(BOOKINGS_FILE, DEFAULT_BOOKINGS)
     design_id = payload.get("design_id", "SV-101")
     design = next((d for d in SHAADI_CATALOG if d["id"] == design_id), SHAADI_CATALOG[0])
+    chosen_size = payload.get("size") or design["sizes"][0]
+    event_date = payload.get("event_date") or "Upcoming Wedding Date"
+    booking_id = f"BK-{9042 + len(bookings)}"
+    try:
+        hygiene_passport = _LIFECYCLE_SERVICE.verify_and_issue_hygiene_passport(
+            booking_id=booking_id,
+            design_id=design["id"],
+            size=chosen_size,
+            event_date=event_date,
+            existing_bookings=bookings,
+        )
+    except AppBaseError as exc:
+        return JSONResponse(status_code=exc.http_status, content=exc.to_dict())
+
     new_booking = {
-        "booking_id": f"BK-{9042 + len(bookings)}",
+        "booking_id": booking_id,
         "design_id": design["id"],
         "design_title": design["title"],
         "designer": design["designer"],
         "image_url": design["image_url"],
         "customer_name": payload.get("customer_name") or "Wedding Guest / VIP",
         "phone": payload.get("phone") or "+91 98000 00000",
-        "size": payload.get("size") or design["sizes"][0],
+        "size": chosen_size,
         "measurements": payload.get("measurements") or "Standard Custom Alteration on Delivery",
-        "event_date": payload.get("event_date") or "Upcoming Wedding Date",
-        "return_date": payload.get("return_date") or "3-Day Rental Window",
+        "event_date": event_date,
+        "return_date": payload.get("return_date") or "3-Day Rental Window (±3 Day Dry-Clean Lock)",
         "rent_price": design["rent_price"],
         "deposit": design["deposit"],
-        "status": "Confirmed • Alteration & Steam Sanitization Queued",
-        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "status": "Confirmed • Alteration & 6-Stage UV-C/Ozone Sanitization Queued",
+        "hygiene_passport": hygiene_passport.model_dump(mode="json"),
+        "created_at": TimeUtils.utc_now().strftime("%Y-%m-%d %H:%M"),
     }
     bookings.insert(0, new_booking)
     _save_json_file(BOOKINGS_FILE, bookings)

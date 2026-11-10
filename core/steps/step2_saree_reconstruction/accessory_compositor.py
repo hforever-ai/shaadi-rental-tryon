@@ -24,6 +24,9 @@ from core.steps.step2_saree_reconstruction.deep_brdf_renderer import (
     _stamp_3d_gem_or_pearl,
     render_deep_brdf_eyewear_rgba,
     render_deep_brdf_jhumka_rgba,
+    render_deep_brdf_kamarbandh_rgba,
+    render_deep_brdf_matha_patti_rgba,
+    render_deep_brdf_nath_rgba,
     render_deep_brdf_necklace_rgba,
     render_deep_brdf_safa_rgba,
     render_deep_brdf_tikka_rgba,
@@ -431,6 +434,80 @@ def composite_potli_on_model(
 
     canvas = _paste_rgba_with_shadow(
         canvas, potli_rgba, (wx - pw // 2, wy), shadow_offset=(-3, 4), shadow_strength=0.30
+    )
+    return Image.fromarray(np.clip(canvas, 0, 255).astype(np.uint8))
+
+
+def composite_nath_on_model(
+    base_img: Image.Image,
+    landmarks: AnatomicalLandmarksDto,
+    *,
+    preset: AccessoryPresetDto | None = None,
+) -> Image.Image:
+    """Place a Deep 3D-BRDF Bridal Kundan Nath hoop at the left nostril with catenary Sahara chain to left ear."""
+    std_base = base_img.convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
+    canvas = np.asarray(std_base, dtype=np.float32).copy()
+    x0 = max(4, landmarks.left_ear[0] - 6)
+    y0 = max(4, landmarks.eye_y + 2)
+    pw = max(32, landmarks.cx - x0 + 14)
+    ph = max(28, landmarks.left_ear[1] - y0 + 22)
+    gold = preset.primary_rgb if preset else (238, 192, 64)
+    gem = preset.accent_rgb if preset else (196, 18, 48)
+    pearl = preset.pearl_rgb if preset else (252, 246, 232)
+    hoop_cx = float(landmarks.cx - int(landmarks.ipd_px * 0.18) - x0)
+    hoop_cy = float(landmarks.eye_y + int(landmarks.ipd_px * 0.44) - y0)
+    hoop_r = max(5.5, float(landmarks.ipd_px * 0.22))
+    ear_target = (float(landmarks.left_ear[0] - x0 + 2), float(landmarks.left_ear[1] - y0))
+    nath_rgba = render_deep_brdf_nath_rgba(
+        pw, ph, hoop_cx=hoop_cx, hoop_cy=hoop_cy, hoop_r=hoop_r,
+        ear_target=ear_target, gold_rgb=gold, gem_rgb=gem, pearl_rgb=pearl,
+    )
+    canvas = _paste_rgba_with_shadow(
+        canvas, nath_rgba, (x0, y0), shadow_offset=(0, 2), shadow_strength=0.22
+    )
+    return Image.fromarray(np.clip(canvas, 0, 255).astype(np.uint8))
+
+
+def composite_matha_patti_on_model(
+    base_img: Image.Image,
+    landmarks: AnatomicalLandmarksDto,
+    *,
+    preset: AccessoryPresetDto | None = None,
+) -> Image.Image:
+    """Span a Deep 3D-BRDF Royal Jadau Matha Patti double-arch across the forehead hairline & Maang Tikka."""
+    std_base = base_img.convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
+    canvas = np.asarray(std_base, dtype=np.float32).copy()
+    mw = max(58, landmarks.right_ear[0] - landmarks.left_ear[0] - 4)
+    mh = max(24, int(mw * 0.36))
+    gold = preset.primary_rgb if preset else (240, 196, 68)
+    gem = preset.accent_rgb if preset else (16, 134, 78)
+    pearl = preset.pearl_rgb if preset else (254, 248, 235)
+    patti_rgba = render_deep_brdf_matha_patti_rgba(mw, mh, gold_rgb=gold, gem_rgb=gem, pearl_rgb=pearl)
+    canvas = _paste_rgba_with_shadow(
+        canvas, patti_rgba, (landmarks.cx - mw // 2, landmarks.tikka_anchor[1] - 8),
+        shadow_offset=(0, 2), shadow_strength=0.24,
+    )
+    return Image.fromarray(np.clip(canvas, 0, 255).astype(np.uint8))
+
+
+def composite_kamarbandh_on_model(
+    base_img: Image.Image,
+    landmarks: AnatomicalLandmarksDto,
+    *,
+    preset: AccessoryPresetDto | None = None,
+) -> Image.Image:
+    """Drape a Deep 3D-BRDF Temple Zari Kamarbandh waist belt across the saree/lehenga midriff."""
+    std_base = base_img.convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
+    canvas = np.asarray(std_base, dtype=np.float32).copy()
+    kw = max(126, int(landmarks.neck_width_px * 1.88))
+    kh = 34
+    gold = preset.primary_rgb if preset else (236, 188, 56)
+    gem = preset.accent_rgb if preset else (188, 20, 44)
+    pearl = preset.pearl_rgb if preset else (250, 244, 226)
+    waist_y = min(canvas.shape[0] - kh - 20, landmarks.neck_y + int(landmarks.neck_width_px * 2.12))
+    kb_rgba = render_deep_brdf_kamarbandh_rgba(kw, kh, gold_rgb=gold, gem_rgb=gem, pearl_rgb=pearl)
+    canvas = _paste_rgba_with_shadow(
+        canvas, kb_rgba, (landmarks.cx - kw // 2, waist_y), shadow_offset=(0, 3), shadow_strength=0.28
     )
     return Image.fromarray(np.clip(canvas, 0, 255).astype(np.uint8))
 

@@ -376,3 +376,153 @@ def render_deep_brdf_safa_rgba(
         rgb, alpha, kx, ky, radius=4.2, base_color=primary_rgb, rim_gold=accent_rgb, shininess=38.0
     )
     return np.dstack([rgb, alpha])
+
+
+def render_deep_brdf_nath_rgba(
+    w: int,
+    h: int,
+    *,
+    gold_rgb: tuple[int, int, int],
+    gem_rgb: tuple[int, int, int],
+    pearl_rgb: tuple[int, int, int],
+    hoop_cx: float,
+    hoop_cy: float,
+    hoop_r: float,
+    ear_target: tuple[float, float],
+) -> np.ndarray:
+    """Synthesize a 3D 22K Gold & Ruby Bridal Nath nose hoop + catenary pearl Sahara chain to left ear."""
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    alpha = np.zeros((h, w), dtype=np.float32)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+
+    # 1. 3D Cylindrical Gold Nose Hoop SDF
+    d_hoop = np.abs(np.hypot(xx - hoop_cx, yy - hoop_cy) - hoop_r)
+    wire_r = 1.25
+    cov = np.clip(wire_r - d_hoop + 0.45, 0.0, 1.0)
+    nz = np.sqrt(np.maximum(0.0, 1.0 - np.square(np.clip(d_hoop / wire_r, 0.0, 1.0))))
+    spec = np.power(nz, 18.0) * 75.0
+    g_col = np.array(gold_rgb, dtype=np.float32).reshape((1, 1, 3)) * (0.68 + 0.36 * nz)[:, :, None] + spec[:, :, None]
+    w_m = cov[:, :, None]
+    rgb = rgb * (1.0 - w_m) + np.clip(g_col, 0.0, 255.0) * w_m
+    alpha = np.maximum(alpha, cov * 250.0)
+
+    # 2. Faceted Ruby & Pearl Cluster on Lower-Outer Rim of the Nath Hoop
+    for deg_idx, deg in enumerate((115.0, 145.0, 175.0)):
+        rad = math.radians(deg)
+        bx = hoop_cx + (hoop_r + 1.2) * math.cos(rad)
+        by = hoop_cy + (hoop_r + 1.2) * math.sin(rad)
+        _stamp_3d_gem_or_pearl(
+            rgb, alpha, bx, by, radius=1.9 if deg_idx == 1 else 1.5,
+            base_color=gem_rgb if deg_idx == 1 else pearl_rgb,
+            rim_gold=gold_rgb, shininess=32.0,
+        )
+
+    # 3. Catenary Pearl Sahara Chain Sweeping from Outer Hoop to Left Ear
+    x0, y0 = hoop_cx - hoop_r, hoop_cy + 1.0
+    x1, y1 = ear_target
+    for s in range(9):
+        t = s / 8.0
+        cx_p = x0 + (x1 - x0) * t
+        cy_p = y0 + (y1 - y0) * t + 5.2 * 4.0 * t * (1.0 - t)
+        _stamp_3d_gem_or_pearl(
+            rgb, alpha, cx_p, cy_p, radius=1.35,
+            base_color=pearl_rgb if s % 2 == 0 else gold_rgb,
+            shininess=22.0, opacity_scale=0.90,
+        )
+    return np.dstack([rgb, alpha])
+
+
+def render_deep_brdf_matha_patti_rgba(
+    mw: int,
+    mh: int,
+    *,
+    gold_rgb: tuple[int, int, int],
+    gem_rgb: tuple[int, int, int],
+    pearl_rgb: tuple[int, int, int],
+) -> np.ndarray:
+    """Synthesize a 3D Twin-Arch Jadau Kundan & Pearl Matha Patti hairline headband."""
+    rgb = np.zeros((mh, mw, 3), dtype=np.float32)
+    alpha = np.zeros((mh, mw), dtype=np.float32)
+    cx = mw / 2.0
+    top_y = 5.0
+    side_y = mh - 6.0
+
+    # Left & Right hairline wings meeting at the central Maang Tikka medallion
+    for wing_sign in (-1.0, 1.0):
+        for i in range(8):
+            t = i / 7.0
+            wx = cx + wing_sign * (mw * 0.45) * t
+            wy = top_y + (side_y - top_y) * (t ** 1.35)
+            taper = float(np.clip(1.0 - 0.35 * (t ** 2), 0.55, 1.0))
+            _stamp_3d_gem_or_pearl(
+                rgb, alpha, wx, wy, radius=2.1 * taper,
+                base_color=gem_rgb if i % 2 == 1 else pearl_rgb,
+                rim_gold=gold_rgb, shininess=30.0, opacity_scale=taper,
+            )
+            if i in (2, 4, 6):
+                _stamp_3d_gem_or_pearl(
+                    rgb, alpha, wx, wy + 3.2, radius=1.35 * taper,
+                    base_color=pearl_rgb, shininess=20.0, opacity_scale=taper * 0.9,
+                )
+
+    # Central Borla / Tikka Forehead Drop
+    _stamp_3d_gem_or_pearl(
+        rgb, alpha, cx, top_y + 7.5, radius=3.8,
+        base_color=gem_rgb, rim_gold=gold_rgb, shininess=38.0,
+    )
+    return np.dstack([rgb, alpha])
+
+
+def render_deep_brdf_kamarbandh_rgba(
+    kw: int,
+    kh: int,
+    *,
+    gold_rgb: tuple[int, int, int],
+    gem_rgb: tuple[int, int, int],
+    pearl_rgb: tuple[int, int, int],
+) -> np.ndarray:
+    """Synthesize a 3D cylindrical Temple Gold & Emerald Kamarbandh waist belt with pearl festoons."""
+    rgb = np.zeros((kh, kw, 3), dtype=np.float32)
+    alpha = np.zeros((kh, kw), dtype=np.float32)
+    yy, xx = np.mgrid[0:kh, 0:kw].astype(np.float32)
+    cx = kw / 2.0
+    nx = (xx - cx) / max(1.0, kw * 0.46)
+    curve_y = 6.0 + 7.5 * (1.0 - nx * nx)
+
+    # 1. Continuous 3D Cylindrical Gold Waist Band
+    d_band = np.abs(yy - curve_y)
+    in_span = np.abs(nx) <= 0.96
+    cov = np.clip(2.8 - d_band + 0.5, 0.0, 1.0) * in_span.astype(np.float32)
+    cyl_foreshorten = np.sqrt(np.maximum(0.20, 1.0 - 0.60 * nx * nx))
+    cov *= np.clip(cyl_foreshorten, 0.45, 1.0)
+    nz_b = np.sqrt(np.maximum(0.0, 1.0 - np.square(np.clip(d_band / 2.8, 0.0, 1.0))))
+    shade = (0.66 + 0.40 * nz_b) * cyl_foreshorten
+    g_arr = np.array(gold_rgb, dtype=np.float32).reshape((1, 1, 3)) * shade[:, :, None]
+    w_m = cov[:, :, None]
+    rgb = rgb * (1.0 - w_m) + np.clip(g_arr, 0.0, 255.0) * w_m
+    alpha = np.maximum(alpha, cov * 246.0)
+
+    # 2. Faceted Gemstones Along the Waist Band + Left/Right Hip Pearl Festoon Swags
+    for i in range(19):
+        u = -0.90 + (1.80 * i) / 18.0
+        bx = cx + u * (kw * 0.46)
+        by = 6.0 + 7.5 * (1.0 - u * u)
+        edge_op = float(np.clip(math.sqrt(max(0.2, 1.0 - 0.65 * u * u)), 0.45, 1.0))
+        _stamp_3d_gem_or_pearl(
+            rgb, alpha, bx, by, radius=2.3 if i == 9 else 1.75,
+            base_color=gem_rgb if i % 2 == 1 else pearl_rgb,
+            rim_gold=gold_rgb, shininess=32.0, opacity_scale=edge_op,
+        )
+    # Draped hip pearl chains on left and right sides
+    for hip_sign in (-1.0, 1.0):
+        for s in range(7):
+            t = s / 6.0
+            u = hip_sign * (0.12 + 0.62 * t)
+            hx = cx + u * (kw * 0.46)
+            hy = 6.0 + 7.5 * (1.0 - u * u) + 8.5 * 4.0 * t * (1.0 - t)
+            _stamp_3d_gem_or_pearl(
+                rgb, alpha, hx, hy, radius=1.35,
+                base_color=pearl_rgb, shininess=20.0, opacity_scale=0.88,
+            )
+    return np.dstack([rgb, alpha])
+

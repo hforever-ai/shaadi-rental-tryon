@@ -19,6 +19,9 @@ from core.steps.step2_saree_reconstruction.accessory_compositor import (
     apply_venue_relighting,
     composite_eyewear_on_model,
     composite_jewellery_on_model,
+    composite_kamarbandh_on_model,
+    composite_matha_patti_on_model,
+    composite_nath_on_model,
     composite_potli_on_model,
     detect_anatomical_landmarks_from_image,
     unfold_flat_cloth_to_royal_safa,
@@ -132,12 +135,14 @@ class AccessoryPipelineAdapter:
         landmarks: AnatomicalLandmarksDto,
         preset: AccessoryPresetDto,
     ) -> Image.Image:
-        if preset.category in (
-            AccessoryCategory.JEWELLERY_SET,
-            AccessoryCategory.NECKLACE,
-            AccessoryCategory.EARRINGS,
-        ):
+        if preset.category in (AccessoryCategory.JEWELLERY_SET, AccessoryCategory.NECKLACE, AccessoryCategory.EARRINGS):
             return composite_jewellery_on_model(img, landmarks, preset=preset, category=preset.category)
+        if preset.category == AccessoryCategory.NOSE_RING:
+            return composite_nath_on_model(img, landmarks, preset=preset)
+        if preset.category == AccessoryCategory.HEADBAND:
+            return composite_matha_patti_on_model(img, landmarks, preset=preset)
+        if preset.category == AccessoryCategory.WAIST_BELT:
+            return composite_kamarbandh_on_model(img, landmarks, preset=preset)
         if preset.category == AccessoryCategory.EYEWEAR:
             return composite_eyewear_on_model(img, landmarks, preset=preset)
         if preset.category == AccessoryCategory.SAFA_TURBAN:

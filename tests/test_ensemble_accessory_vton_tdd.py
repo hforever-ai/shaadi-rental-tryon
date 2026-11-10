@@ -319,7 +319,7 @@ def test_unified_bootstrap_and_in_memory_step5_ensemble_pipeline() -> None:
 
     # Then
     assert "accessories_catalog" in boot_data
-    assert len(boot_data["accessories_catalog"]["presets"]) == 9
+    assert len(boot_data["accessories_catalog"]["presets"]) == 12
     assert ens_img.size == (768, 1024)
     assert len(labels) == 4
 

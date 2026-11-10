@@ -11,11 +11,14 @@ from core.utils.core_utils import BaseDto, StringUtils
 
 
 class AccessoryCategory(StrEnum):
-    """Canonical accessory categories for Jewellery, Eyewear, Groom Safa & Bridal Potli."""
+    """Canonical accessory categories for Jewellery, Nath, Matha Patti, Kamarbandh, Eyewear, Safa & Potli."""
 
     JEWELLERY_SET = "jewellery_set"
     NECKLACE = "necklace"
     EARRINGS = "earrings"
+    NOSE_RING = "nose_ring"
+    HEADBAND = "headband"
+    WAIST_BELT = "waist_belt"
     EYEWEAR = "eyewear"
     SAFA_TURBAN = "safa_turban"
     POTLI_BAG = "potli_bag"

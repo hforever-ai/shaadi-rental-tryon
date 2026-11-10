@@ -222,6 +222,9 @@
               <button type="button" class="btn-primary" style="flex:1;" onclick="openGlobalInspectModal('${l.design_id}')">
                 Rent Dress (₹${(l.rent_price || 3999).toLocaleString('en-IN')})
               </button>
+              <button type="button" class="btn-secondary" style="background:#ECFDF5; border-color:#059669; color:#065F46;" onclick="shareSavedLookOnWhatsAppPoll('${l.id}')">
+                📲 WhatsApp Poll
+              </button>
               <a href="${l.result_image}" download="${l.id}.png" class="btn-secondary">Download</a>
               <button type="button" class="btn-secondary" style="color:#991B1B;" onclick="deleteSavedLook('${l.id}')">Remove</button>
             </div>
@@ -261,6 +264,7 @@
               <p style="font-size:0.86rem; color:var(--text-muted); margin-top:4px;">
                 Client: <strong>${b.customer_name}</strong> (${b.phone})
               </p>
+              ${b.hygiene_passport ? `<div style="margin-top:6px; font-size:0.78rem; color:#065F46; font-weight:700;">🛡️ Hygiene Passport: ${b.hygiene_passport.certificate_id} · Seal ${b.hygiene_passport.tamper_seal_code} (135°C Steam + UV-C)</div>` : ''}
             </div>
             <div style="font-size:0.9rem; color:var(--text-secondary);">
               <div><strong>Delivery:</strong> ${b.event_date}</div>
@@ -282,6 +286,38 @@
       await fetch(`/api/v1/saved-looks/${lookId}`, { method: 'DELETE' });
       showSVToast(`Removed ${lookId}`);
       loadWardrobePage();
+    }
+
+    async function shareSavedLookOnWhatsAppPoll(lookId) {
+      try {
+        const res = await fetch('/api/v1/saved-looks');
+        const data = await res.json();
+        const looks = data.looks || [];
+        const chosen = looks.find((x) => x.id === lookId) || looks[0];
+        if (!chosen) return;
+        const other = looks.find((x) => x.id !== chosen.id) || chosen;
+        const pollRes = await fetch('/api/v1/lifecycle/parivaar-poll-card', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            look_a_image_url: chosen.model_image || '/static/models/model_female_4.jpg',
+            look_b_image_url: chosen.result_image || '/static/models/model_female_4.jpg',
+            title_a: `Look A: ${other.design_title || 'Original'}`,
+            title_b: `Look B: ${chosen.design_title || 'Fitted Ensemble'}`,
+            rent_inr_a: other.rent_price || 3600,
+            mrp_inr_a: other.mrp || 45000,
+            rent_inr_b: chosen.rent_price || 4200,
+            mrp_inr_b: chosen.mrp || 65000,
+          }),
+        });
+        const pollData = await pollRes.json();
+        if (pollRes.ok && pollData.whatsapp_share_url) {
+          showSVToast('Parivaar Poll Card with 4× Zari Loupe Ready!');
+          window.open(pollData.whatsapp_share_url, '_blank', 'noopener');
+        }
+      } catch (err) {
+        alert('Could not create WhatsApp Poll Card: ' + err.message);
+      }
     }
 
     window.onWishlistUpdated = loadWardrobePage;

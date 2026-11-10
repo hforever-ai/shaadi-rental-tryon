@@ -322,6 +322,42 @@
       "pearl_rgb": [250, 244, 228],
       "rent_inr": 699,
       "mrp_inr": 11000
+    },
+    {
+      "id": "acc_bridal_kundan_nath",
+      "title": "Royal 22K Kundan & Burmese Ruby Bridal Nath with Pearl Sahara Chain",
+      "short_label": "Bridal Kundan Nath + Chain",
+      "category": "nose_ring",
+      "model_areas": ["Women", "Kids"],
+      "primary_rgb": [236, 192, 64],
+      "accent_rgb": [184, 20, 52],
+      "pearl_rgb": [252, 246, 232],
+      "rent_inr": 599,
+      "mrp_inr": 14000
+    },
+    {
+      "id": "acc_royal_matha_patti",
+      "title": "Jaipur Jadau Kundan & Pearl Twin-Arch Bridal Matha Patti Headband",
+      "short_label": "Royal Jadau Matha Patti",
+      "category": "headband",
+      "model_areas": ["Women", "Kids"],
+      "primary_rgb": [234, 188, 62],
+      "accent_rgb": [16, 134, 78],
+      "pearl_rgb": [252, 246, 232],
+      "rent_inr": 799,
+      "mrp_inr": 18500
+    },
+    {
+      "id": "acc_zari_kamarbandh",
+      "title": "South Temple 22K Gold & Emerald Zari Kamarbandh Waist Belt",
+      "short_label": "Temple Gold Kamarbandh",
+      "category": "waist_belt",
+      "model_areas": ["Women", "Kids"],
+      "primary_rgb": [234, 188, 60],
+      "accent_rgb": [16, 134, 78],
+      "pearl_rgb": [250, 244, 228],
+      "rent_inr": 899,
+      "mrp_inr": 21000
     }
   ]
 }
