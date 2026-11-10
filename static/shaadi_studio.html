@@ -119,12 +119,22 @@
       border-radius: var(--radius-card);
       padding: 24px;
       box-shadow: var(--shadow-subtle);
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    @media (max-width: 640px) {
+      .studio-panel {
+        padding: 14px;
+      }
     }
 
     .step-heading {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       margin-bottom: 12px;
       gap: 8px;
     }
