@@ -71,6 +71,33 @@ class AccessoryPipelineAdapter:
     ) -> AnatomicalLandmarksDto:
         return detect_anatomical_landmarks_from_image(base_img, model_id=model_id)
 
+    def render_ensemble_image(
+        self,
+        base_img: Image.Image,
+        landmarks: AnatomicalLandmarksDto,
+        *,
+        presets: Sequence[AccessoryPresetDto],
+        custom_img: Image.Image | None = None,
+        custom_category: AccessoryCategory = AccessoryCategory.JEWELLERY_SET,
+        lighting_profile: VenueLightingProfileDto,
+    ) -> tuple[Image.Image, tuple[str, ...]]:
+        """Composite all requested presets + optional custom scan + venue lighting in memory."""
+        current = base_img.convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
+        applied_labels: list[str] = []
+
+        for preset in presets:
+            current = self._apply_single_preset(current, landmarks, preset)
+            applied_labels.append(preset.short_label)
+
+        if custom_img is not None:
+            current = self._apply_custom_scan(current, landmarks, custom_img, custom_category)
+            applied_labels.append(f"Scanned {custom_category.value.replace('_', ' ').title()}")
+
+        current = apply_venue_relighting(current, lighting_profile)
+        if lighting_profile.id.value != "showroom_neutral":
+            applied_labels.append(lighting_profile.label)
+        return current, tuple(applied_labels)
+
     def render_ensemble(
         self,
         base_img: Image.Image,
@@ -82,22 +109,14 @@ class AccessoryPipelineAdapter:
         lighting_profile: VenueLightingProfileDto,
     ) -> tuple[str, tuple[str, ...]]:
         """Composite all requested presets + optional custom scan + venue lighting and save to `/outputs/`."""
-        current = base_img.convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
-        applied_labels: list[str] = []
-
-        # 1. Apply each curated preset in Z-order (Jewellery -> Safa -> Eyewear -> Potli)
-        for preset in presets:
-            current = self._apply_single_preset(current, landmarks, preset)
-            applied_labels.append(preset.short_label)
-
-        # 2. Apply optional custom uploaded tray / frame / safa cloth / potli
-        if custom_img is not None:
-            current = self._apply_custom_scan(current, landmarks, custom_img, custom_category)
-            applied_labels.append(f"Scanned {custom_category.value.replace('_', ' ').title()}")
-
-        # 3. Apply wedding venue chromatic adaptation & specular glint
-        current = apply_venue_relighting(current, lighting_profile)
-
+        current, applied_labels = self.render_ensemble_image(
+            base_img,
+            landmarks,
+            presets=presets,
+            custom_img=custom_img,
+            custom_category=custom_category,
+            lighting_profile=lighting_profile,
+        )
         buf = io.BytesIO()
         current.save(buf, format="JPEG", quality=93)
         raw_jpeg = buf.getvalue()
@@ -105,7 +124,7 @@ class AccessoryPipelineAdapter:
         out_name = f"ensemble_{landmarks.model_id}_{digest}.jpg"
         out_path = self._outputs_dir / out_name
         out_path.write_bytes(raw_jpeg)
-        return f"/outputs/{out_name}", tuple(applied_labels)
+        return f"/outputs/{out_name}", applied_labels
 
     def _apply_single_preset(
         self,

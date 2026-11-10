@@ -1089,54 +1089,66 @@
               style="margin-top:12px; padding:12px; background:#FAF7F0; border:1.5px solid #E2D9C5; border-radius:10px;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
                 <span style="font-size:0.8rem; font-weight:800; color:#881337; text-transform:uppercase; letter-spacing:0.04em;">
-                  💎 4. Complete Ensemble Stacker (Layer Jewellery Tray • Eyewear • Groom Safa • Venue Light)
+                  💎 4. Complete Ensemble Stacker (Deep 3D-BRDF Jewellery • Eyewear • Groom Safa • Venue Light)
                 </span>
-                <span id="ensembleStatusLive" role="status" aria-live="polite"
-                  style="font-size:0.72rem; font-weight:700; color:#15803D;">
-                  IPD 63mm Scale Locked • Zero Stone/Rim Hallucination
-                </span>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <button type="button" id="autoMatchEnsembleBtn" class="btn-secondary"
+                    style="padding:4px 10px; font-size:0.72rem; font-weight:800; background:#FFFBEB; border-color:#D97706; color:#92400E; min-block-size:28px;"
+                    onclick="autoMatchCompleteEnsemble()">
+                    ✨ Auto-Match Complete Ensemble
+                  </button>
+                  <span id="ensembleStatusLive" role="status" aria-live="polite"
+                    style="font-size:0.72rem; font-weight:700; color:#15803D;">
+                    IPD 63mm Scale Locked • Zero Stone/Rim Hallucination
+                  </span>
+                </div>
               </div>
 
-              <!-- Accessible Preset Toggle Pills (aria-pressed) -->
+              <!-- Accessible Preset Toggle Pills (aria-pressed + context-aware model_areas) -->
               <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;" role="group"
                 aria-label="Curated Bridal and Groom Accessories">
                 <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_kundan_bridal_set"
-                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  data-model-areas="Women,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
                   onclick="toggleEnsembleAccessory('acc_kundan_bridal_set', this)">
                   👑 Kundan &amp; Emerald Bridal Set
                 </button>
                 <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_polki_ruby_set"
-                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  data-model-areas="Women,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
                   onclick="toggleEnsembleAccessory('acc_polki_ruby_set', this)">
                   💎 Jadau Polki &amp; Ruby Set
                 </button>
                 <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_temple_jhumka_tikka"
-                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  data-model-areas="Women,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
                   onclick="toggleEnsembleAccessory('acc_temple_jhumka_tikka', this)">
                   ✨ Temple Jhumka &amp; Tikka
                 </button>
                 <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_haldi_gold_aviator"
-                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  data-model-areas="Women,Men,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
                   onclick="toggleEnsembleAccessory('acc_haldi_gold_aviator', this)">
                   🕶️ Gold Aviator Sunglasses
                 </button>
                 <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_bridal_rosegold_cateye"
-                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  data-model-areas="Women,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
                   onclick="toggleEnsembleAccessory('acc_bridal_rosegold_cateye', this)">
                   🌸 Rose-Gold Cat-Eye Glasses
                 </button>
                 <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_jodhpuri_bandhani_safa"
-                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  data-model-areas="Men,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
                   onclick="toggleEnsembleAccessory('acc_jodhpuri_bandhani_safa', this)">
                   👳‍♂️ Jodhpuri Bandhani Safa + Kalgi
                 </button>
+                <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_marwari_ivory_safa"
+                  data-model-areas="Men,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  onclick="toggleEnsembleAccessory('acc_marwari_ivory_safa', this)">
+                  👑 Udaipur Ivory Zari Safa + Kalgi
+                </button>
                 <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_groom_kanthla_mala"
-                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  data-model-areas="Men,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
                   onclick="toggleEnsembleAccessory('acc_groom_kanthla_mala', this)">
                   📿 Groom Pearl &amp; Emerald Mala
                 </button>
                 <button type="button" class="cat-pill ensemble-acc-btn" data-acc-id="acc_crimson_zardozi_potli"
-                  aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
+                  data-model-areas="Women,Kids" aria-pressed="false" style="min-block-size:34px; font-size:0.74rem;"
                   onclick="toggleEnsembleAccessory('acc_crimson_zardozi_potli', this)">
                   👛 Crimson Zardozi Potli Bag
                 </button>
@@ -1332,6 +1344,7 @@
       activePresetModelLabel = label;
       customerFile = null;
       customerPhotoValidated = true;
+      pureOutfitBaseUrl = null;
 
       document.getElementById('beforeStageImg').src = modelUrl;
       document.getElementById('framingBadge').textContent = label;
@@ -1339,6 +1352,9 @@
       document.getElementById('generateBtn').disabled = false;
       renderModelPresetGrid();
       updateActivePairBanner();
+      if (typeof syncEnsembleButtonsForModelArea === 'function') {
+        syncEnsembleButtonsForModelArea();
+      }
     }
 
     function setStudioCatalogFilter(filterKey, btnEl) {
@@ -1895,6 +1911,22 @@
         const accEl = document.getElementById('accessoriesSelect');
         if (accEl) fd.append('accessories', accEl.value);
 
+        // Unified Step 5 Deep Ensemble & Venue Relighting parameters
+        if (activeEnsemblePresetIds.size > 0) {
+          fd.append('preset_accessory_ids', Array.from(activeEnsemblePresetIds).join(','));
+        }
+        const lightSel = document.getElementById('venueLightingSelect');
+        if (lightSel && lightSel.value) {
+          fd.append('venue_lighting', lightSel.value);
+        }
+        const customCatSel = document.getElementById('customAccessoryCategorySelect');
+        if (customCatSel && customCatSel.value) {
+          fd.append('custom_accessory_category', customCatSel.value);
+        }
+        if (customAccessoryScanFile) {
+          fd.append('custom_accessory_image', customAccessoryScanFile);
+        }
+
         const abortCtrl = new AbortController();
         const timeoutId = setTimeout(() => abortCtrl.abort(), 90000);
         let res;
@@ -1920,6 +1952,12 @@
         const engineLabel = data.engine_used || 'ShaadiVastra Couture AI (16-Bit Ultra HD)';
         document.getElementById('providerBadge').textContent = data.cached ? `${engineLabel} · Instant` : `${engineLabel}`;
         pureOutfitBaseUrl = data.image_url || (data.saved_path ? '/' + data.saved_path : fastImgUrl);
+        if (Array.isArray(data.applied_ensemble_layers) && data.applied_ensemble_layers.length > 0) {
+          const statusEl = document.getElementById('ensembleStatusLive');
+          if (statusEl) {
+            statusEl.textContent = `✓ Unified 5-Step Look: ${data.applied_ensemble_layers.join(' + ')}`;
+          }
+        }
 
         // Prepare Before/After Curtain Slider & Compare controls
         document.getElementById('sliderBeforeImg').src = document.getElementById('beforeStageImg').src;
@@ -2113,11 +2151,63 @@
     window.addEventListener('DOMContentLoaded', initStudioPage);
 
     // =========================================================================
-    // Complete Shaadi Ensemble Stacker (Jewellery Tray • Eyewear • Safa • Light)
+    // Complete Shaadi Ensemble Stacker (Deep 3D-BRDF • Context-Aware • Unified)
     // =========================================================================
     const activeEnsemblePresetIds = new Set();
     let customAccessoryScanFile = null;
     let pureOutfitBaseUrl = null;
+
+    function resolveCurrentModelArea() {
+      const u = (activePresetModelUrl || '').toLowerCase();
+      if (u.includes('model_male_') || u.includes('model_kid_boy_')) return 'Men';
+      if (u.includes('model_kid_')) return 'Kids';
+      return 'Women';
+    }
+
+    function resolveStudioModelId() {
+      const found = STUDIO_MODELS.find((m) => m.url === activePresetModelUrl);
+      if (found) return found.id;
+      return activePresetModelUrl;
+    }
+
+    function syncEnsembleButtonsForModelArea() {
+      const area = resolveCurrentModelArea();
+      document.querySelectorAll('.ensemble-acc-btn').forEach((btn) => {
+        const allowed = (btn.getAttribute('data-model-areas') || 'Women,Men,Kids').split(',');
+        const accId = btn.getAttribute('data-acc-id');
+        if (allowed.includes(area)) {
+          btn.style.display = 'inline-flex';
+        } else {
+          btn.style.display = 'none';
+          if (accId && activeEnsemblePresetIds.has(accId)) {
+            activeEnsemblePresetIds.delete(accId);
+            btn.classList.remove('active');
+            btn.setAttribute('aria-pressed', 'false');
+          }
+        }
+      });
+    }
+
+    function autoMatchCompleteEnsemble() {
+      syncEnsembleButtonsForModelArea();
+      activeEnsemblePresetIds.clear();
+      const area = resolveCurrentModelArea();
+      const recommendedIds = area === 'Men'
+        ? ['acc_jodhpuri_bandhani_safa', 'acc_groom_kanthla_mala', 'acc_haldi_gold_aviator']
+        : ['acc_kundan_bridal_set', 'acc_bridal_rosegold_cateye', 'acc_crimson_zardozi_potli'];
+      recommendedIds.forEach((id) => activeEnsemblePresetIds.add(id));
+      document.querySelectorAll('.ensemble-acc-btn').forEach((btn) => {
+        const id = btn.getAttribute('data-acc-id');
+        const on = activeEnsemblePresetIds.has(id);
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      const lightSel = document.getElementById('venueLightingSelect');
+      if (lightSel) {
+        lightSel.value = area === 'Men' ? 'haldi_sunlight' : 'mandap_firelight';
+      }
+      applyEnsembleStackToCurrentLook();
+    }
 
     function toggleEnsembleAccessory(presetId, btnEl) {
       if (activeEnsemblePresetIds.has(presetId)) {
@@ -2163,7 +2253,7 @@
       const currentDisplayed = (resImg && resImg.style.display !== 'none' && resImg.getAttribute('src'))
         ? resImg.getAttribute('src')
         : activePresetModelUrl;
-      if (!pureOutfitBaseUrl || !currentDisplayed.includes('/outputs/ensemble_')) {
+      if (!pureOutfitBaseUrl || (!currentDisplayed.includes('/outputs/ensemble_') && !currentDisplayed.includes('/outputs/virtual_tryon/tryon_ensemble_'))) {
         pureOutfitBaseUrl = currentDisplayed;
       }
       const baseToLayer = pureOutfitBaseUrl || activePresetModelUrl;
@@ -2176,12 +2266,12 @@
       }
 
       const statusEl = document.getElementById('ensembleStatusLive');
-      if (statusEl) statusEl.textContent = 'Layering Ensemble (<350ms)...';
+      if (statusEl) statusEl.textContent = 'Layering Deep 3D-BRDF Ensemble (<350ms)...';
 
       try {
         const fd = new FormData();
         fd.append('base_image_url', baseToLayer);
-        fd.append('model_id', activePresetModelUrl);
+        fd.append('model_id', resolveStudioModelId());
         fd.append('preset_accessory_ids', Array.from(activeEnsemblePresetIds).join(','));
         fd.append('custom_accessory_category', customCat);
         fd.append('venue_lighting', lightingVal);
@@ -2209,6 +2299,7 @@
         if (statusEl) statusEl.textContent = `Error: ${err.message}`;
       }
     }
+    syncEnsembleButtonsForModelArea();
   </script>
 </body>
 

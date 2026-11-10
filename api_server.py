@@ -50,7 +50,15 @@ from core.pipeline_orchestrator import (
     run_step3_and_step4_vton,
 )
 from core.modules.tryon.tryon_router import tryon_enterprise_router
-from core.modules.accessory import accessory_router
+from core.modules.accessory import (
+    AccessoryCategory,
+    AccessoryDomainService,
+    VenueLightingMode,
+    accessory_router,
+)
+from core.utils.core_utils import TimeUtils
+
+_ACCESSORY_SERVICE = AccessoryDomainService()
 
 import asyncio
 import hashlib
@@ -444,7 +452,11 @@ async def virtual_tryon(
     seed: Optional[int] = Form(default=None, description="Random seed for reproducibility (for FLUX 2 models)"),
     guidance: Optional[float] = Form(default=None, description="Guidance scale 1.5-10 (for FLUX 2 Flex, default: 3.5)"),
     steps: Optional[int] = Form(default=None, description="Number of generation steps (for FLUX 2 Flex, default: 28)"),
-    safety_tolerance: Optional[int] = Form(default=2, description="Safety tolerance 0-5 (for FLUX 2 models, default: 2)")
+    safety_tolerance: Optional[int] = Form(default=2, description="Safety tolerance 0-5 (for FLUX 2 models, default: 2)"),
+    preset_accessory_ids: Optional[str] = Form(default=None, description="Comma-separated Step 5 ensemble preset IDs"),
+    venue_lighting: Optional[str] = Form(default="showroom_neutral", description="Step 5 wedding venue lighting mode"),
+    custom_accessory_category: Optional[str] = Form(default="jewellery_set", description="Custom uploaded accessory category"),
+    custom_accessory_image: Optional[UploadFile] = File(default=None, description="Optional scanned velvet tray / eyewear / safa cloth")
 ):
     """
     Generate virtual try-on image from model image and garment images.
@@ -614,6 +626,24 @@ async def virtual_tryon(
         )
 
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        parsed_preset_ids = [
+            p.strip() for p in (preset_accessory_ids or "").split(",") if p.strip()
+        ]
+        custom_acc_bytes = (
+            await custom_accessory_image.read()
+            if (custom_accessory_image and getattr(custom_accessory_image, "filename", ""))
+            else None
+        )
+        effective_lighting = VenueLightingMode(venue_lighting or "showroom_neutral")
+        effective_acc_cat = AccessoryCategory(custom_accessory_category or "jewellery_set")
+        resolved_model_id = _ACCESSORY_SERVICE.resolve_model_id(
+            preset_model_path=preset_model_path
+        )
+        has_step5_ensemble = bool(
+            parsed_preset_ids
+            or custom_acc_bytes
+            or effective_lighting != VenueLightingMode.SHOWROOM_NEUTRAL
+        )
 
         # Check fast VTON result cache first (< 10ms instant response on repeat model + garment pair)
         vton_cache = _atomic_read_json(_VTON_CACHE_FILE, {})
@@ -622,6 +652,43 @@ async def virtual_tryon(
         cached_file = vton_cache.get(cache_key)
         if cached_file and (OUTPUT_DIR / cached_file).exists():
             cached_path = OUTPUT_DIR / cached_file
+            applied_ensemble_layers: Tuple[str, ...] = ()
+            if has_step5_ensemble:
+                base_cached_img = Image.open(cached_path).convert("RGB")
+                ensemble_img, applied_ensemble_layers = await asyncio.to_thread(
+                    _ACCESSORY_SERVICE.apply_ensemble_to_pil_image,
+                    base_cached_img,
+                    model_id=resolved_model_id,
+                    preset_accessory_ids=parsed_preset_ids,
+                    venue_lighting=effective_lighting,
+                    custom_accessory_category=effective_acc_cat,
+                    custom_image_bytes=custom_acc_bytes,
+                )
+                ts_ens = TimeUtils.utc_now().strftime("%Y%m%d_%H%M%S_%f")
+                ens_file = f"tryon_ensemble_{provider}_{ts_ens}.jpg"
+                ens_path = OUTPUT_DIR / ens_file
+                ens_buf = io.BytesIO()
+                ensemble_img.save(ens_buf, format="JPEG", quality=90, optimize=True)
+                ens_bytes = ens_buf.getvalue()
+                ens_path.write_bytes(ens_bytes)
+                img_b64 = base64.b64encode(ens_bytes).decode("utf-8")
+                return JSONResponse({
+                    "success": True,
+                    "image": f"data:image/jpeg;base64,{img_b64}",
+                    "image_url": f"/outputs/virtual_tryon/{ens_file}",
+                    "provider": provider,
+                    "engine_used": "ShaadiVastra Couture AI (5-Step Deep Ensemble)",
+                    "cached": True,
+                    "effective_category": effective_category,
+                    "detected_framing": detected_framing,
+                    "guardrail_report": customer_check.get("reason", ""),
+                    "num_garments": len(images_list) - 1,
+                    "saved_path": str(ens_path),
+                    "filename": ens_file,
+                    "applied_ensemble_layers": list(applied_ensemble_layers),
+                    "venue_lighting": effective_lighting.value,
+                    "model_dimensions": {"width": model_width, "height": model_height},
+                })
             img_b64 = base64.b64encode(cached_path.read_bytes()).decode("utf-8")
             mime = "image/jpeg" if cached_file.endswith(".jpg") else "image/png"
             return JSONResponse({
@@ -637,6 +704,8 @@ async def virtual_tryon(
                 "num_garments": len(images_list) - 1,
                 "saved_path": str(cached_path),
                 "filename": cached_file,
+                "applied_ensemble_layers": [],
+                "venue_lighting": effective_lighting.value,
                 "model_dimensions": {"width": model_width, "height": model_height},
             })
     
@@ -823,9 +892,10 @@ async def virtual_tryon(
                     )
     
         # Generate filename with timestamp (optimized JPEG ~85KB instead of 3MB PNG)
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        timestamp = TimeUtils.utc_now().strftime("%Y%m%d_%H%M%S_%f")
         filename = f"tryon_{provider}_{timestamp}.jpg"
         filepath = OUTPUT_DIR / filename
+        applied_ensemble_layers: Tuple[str, ...] = ()
     
         # Save image to disk (after applying Step 4: 100% Face & Head Identity Pixel-Lock)
         try:
@@ -847,8 +917,27 @@ async def virtual_tryon(
                         latest_cache = {}
                     latest_cache[cache_key] = filename
                     _atomic_write_json(_VTON_CACHE_FILE, latest_cache)
-            except Exception:
-                pass
+            except OSError as cache_err:
+                _ = cache_err
+
+            # Step 5 (`core.modules.accessory`): Deep 3D-BRDF Ensemble & Venue Relighting
+            if has_step5_ensemble:
+                result_image, applied_ensemble_layers = await asyncio.to_thread(
+                    _ACCESSORY_SERVICE.apply_ensemble_to_pil_image,
+                    result_image,
+                    model_id=resolved_model_id,
+                    preset_accessory_ids=parsed_preset_ids,
+                    venue_lighting=effective_lighting,
+                    custom_accessory_category=effective_acc_cat,
+                    custom_image_bytes=custom_acc_bytes,
+                )
+                filename = f"tryon_ensemble_{provider}_{timestamp}.jpg"
+                filepath = OUTPUT_DIR / filename
+                ens_buffer = io.BytesIO()
+                result_image.save(ens_buffer, format='JPEG', quality=90, optimize=True, progressive=True)
+                jpg_bytes = ens_buffer.getvalue()
+                filepath.write_bytes(jpg_bytes)
+                img_base64 = base64.b64encode(jpg_bytes).decode('utf-8')
         
         except Exception as e:
             raise HTTPException(
@@ -869,6 +958,8 @@ async def virtual_tryon(
             "num_garments": len(images_list) - 1,
             "saved_path": str(filepath),
             "filename": filename,
+            "applied_ensemble_layers": list(applied_ensemble_layers),
+            "venue_lighting": effective_lighting.value,
             "model_dimensions": {"width": model_width, "height": model_height},
         }
     
@@ -1148,7 +1239,7 @@ DEFAULT_BOOKINGS = [
 
 @app.get("/api/v1/bootstrap")
 async def get_bootstrap():
-    """Single-request bootstrap payload combining catalog + navbar badge counts."""
+    """Single-request bootstrap payload combining catalog + ensemble accessories + navbar badge counts."""
     wishlist = _load_json_file(WISHLIST_FILE, DEFAULT_WISHLIST)
     saved_looks = _load_json_file(SAVED_LOOKS_FILE, DEFAULT_SAVED_LOOKS)
     bookings = _load_json_file(BOOKINGS_FILE, DEFAULT_BOOKINGS)
@@ -1160,6 +1251,7 @@ async def get_bootstrap():
         "saved_looks_count": len(saved_looks),
         "bookings_count": len(bookings),
         "wishlist_ids": wishlist,
+        "accessories_catalog": _ACCESSORY_SERVICE.get_catalog_manifest(),
     }
 
 
