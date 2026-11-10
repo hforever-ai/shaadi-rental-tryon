@@ -11,7 +11,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/shaadi_theme.css?v=cbb144cc09" />
+  <link rel="stylesheet" href="/static/shaadi_theme.css?v=2a1b6855c2" />
   <style>
     .editorial-hero {
       background: var(--bg-surface);
@@ -140,8 +140,9 @@
     .ceremony-tile img {
       width: 100%;
       aspect-ratio: 3 / 4;
-      object-fit: contain;
-      background: #EFECE6;
+      object-fit: cover;
+      object-position: top center;
+      background: #F0EEED;
       display: block;
     }
 
@@ -198,55 +199,27 @@
       </div>
     </section>
 
-    <!-- Section 0: Complete India Shaadi Lifecycle Suite (Bride + Groom Jodi, 4-Person Baraat, Solah-Shringar, Zari Reel, B2B Gaddi) -->
+    <!-- Section 1: Featured Bestsellers (3-Column Spacious Grid — clothing-fashion-store ProductListSec Order) -->
     <section class="below-fold-section" style="margin-bottom:56px;">
       <div class="section-header">
         <div>
-          <span class="eyebrow-label">END-TO-END INDIA WEDDING LIFECYCLE SUITE</span>
-          <h2 class="section-title">Bride, Groom, Family &amp; Showroom Lifecycle Tools</h2>
-          <p class="section-subtitle">Every stage of an Indian wedding — from folded counter saree packets to Bride + Groom Jodi Harmony, 4-Person Baraat coordination, and 3s Zari-Shimmer Reels.</p>
+          <span class="eyebrow-label">TRENDING COUTURE RENTALS</span>
+          <h2 class="section-title">Popular Wedding Outfits</h2>
+          <p class="section-subtitle">Click <strong>Try On Dress</strong> to test on a model or your photo, or
+            <strong>Details &amp; Rent</strong> for full fabric specs.
+          </p>
         </div>
-        <a href="/studio?usecase=jodi" class="btn-primary">Launch Bride + Groom Jodi Studio</a>
+        <a href="/catalog" class="btn-primary">See All 24 Outfits</a>
       </div>
 
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap:18px;">
-        <a href="/studio?usecase=jodi" style="text-decoration:none; color:var(--ink); background:#FFFDF9; border:1.5px solid #E5D5C0; border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:8px;">
-          <span style="font-size:0.72rem; font-weight:800; color:#9D174D; text-transform:uppercase;">👰🤵 1. Couple Co-Try-On • 15% Bundle Off</span>
-          <strong style="font-size:1.12rem;">Bride + Groom Royal Jodi Frame</strong>
-          <span style="font-size:0.86rem; color:var(--text-secondary);">Pair any Bridal Lehenga/Saree (+ 3D Solah-Shringar) with any Groom Sherwani (+ Royal Safa &amp; Mala) side-by-side with live Chromatic Harmony scoring.</span>
-        </a>
-        <a href="/studio?usecase=baraat" style="text-decoration:none; color:var(--ink); background:#FFFDF9; border:1.5px solid #E5D5C0; border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:8px;">
-          <span style="font-size:0.72rem; font-weight:800; color:#5B21B6; text-transform:uppercase;">👨‍👩‍👧‍👦 2. Parivaar &amp; Baraat • 20% Group Off</span>
-          <strong style="font-size:1.12rem;">4-Person Family Coordinator Frame</strong>
-          <span style="font-size:0.86rem; color:var(--text-secondary);">Coordinate Bride, Groom, Sister/Mother &amp; Kid together in one 1400×980 Royal Mandap portrait with 20% group rental savings.</span>
-        </a>
-        <a href="/studio?usecase=saree" style="text-decoration:none; color:var(--ink); background:#FFFDF9; border:1.5px solid #E5D5C0; border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:8px;">
-          <span style="font-size:0.72rem; font-weight:800; color:#92400E; text-transform:uppercase;">💎 3. Deep 3D-BRDF Ensemble • IPD 63mm</span>
-          <strong style="font-size:1.12rem;">Solah-Shringar Jewellery, Eyewear &amp; Safa</strong>
-          <span style="font-size:0.86rem; color:var(--text-secondary);">Layer Kundan/Polki sets, Bridal Nath, Matha Patti, Kamarbandh, Zero-CAD Sunglasses &amp; Groom Bandhani Safas under 4 wedding venue lights.</span>
-        </a>
-        <a href="/studio?usecase=zari" style="text-decoration:none; color:var(--ink); background:#FFFDF9; border:1.5px solid #E5D5C0; border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:8px;">
-          <span style="font-size:0.72rem; font-weight:800; color:#991B1B; text-transform:uppercase;">🎬 4. Motion Physics • +28% 22K Gold Glint</span>
-          <strong style="font-size:1.12rem;">3s Zari-Shimmer &amp; Pallu-Sway Micro-Reel</strong>
-          <span style="font-size:0.86rem; color:var(--text-secondary);">Watch real 22K gold zari borders and kundan facets glint under a moving Mandap spotlight while lower silk pleats gently sway.</span>
-        </a>
-        <a href="/studio?usecase=foldedsaree" style="text-decoration:none; color:var(--ink); background:#FFFDF9; border:1.5px solid #E5D5C0; border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:8px;">
-          <span style="font-size:0.72rem; font-weight:800; color:#1E40AF; text-transform:uppercase;">🏪 5. Surat / Banaras B2B Gaddi Mode</span>
-          <strong style="font-size:1.12rem;">Counter Packet &rarr; 4 Regional Drapes</strong>
-          <span style="font-size:0.86rem; color:var(--text-secondary);">Unfold 1 folded counter saree photo into Nivi, Gujarati Seedha Pallu, Bengali Athpourey &amp; Maharashtrian Nauvari wholesale catalog sheets.</span>
-        </a>
-        <a href="/wardrobe" style="text-decoration:none; color:var(--ink); background:#FFFDF9; border:1.5px solid #E5D5C0; border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:8px;">
-          <span style="font-size:0.72rem; font-weight:800; color:#065F46; text-transform:uppercase;">🛡️ 6. Trust &amp; Parivaar WhatsApp Poll</span>
-          <strong style="font-size:1.12rem;">6-Stage Hygiene Passport &amp; Family Poll</strong>
-          <span style="font-size:0.86rem; color:var(--text-secondary);">Share Look A vs Look B cards with a 4× Zari Loupe on family WhatsApp groups, backed by 135°C Steam + 254nm UV-C Hygiene Passports.</span>
-        </a>
-      </div>
+      <div class="catalog-grid" id="homeFeaturedGrid"></div>
     </section>
 
-    <!-- Section 1: 4 Big Visual Category Tiles -->
+    <!-- Section 2: 4 Big Visual Category Tiles (clothing-fashion-store DressStyle Order) -->
     <section class="below-fold-section">
       <div class="section-header">
         <div>
+          <span class="eyebrow-label">BROWSE BY CEREMONY &amp; SILHOUETTE</span>
           <h2 class="section-title">Shop by Full-Body Category</h2>
         </div>
         <a href="/catalog" class="btn-secondary">View All 24 Outfits</a>
@@ -291,19 +264,49 @@
       </div>
     </section>
 
-    <!-- Section 2: Featured Bestsellers (3-Column Spacious Grid) -->
-    <section class="below-fold-section">
+    <!-- Section 3: Complete India Shaadi Lifecycle Suite (Bride + Groom Jodi, 4-Person Baraat, Solah-Shringar, Zari Reel, B2B Gaddi) -->
+    <section class="below-fold-section" style="margin-bottom:56px;">
       <div class="section-header">
         <div>
-          <h2 class="section-title">Popular Wedding Outfits</h2>
-          <p class="section-subtitle">Click <strong>Try On Dress</strong> to test on a model or your photo, or
-            <strong>Details &amp; Rent</strong> for full fabric specs.
-          </p>
+          <span class="eyebrow-label">END-TO-END INDIA WEDDING LIFECYCLE SUITE</span>
+          <h2 class="section-title">Bride, Groom, Family &amp; Showroom Lifecycle Tools</h2>
+          <p class="section-subtitle">Every stage of an Indian wedding — from folded counter saree packets to Bride + Groom Jodi Harmony, 4-Person Baraat coordination, and 3s Zari-Shimmer Reels.</p>
         </div>
-        <a href="/catalog" class="btn-primary">See All 24 Outfits</a>
+        <a href="/studio?usecase=jodi" class="btn-primary">Launch Bride + Groom Jodi Studio</a>
       </div>
 
-      <div class="catalog-grid" id="homeFeaturedGrid"></div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap:18px;">
+        <a href="/studio?usecase=jodi" style="text-decoration:none; color:var(--ink); background:#FFFFFF; border:1px solid var(--border-hairline); border-radius:20px; padding:20px; display:flex; flex-direction:column; gap:8px; box-shadow:var(--shadow-subtle);">
+          <span style="font-size:0.72rem; font-weight:800; color:#9D174D; text-transform:uppercase;">👰🤵 1. Couple Co-Try-On • 15% Bundle Off</span>
+          <strong style="font-size:1.12rem;">Bride + Groom Royal Jodi Frame</strong>
+          <span style="font-size:0.86rem; color:var(--text-secondary);">Pair any Bridal Lehenga/Saree (+ 3D Solah-Shringar) with any Groom Sherwani (+ Royal Safa &amp; Mala) side-by-side with live Chromatic Harmony scoring.</span>
+        </a>
+        <a href="/studio?usecase=baraat" style="text-decoration:none; color:var(--ink); background:#FFFFFF; border:1px solid var(--border-hairline); border-radius:20px; padding:20px; display:flex; flex-direction:column; gap:8px; box-shadow:var(--shadow-subtle);">
+          <span style="font-size:0.72rem; font-weight:800; color:#5B21B6; text-transform:uppercase;">👨‍👩‍👧‍👦 2. Parivaar &amp; Baraat • 20% Group Off</span>
+          <strong style="font-size:1.12rem;">4-Person Family Coordinator Frame</strong>
+          <span style="font-size:0.86rem; color:var(--text-secondary);">Coordinate Bride, Groom, Sister/Mother &amp; Kid together in one 1400×980 Royal Mandap portrait with 20% group rental savings.</span>
+        </a>
+        <a href="/studio?usecase=saree" style="text-decoration:none; color:var(--ink); background:#FFFFFF; border:1px solid var(--border-hairline); border-radius:20px; padding:20px; display:flex; flex-direction:column; gap:8px; box-shadow:var(--shadow-subtle);">
+          <span style="font-size:0.72rem; font-weight:800; color:#92400E; text-transform:uppercase;">💎 3. Deep 3D-BRDF Ensemble • IPD 63mm</span>
+          <strong style="font-size:1.12rem;">Solah-Shringar Jewellery, Eyewear &amp; Safa</strong>
+          <span style="font-size:0.86rem; color:var(--text-secondary);">Layer Kundan/Polki sets, Bridal Nath, Matha Patti, Kamarbandh, Zero-CAD Sunglasses &amp; Groom Bandhani Safas under 4 wedding venue lights.</span>
+        </a>
+        <a href="/studio?usecase=zari" style="text-decoration:none; color:var(--ink); background:#FFFFFF; border:1px solid var(--border-hairline); border-radius:20px; padding:20px; display:flex; flex-direction:column; gap:8px; box-shadow:var(--shadow-subtle);">
+          <span style="font-size:0.72rem; font-weight:800; color:#991B1B; text-transform:uppercase;">🎬 4. Motion Physics • +28% 22K Gold Glint</span>
+          <strong style="font-size:1.12rem;">3s Zari-Shimmer &amp; Pallu-Sway Micro-Reel</strong>
+          <span style="font-size:0.86rem; color:var(--text-secondary);">Watch real 22K gold zari borders and kundan facets glint under a moving Mandap spotlight while lower silk pleats gently sway.</span>
+        </a>
+        <a href="/studio?usecase=foldedsaree" style="text-decoration:none; color:var(--ink); background:#FFFFFF; border:1px solid var(--border-hairline); border-radius:20px; padding:20px; display:flex; flex-direction:column; gap:8px; box-shadow:var(--shadow-subtle);">
+          <span style="font-size:0.72rem; font-weight:800; color:#1E40AF; text-transform:uppercase;">🏪 5. Surat / Banaras B2B Gaddi Mode</span>
+          <strong style="font-size:1.12rem;">Counter Packet &rarr; 4 Regional Drapes</strong>
+          <span style="font-size:0.86rem; color:var(--text-secondary);">Unfold 1 folded counter saree photo into Nivi, Gujarati Seedha Pallu, Bengali Athpourey &amp; Maharashtrian Nauvari wholesale catalog sheets.</span>
+        </a>
+        <a href="/wardrobe" style="text-decoration:none; color:var(--ink); background:#FFFFFF; border:1px solid var(--border-hairline); border-radius:20px; padding:20px; display:flex; flex-direction:column; gap:8px; box-shadow:var(--shadow-subtle);">
+          <span style="font-size:0.72rem; font-weight:800; color:#065F46; text-transform:uppercase;">🛡️ 6. Trust &amp; Parivaar WhatsApp Poll</span>
+          <strong style="font-size:1.12rem;">6-Stage Hygiene Passport &amp; Family Poll</strong>
+          <span style="font-size:0.86rem; color:var(--text-secondary);">Share Look A vs Look B cards with a 4× Zari Loupe on family WhatsApp groups, backed by 135°C Steam + 254nm UV-C Hygiene Passports.</span>
+        </a>
+      </div>
     </section>
   </main>
 

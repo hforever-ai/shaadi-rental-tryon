@@ -11,7 +11,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/shaadi_theme.css?v=cbb144cc09" />
+  <link rel="stylesheet" href="/static/shaadi_theme.css?v=2a1b6855c2" />
   <style>
     .catalog-toolbar {
       background: var(--bg-surface);
@@ -69,71 +69,7 @@
       <button type="button" class="btn-primary" onclick="openGlobalAddDesignModal()">+ Add New Dress</button>
     </div>
 
-    <!-- Interactive Bride + Groom Jodi & 4-Person Baraat Matcher right inside Catalog -->
-    <section
-      style="background:#FFFDF9; border:1.5px solid #E5D5C0; border-radius:14px; padding:16px 20px; margin-bottom:24px; box-shadow:var(--shadow-subtle);">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-        <div>
-          <span style="font-size:0.72rem; font-weight:800; color:#9D174D; text-transform:uppercase; letter-spacing:0.05em;">
-            👰🤵 Interactive Bride + Groom Jodi &amp; Baraat Coordinator
-          </span>
-          <h2 style="font-family:var(--font-serif); font-size:1.35rem; font-weight:500; color:var(--ink); margin:2px 0 0;">
-            Pair Any Bride Outfit + Groom Outfit Side-by-Side (15% Jodi Discount)
-          </h2>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn-primary" style="padding:9px 14px; font-size:0.82rem; background:#881337; border-color:#881337;"
-            onclick="previewCatalogJodiFrame()">
-            💑 Preview Bride + Groom Jodi Here
-          </button>
-          <button type="button" class="btn-secondary" style="padding:9px 14px; font-size:0.82rem; color:#5B21B6; border-color:#7C3AED; background:#F5F3FF;"
-            onclick="previewCatalogBaraatFrame()">
-            👨‍👩‍👧‍👦 Preview 4-Person Family
-          </button>
-          <button type="button" class="btn-secondary" style="padding:9px 14px; font-size:0.82rem;"
-            onclick="openSelectedJodiInStudio()">
-            ✨ Open Pair in 3D Studio &rarr;
-          </button>
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px;">
-        <div>
-          <label for="catJodiBrideSelect" style="display:block; font-size:0.72rem; font-weight:800; color:#881337; text-transform:uppercase; margin-bottom:4px;">
-            👰 1. Choose Bride (Dulhan) Outfit (+ 3D Solah-Shringar)
-          </label>
-          <select id="catJodiBrideSelect" class="select-input" style="font-size:0.84rem;">
-            <option value="SV-102" selected>SV-102 • Crimson Bridal Banarasi Lehenga (₹5,999)</option>
-            <option value="SV-110">SV-110 • Royal Kanjeevaram Crimson &amp; Gold Saree (₹3,499)</option>
-            <option value="SV-103">SV-103 • Ruby Velvet Zardosi Bridal Lehenga (₹6,499)</option>
-            <option value="SV-106">SV-106 • Pastel Rose Organza Sangeet Lehenga (₹4,299)</option>
-            <option value="SV-111">SV-111 • Maharashtrian Royal Purple Paithani Saree (₹3,299)</option>
-            <option value="SV-123">SV-123 • Peacock-Blue &amp; Magenta Silk Saree (₹3,599)</option>
-          </select>
-        </div>
-        <div>
-          <label for="catJodiGroomSelect" style="display:block; font-size:0.72rem; font-weight:800; color:#1E3A8A; text-transform:uppercase; margin-bottom:4px;">
-            🤵 2. Choose Groom (Dulha) Outfit (+ Royal Safa &amp; Mala)
-          </label>
-          <select id="catJodiGroomSelect" class="select-input" style="font-size:0.84rem;">
-            <option value="SV-101" selected>SV-101 • Royal Ivory Zardosi Sherwani + Safa (₹4,499)</option>
-            <option value="SV-104">SV-104 • Midnight Maroon Velvet Bandhgala (₹3,899)</option>
-            <option value="SV-105">SV-105 • Emerald Silk Zardosi Sherwani (₹4,299)</option>
-            <option value="SV-109">SV-109 • Champagne Gold Silk Achkan &amp; Dhoti (₹3,999)</option>
-            <option value="SV-113">SV-113 • Classic Black Velvet Reception Tuxedo (₹4,199)</option>
-            <option value="SV-114">SV-114 • Charcoal 3-Piece Bespoke Wedding Suit (₹3,799)</option>
-          </select>
-        </div>
-      </div>
-
-      <div id="catalogJodiPreviewBox" style="display:none; margin-top:14px; padding-top:14px; border-top:1px dashed #D6C7B2; text-align:center;">
-        <div id="catalogJodiStatus" style="font-size:0.86rem; font-weight:800; color:#15803D; margin-bottom:8px;"></div>
-        <img id="catalogJodiImg" src="" alt="Bride and Groom Jodi Preview"
-          style="max-width:100%; max-height:560px; border-radius:10px; border:2px solid #D97706; object-fit:contain; background:#240C14;" />
-      </div>
-    </section>
-
-    <section class="catalog-toolbar">
+    <section class="catalog-toolbar" style="margin-bottom:18px;">
       <div class="filter-pills" id="catFilterPills">
         <button type="button" class="filter-chip active" data-filter="ALL" onclick="setFilter('ALL', this)">
           All (<span id="totalDesignsCount">24</span>)
@@ -166,6 +102,70 @@
           oninput="renderCatalogPage()" />
       </div>
     </section>
+
+    <!-- Sleek Collapsible Bride + Groom Jodi & 4-Person Baraat Coordinator Drawer -->
+    <details id="catalogJodiDrawer"
+      style="background:#FFFFFF; border:1px solid var(--border-hairline); border-radius:20px; padding:14px 20px; margin-bottom:28px; box-shadow:var(--shadow-subtle);">
+      <summary style="list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span style="font-size:0.72rem; font-weight:800; color:#9D174D; background:#FDF2F8; border:1px solid #FBCFE8; padding:4px 10px; border-radius:999px; text-transform:uppercase;">
+            👰🤵 Couple Jodi &amp; Family Matcher
+          </span>
+          <strong style="font-size:0.95rem; color:var(--ink);">
+            Pair Any Bride Outfit + Groom Outfit Side-by-Side (15% Jodi Bundle Discount)
+          </strong>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-primary" style="padding:8px 14px; font-size:0.8rem; background:#881337; border-color:#881337;"
+            onclick="event.preventDefault(); document.getElementById('catalogJodiDrawer').open=true; previewCatalogJodiFrame();">
+            💑 Preview Bride + Groom Jodi Here
+          </button>
+          <button type="button" class="btn-secondary" style="padding:8px 14px; font-size:0.8rem; color:#5B21B6; border-color:#7C3AED; background:#F5F3FF;"
+            onclick="event.preventDefault(); document.getElementById('catalogJodiDrawer').open=true; previewCatalogBaraatFrame();">
+            👨‍👩‍👧‍👦 Preview 4-Person Family
+          </button>
+          <button type="button" class="btn-secondary" style="padding:8px 14px; font-size:0.8rem;"
+            onclick="event.preventDefault(); openSelectedJodiInStudio();">
+            ✨ Open Pair in 3D Studio &rarr;
+          </button>
+        </div>
+      </summary>
+
+      <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-hairline); display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px;">
+        <div>
+          <label for="catJodiBrideSelect" style="display:block; font-size:0.72rem; font-weight:800; color:#881337; text-transform:uppercase; margin-bottom:4px;">
+            👰 1. Choose Bride (Dulhan) Outfit (+ 3D Solah-Shringar)
+          </label>
+          <select id="catJodiBrideSelect" class="select-input" style="font-size:0.84rem;">
+            <option value="SV-102" selected>SV-102 • Crimson Bridal Banarasi Lehenga (₹5,999)</option>
+            <option value="SV-110">SV-110 • Royal Kanjeevaram Crimson &amp; Gold Saree (₹3,499)</option>
+            <option value="SV-103">SV-103 • Ruby Velvet Zardosi Bridal Lehenga (₹6,499)</option>
+            <option value="SV-106">SV-106 • Pastel Rose Organza Sangeet Lehenga (₹4,299)</option>
+            <option value="SV-111">SV-111 • Maharashtrian Royal Purple Paithani Saree (₹3,299)</option>
+            <option value="SV-123">SV-123 • Peacock-Blue &amp; Magenta Silk Saree (₹3,599)</option>
+          </select>
+        </div>
+        <div>
+          <label for="catJodiGroomSelect" style="display:block; font-size:0.72rem; font-weight:800; color:#1E3A8A; text-transform:uppercase; margin-bottom:4px;">
+            🤵 2. Choose Groom (Dulha) Outfit (+ Royal Safa &amp; Mala)
+          </label>
+          <select id="catJodiGroomSelect" class="select-input" style="font-size:0.84rem;">
+            <option value="SV-101" selected>SV-101 • Royal Ivory Zardosi Sherwani + Safa (₹4,499)</option>
+            <option value="SV-104">SV-104 • Midnight Maroon Velvet Bandhgala (₹3,899)</option>
+            <option value="SV-105">SV-105 • Emerald Silk Zardosi Sherwani (₹4,299)</option>
+            <option value="SV-109">SV-109 • Champagne Gold Silk Achkan &amp; Dhoti (₹3,999)</option>
+            <option value="SV-113">SV-113 • Classic Black Velvet Reception Tuxedo (₹4,199)</option>
+            <option value="SV-114">SV-114 • Charcoal 3-Piece Bespoke Wedding Suit (₹3,799)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="catalogJodiPreviewBox" style="display:none; margin-top:14px; padding-top:14px; border-top:1px dashed #D6C7B2; text-align:center;">
+        <div id="catalogJodiStatus" style="font-size:0.86rem; font-weight:800; color:#15803D; margin-bottom:8px;"></div>
+        <img id="catalogJodiImg" src="" alt="Bride and Groom Jodi Preview"
+          style="max-width:100%; max-height:560px; border-radius:12px; border:2px solid #D97706; object-fit:contain; background:#240C14;" />
+      </div>
+    </details>
 
     <div class="catalog-grid" id="catalogPageGrid"></div>
   </main>

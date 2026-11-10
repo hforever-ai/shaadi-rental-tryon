@@ -1,12 +1,12 @@
 {
-  "build_id": "050dfb92d919",
-  "generated_at_utc": "2026-11-10T06:58:47Z",
+  "build_id": "ec8dc0338dc7",
+  "generated_at_utc": "2026-11-10T07:39:42Z",
   "assets": {
     "docs/babel.config.js": "31008f7053",
     "docs/src/components/HomeHero/styles.module.css": "165f80633d",
     "docs/src/css/custom.css": "14012ca320",
     "static/shaadi-tryon-sdk.js": "4bd14c5842",
     "static/shaadi_common.js": "49074b8906",
-    "static/shaadi_theme.css": "cbb144cc09"
+    "static/shaadi_theme.css": "2a1b6855c2"
   }
 }

@@ -11,23 +11,23 @@
 
 :root {
   color-scheme: light;
-  --bg-page: #F8F7F4;
-  --bg-ivory: #EFECE6;
+  --bg-page: #FAF7F0;
+  --bg-ivory: #F0EEED;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F3F1EC;
+  --bg-subtle: #F3EFE6;
   --ink: #111111;
   --text-secondary: #3F3F46;
   --text-muted: #52525B;
-  --accent-bronze: #7C5E2A;
-  --border-hairline: #E4E2DC;
-  --border-strong: #C8C4B8;
+  --accent-bronze: #881337;
+  --border-hairline: #E6E2D8;
+  --border-strong: #CEC8B8;
   --font-serif: 'Newsreader', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Jost', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'SFMono-Regular', ui-monospace, Menlo, monospace;
-  --radius-card: 12px;
-  --radius-btn: 8px;
-  --shadow-subtle: 0 4px 20px rgba(0, 0, 0, 0.05);
-  --shadow-elevated: 0 24px 60px rgba(0, 0, 0, 0.14);
+  --radius-card: 20px;
+  --radius-btn: 999px;
+  --shadow-subtle: 0 8px 28px rgba(17, 17, 17, 0.045);
+  --shadow-elevated: 0 24px 60px rgba(17, 17, 17, 0.14);
 }
 
 * {
@@ -462,7 +462,7 @@ article.dress-card>footer {
   border: 1px solid var(--border-strong);
   color: var(--ink);
   padding: 11px 14px;
-  border-radius: var(--radius-btn);
+  border-radius: 12px;
   font-size: 0.92rem;
   font-family: var(--font-sans);
 }
