@@ -54,31 +54,42 @@ def detect_anatomical_landmarks_from_image(
     model_id: str = "custom_user",
     model_area: str = "Women",
 ) -> AnatomicalLandmarksDto:
-    """Detect calibrated `IPD = 63mm` face, eye, ear, neck, crown & wrist landmarks on any portrait."""
+    """
+    Detect calibrated `IPD = 63mm` face, eye, ear, neck, crown & wrist landmarks on any portrait.
+    Supports both centered studio models and off-center customer selfies (`x in 64..704`), while
+    ignoring central forehead Bindi / Tilak marks via bilateral left+right ocular strip sampling.
+    """
     std_img = img.convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
     arr = np.asarray(std_img, dtype=np.float32)
     bg_corner = np.median(arr[:35, :35], axis=(0, 1))
     bg_upper = np.median(arr[35:60, 260:310], axis=(0, 1))
-    roi = arr[35:295, 280:490]
-    not_bg = (np.linalg.norm(roi - bg_corner, axis=-1) > 26.0) & (
-        np.linalg.norm(roi - bg_upper, axis=-1) > 24.0
-    )
-    r, g, b = roi[:, :, 0], roi[:, :, 1], roi[:, :, 2]
-    luma = roi.mean(axis=-1)
-    # Exclude pale ivory/gold turban or cream backdrop pixels from facial skin detection
-    not_pale_turban = ~((luma > 180.0) & ((r - b) < 52.0))
-    skin = (
-        not_bg
-        & not_pale_turban
-        & (r > 85)
-        & (g > 45)
-        & (b > 25)
-        & ((r - b) > 18)
-        & ((r - g) > 6)
-        & (r < 242)
-        & (b < 188)
-    )
-    ys, xs = np.where(skin)
+
+    def _find_skin_in_box(y0: int, y1: int, x0: int, x1: int) -> tuple[np.ndarray, np.ndarray]:
+        roi = arr[y0:y1, x0:x1]
+        not_bg = (np.linalg.norm(roi - bg_corner, axis=-1) > 26.0) & (
+            np.linalg.norm(roi - bg_upper, axis=-1) > 24.0
+        )
+        r, g, b = roi[:, :, 0], roi[:, :, 1], roi[:, :, 2]
+        luma = roi.mean(axis=-1)
+        not_pale_turban = ~((luma > 180.0) & ((r - b) < 52.0))
+        skin = (
+            not_bg
+            & not_pale_turban
+            & (r > 85)
+            & (g > 45)
+            & (b > 25)
+            & ((r - b) > 18)
+            & ((r - g) > 6)
+            & (r < 242)
+            & (b < 188)
+        )
+        sy, sx = np.where(skin)
+        return sy + y0, sx + x0
+
+    # 1. Check standard center studio zone first; fallback to full-width portrait scan for off-center selfies
+    ys, xs = _find_skin_in_box(35, 295, 280, 490)
+    if ys.size < 120:
+        ys, xs = _find_skin_in_box(24, 420, 64, 704)
     if ys.size < 120:
         return AnatomicalLandmarksDto(
             model_id=model_id, name="Custom Model", model_area=model_area,
@@ -86,22 +97,32 @@ def detect_anatomical_landmarks_from_image(
             left_ear=(344, 144), right_ear=(424, 144), tikka_anchor=(384, 92),
             neck_y=214, neck_width_px=78, crown_y=64, wrist_anchor=(434, 480),
         )
-    ys, xs = ys + 35, xs + 280
+
     y_top = int(np.percentile(ys, 4))
     f_mask = (ys >= y_top) & (ys <= y_top + 112)
+    # Cluster around median X so background objects on the far side of the room don't skew `cx`
+    med_x = float(np.median(xs[f_mask]))
+    x_cluster = f_mask & (np.abs(xs - med_x) <= 135)
+    if np.sum(x_cluster) >= 40:
+        f_mask = x_cluster
+
     fy1, fy2 = int(ys[f_mask].min()), int(ys[f_mask].max())
     fx1, fx2 = int(np.percentile(xs[f_mask], 5)), int(np.percentile(xs[f_mask], 95))
     cx = (fx1 + fx2) // 2
     fh = max(68, fy2 - fy1)
     fw = max(58, fx2 - fx1)
-    # Lock eye_y onto the dark horizontal pupil/lash trough inside the upper-middle face band
-    eye_band_y1 = max(36, fy1 + int(fh * 0.22))
-    eye_band_y2 = min(260, fy1 + int(fh * 0.48))
-    eye_band_x1 = max(280, cx - int(fw * 0.36))
-    eye_band_x2 = min(490, cx + int(fw * 0.36))
-    if eye_band_y2 > eye_band_y1 + 4 and eye_band_x2 > eye_band_x1 + 8:
-        eye_strip = arr[eye_band_y1:eye_band_y2, eye_band_x1:eye_band_x2].mean(axis=-1)
-        row_darkness = np.percentile(eye_strip, 20, axis=1)
+
+    # Lock `eye_y` onto the bilateral left+right pupil/lash trough while EXCLUDING the center
+    # glabella column (`cx ± 0.09*fw`) so a dark maroon Bindi or Tilak never pulls `eye_y` onto the forehead!
+    eye_band_y1 = max(28, fy1 + int(fh * 0.25))
+    eye_band_y2 = min(410, fy1 + int(fh * 0.48))
+    lx1, lx2 = max(16, cx - int(fw * 0.36)), max(20, cx - int(fw * 0.09))
+    rx1, rx2 = min(748, cx + int(fw * 0.09)), min(752, cx + int(fw * 0.36))
+    if eye_band_y2 > eye_band_y1 + 4 and (lx2 > lx1 + 4) and (rx2 > rx1 + 4):
+        left_ocular = arr[eye_band_y1:eye_band_y2, lx1:lx2].mean(axis=-1)
+        right_ocular = arr[eye_band_y1:eye_band_y2, rx1:rx2].mean(axis=-1)
+        bilateral_strip = np.concatenate([left_ocular, right_ocular], axis=1)
+        row_darkness = np.percentile(bilateral_strip, 20, axis=1)
         eye_y = eye_band_y1 + int(np.argmin(row_darkness))
     else:
         eye_y = fy1 + int(fh * 0.36)
@@ -110,10 +131,10 @@ def detect_anatomical_landmarks_from_image(
     return AnatomicalLandmarksDto(
         model_id=model_id, name="Custom Model", model_area=model_area,
         face_bbox=(fx1, fy1, fx2, fy2), cx=cx, eye_y=eye_y, ipd_px=ipd_px,
-        left_ear=(fx1 - 2, ear_y), right_ear=(fx2 + 2, ear_y),
+        left_ear=(max(8, fx1 - 2), ear_y), right_ear=(min(760, fx2 + 2), ear_y),
         tikka_anchor=(cx, fy1 + 8), neck_y=fy2 + int(fh * 0.24),
         neck_width_px=int(np.clip(fw * 1.05, 68, 92)),
-        crown_y=max(24, eye_y - int(fh * 0.38)), wrist_anchor=(cx + 56, fy2 + 245),
+        crown_y=max(24, eye_y - int(fh * 0.38)), wrist_anchor=(min(740, cx + 56), min(980, fy2 + 245)),
     )
 
 

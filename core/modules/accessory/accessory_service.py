@@ -83,9 +83,19 @@ class AccessoryDomainService:
                 return clean_path
             # Non-twin image (e.g. /static/catalog/SV-101.jpg or /outputs/...): force dynamic landmarks
             exp = (explicit_model_id or "").strip().lower()
-            if exp.startswith("m") or any(k in clean_path for k in ("sv-101", "sv-104", "sv-107", "sv-110", "sv-113", "sv-116", "sv-119", "sv-120", "male", "groom")):
+            from pathlib import Path
+            from core.catalog import get_outfit_by_id
+            stem_upper = Path(clean_path).stem.upper()
+            outfit_meta = get_outfit_by_id(stem_upper) if stem_upper.startswith("SV-") else None
+            catalog_gender = (outfit_meta.get("gender", "") if outfit_meta else "").lower()
+            catalog_coll = (outfit_meta.get("collection", "") if outfit_meta else "").lower()
+            if (
+                exp.startswith("m")
+                or catalog_gender == "groom"
+                or any(k in clean_path for k in ("sv-101", "sv-104", "sv-105", "sv-109", "sv-113", "sv-114", "sv-115", "sv-119", "sv-120", "male", "groom"))
+            ):
                 return "custom_groom"
-            if exp.startswith("k") or "kid" in clean_path:
+            if exp.startswith("k") or "kid" in clean_path or "kid" in catalog_coll:
                 return "custom_kid"
             return "custom_user"
 

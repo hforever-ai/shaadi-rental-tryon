@@ -97,22 +97,52 @@ def detect_dynamic_head_bounds(orig_rgb_pil: Image.Image) -> Tuple[int, int, int
     face_xmax = h_xmin + int(np.percentile(pxs, 97))
     face_w = max(32, face_xmax - face_xmin)
 
-    # Anatomical chin limit scales with detected face width (`1.26 * face_w`) so both full-body and selfie work!
-    max_chin_search_y = min(search_h, face_top_y + int(face_w * 1.38))
+    # Framing-aware anatomical bounds: tight collar/shoulder guard for full-body models,
+    # expanded bounds for close-up selfies / half-body portraits / round faces.
+    is_full_body_head = (face_w <= int(W * 0.21)) and (face_top_y <= int(H * 0.15))
+    max_chin_search_y = min(search_h, face_top_y + int(face_w * (1.22 if is_full_body_head else 1.44)))
     face_band = skin_full[face_top_y:max_chin_search_y, h_xmin:h_xmax]
     ys, xs = np.where(face_band)
     if ys.size < 16:
         return 0, default_chin, default_left, default_right
 
-    skin_chin_y = face_top_y + int(np.percentile(ys, 95)) + int(H * 0.004)
-    anatomical_chin_y = face_top_y + int(face_w * 1.24)
-    chin_y = min(skin_chin_y, anatomical_chin_y)
-    chin_y = int(np.clip(chin_y, int(H * 0.162), int(H * 0.62)))
+    skin_chin_y = face_top_y + int(np.percentile(ys, 96)) + int(H * 0.004)
+    if is_full_body_head:
+        anatomical_chin_y = face_top_y + int(face_w * 1.15)
+        chin_y = min(skin_chin_y, anatomical_chin_y)
+        min_chin_bound = max(int(H * 0.10), face_top_y + int(face_w * 0.85))
+        max_chin_bound = min(int(H * 0.214), face_top_y + int(face_w * 1.20))
+        chin_y = int(np.clip(chin_y, min_chin_bound, max(min_chin_bound + 6, max_chin_bound)))
+    else:
+        anatomical_chin_y = face_top_y + int(face_w * 1.42)
+        chin_y = min(skin_chin_y, anatomical_chin_y)
+        min_chin_bound = max(int(H * 0.10), face_top_y + int(face_w * 0.85))
+        max_chin_bound = min(int(H * 0.82), face_top_y + int(face_w * 1.48))
+        chin_y = int(np.clip(chin_y, min_chin_bound, max(min_chin_bound + 8, max_chin_bound)))
 
-    eff_top_y = hair_top_y if hair_top_y > 0 else max(0, face_top_y - int(face_w * 0.32))
-    pad_x = max(int(W * 0.045), int(face_w * 0.26))
-    head_left_x = int(np.clip(face_xmin - pad_x, int(W * 0.12), int(W * 0.36)))
-    head_right_x = int(np.clip(face_xmax + pad_x, int(W * 0.64), int(W * 0.88)))
+    # Scan upward above `face_top_y` for high bridal bun / gajra / maang tikka / safa crown against top corners
+    bg_corner = np.median(
+        np.concatenate([rgb[:8, :12].reshape(-1, 3), rgb[:8, -12:].reshape(-1, 3)], axis=0),
+        axis=0,
+    )
+    crown_scan_top = max(2, face_top_y - int(face_w * 0.88))
+    if face_top_y > crown_scan_top + 4:
+        crown_strip = rgb[crown_scan_top:face_top_y, max(0, face_xmin - 8) : min(W, face_xmax + 8)]
+        crown_fg = np.linalg.norm(crown_strip - bg_corner.reshape((1, 1, 3)), axis=-1) > 22.0
+        crown_rows = np.where(crown_fg.mean(axis=1) >= 0.15)[0]
+        dynamic_crown_y = (crown_scan_top + int(crown_rows[0])) if crown_rows.size > 0 else max(0, face_top_y - int(face_w * 0.36))
+    else:
+        dynamic_crown_y = max(0, face_top_y - int(face_w * 0.36))
+
+    eff_top_y = min(hair_top_y, dynamic_crown_y) if hair_top_y > 0 else dynamic_crown_y
+    if is_full_body_head:
+        pad_x = max(int(W * 0.032), int(face_w * 0.18))
+        head_left_x = int(np.clip(face_xmin - pad_x, int(W * 0.365), int(W * 0.42)))
+        head_right_x = int(np.clip(face_xmax + pad_x, int(W * 0.58), int(W * 0.635)))
+    else:
+        pad_x = max(int(W * 0.045), int(face_w * 0.26))
+        head_left_x = int(np.clip(face_xmin - pad_x, int(W * 0.12), int(W * 0.36)))
+        head_right_x = int(np.clip(face_xmax + pad_x, int(W * 0.64), int(W * 0.88)))
 
     return eff_top_y, chin_y, head_left_x, head_right_x
 
@@ -120,13 +150,13 @@ def detect_dynamic_head_bounds(orig_rgb_pil: Image.Image) -> Tuple[int, int, int
 def _detect_tight_head_oval(pil_img: Image.Image) -> Tuple[int, int, int, int]:
     """
     Locate tight anatomical `(head_top_y, chin_y, tight_left_x, tight_right_x)` without outer-box clamping
-    so `graft_identity_onto_full_body` computes exact 1:1 head scale between half-body and full-body photos.
+    so `graft_identity_onto_full_body` preserves full bridal high buns/gajras and full jawlines.
     """
     W, H = pil_img.size
     ycbcr = np.asarray(pil_img.convert("YCbCr"), dtype=np.float32)
     rgb = np.asarray(pil_img.convert("RGB"), dtype=np.float32)
-    search_h = int(H * 0.65)
-    w1, w2 = int(W * 0.16), int(W * 0.84)
+    search_h = int(H * 0.78)
+    w1, w2 = int(W * 0.12), int(W * 0.88)
     skin = _skin_mask_ycbcr(ycbcr[:search_h, w1:w2], rgb[:search_h, w1:w2])
     row_counts = skin.sum(axis=1)
     valid_rows = np.where(row_counts >= 5)[0]
@@ -143,11 +173,26 @@ def _detect_tight_head_oval(pil_img: Image.Image) -> Tuple[int, int, int, int]:
     fx2 = w1 + int(np.percentile(pxs, 96))
     fw = max(32, fx2 - fx1)
 
-    max_chin = min(search_h, face_top_y + int(fw * 1.36))
+    max_chin = min(search_h, face_top_y + int(fw * 1.44))
     ys, _xs = np.where(skin[face_top_y:max_chin, :])
-    chin_y = face_top_y + (int(np.percentile(ys, 96)) if ys.size >= 10 else int(fw * 1.22))
-    chin_y = min(chin_y, face_top_y + int(fw * 1.26))
-    head_top_y = max(4, face_top_y - int(fw * 0.36))
+    chin_y = face_top_y + (int(np.percentile(ys, 96)) if ys.size >= 10 else int(fw * 1.28))
+    chin_y = min(chin_y, face_top_y + int(fw * 1.40))
+
+    # Upward crown/bun/gajra detector so high buns or maang tikkas are never sliced at 0.36 * fw
+    bg_corner = np.median(
+        np.concatenate([rgb[:8, :12].reshape(-1, 3), rgb[:8, -12:].reshape(-1, 3)], axis=0),
+        axis=0,
+    )
+    crown_scan_top = max(4, face_top_y - int(fw * 0.85))
+    default_top = max(4, face_top_y - int(fw * 0.38))
+    if face_top_y > crown_scan_top + 4:
+        crown_strip = rgb[crown_scan_top:face_top_y, max(0, fx1 - 6) : min(W, fx2 + 6)]
+        crown_fg = np.linalg.norm(crown_strip - bg_corner.reshape((1, 1, 3)), axis=-1) > 22.0
+        crown_rows = np.where(crown_fg.mean(axis=1) >= 0.16)[0]
+        head_top_y = min(default_top, crown_scan_top + int(crown_rows[0])) if crown_rows.size > 0 else default_top
+    else:
+        head_top_y = default_top
+
     pad_w = max(6, int(fw * 0.16))
     return head_top_y, chin_y, max(4, fx1 - pad_w), min(W - 4, fx2 + pad_w)
 

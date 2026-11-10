@@ -154,7 +154,7 @@ def extract_zari_gemstone_loupe_patch(
     """Extract a `4x` magnified circular Zari & Gemstone inspection loupe with a 22K gold bezel."""
     rgb = img.convert("RGB")
     w, h = rgb.size
-    cx, cy = center_xy if center_xy is not None else (int(w * 0.50), int(h * 0.21))
+    cx, cy = center_xy if center_xy is not None else (int(w * 0.50), int(h * 0.52))
     half_crop = max(18, int((out_size / max(1.5, zoom_factor)) / 2.0))
     x1 = max(0, min(w - 2 * half_crop, cx - half_crop))
     y1 = max(0, min(h - 2 * half_crop, cy - half_crop))
@@ -214,8 +214,8 @@ def render_jodi_couple_frame(
     draw.rectangle([622, 122, 624 + pw + 1, 158], fill=(48, 14, 24), outline=(236, 192, 68), width=2)
     draw.text((640, 134), f"GROOM (DULHA) COUTURE  |  3-Day Rent Rs.{groom_rent_inr:,}", fill=(252, 224, 128))
 
-    bride_adorned = _adorn_bride_with_solah_shringar(harmonize_studio_portrait_backdrop(bride_img))
-    b_panel = bride_adorned.resize((pw, ph), Image.Resampling.LANCZOS)
+    bride_clean = harmonize_studio_portrait_backdrop(bride_img)
+    b_panel = bride_clean.resize((pw, ph), Image.Resampling.LANCZOS)
     g_panel = harmonize_studio_portrait_backdrop(groom_img).resize((pw, ph), Image.Resampling.LANCZOS)
     canvas.paste(b_panel, (46, 162))
     canvas.paste(g_panel, (624, 162))
@@ -539,8 +539,6 @@ def render_baraat_family_frame(
 
         py = 166
         harmonized_im = harmonize_studio_portrait_backdrop(im)
-        if idx == 0:
-            harmonized_im = _adorn_bride_with_solah_shringar(harmonized_im)
         panel = harmonized_im.resize((pw, ph), Image.Resampling.LANCZOS)
         canvas.paste(panel, (px, py))
         draw.rectangle([px - 2, py - 2, px + pw + 1, py + ph + 1], outline=(236, 190, 64), width=3)

@@ -42,6 +42,9 @@ class NextGenGapAdapter(LifecyclePipelineAdapter):
         blouse_cut: str,
         sleeve_length: str,
         midriff_coverage: str,
+        standard_size: str = "Auto",
+        custom_chest_in: float | None = None,
+        custom_waist_in: float | None = None,
     ) -> tuple[str, dict[str, Any]]:
         """Render and save a `1200x900` Masterji Tailoring & Blouse-Cut Blueprint Sheet (`US-301`)."""
         slip_img, meta = render_masterji_fitting_slip(
@@ -53,6 +56,9 @@ class NextGenGapAdapter(LifecyclePipelineAdapter):
             blouse_cut=blouse_cut,
             sleeve_length=sleeve_length,
             midriff_coverage=midriff_coverage,
+            standard_size=standard_size,
+            custom_chest_in=custom_chest_in,
+            custom_waist_in=custom_waist_in,
         )
         return self._save_jpeg(slip_img, "masterji_slip"), meta
 

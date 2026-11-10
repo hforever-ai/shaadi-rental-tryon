@@ -12,6 +12,9 @@ class MasterjiFittingSlipRequestDto(BaseDto):
     gender: str = "Bride"
     height_cm: int = Field(default=163, ge=100, le=215)
     heel_inches: float = Field(default=3.0, ge=0.0, le=6.0)
+    standard_size: str = "Auto"
+    custom_chest_in: float | None = Field(default=None, ge=20.0, le=60.0)
+    custom_waist_in: float | None = Field(default=None, ge=18.0, le=56.0)
     fit_preference: str = "Comfort Fit (+1.5 in Margin)"
     blouse_cut: str = "Sweetheart Bridal Cut"
     sleeve_length: str = "Elbow Zardosi Sleeve (11 in)"
@@ -31,6 +34,7 @@ class MasterjiFittingSlipResponseDto(BaseDto):
     status: str = "success"
     output_url: str
     recommended_size: str
+    measurement_source: str = "ESTIMATED_SIZE_GUIDE_VERIFY_AT_TRIAL"
     chest_bust_in: float
     waist_in: float
     hip_in: float

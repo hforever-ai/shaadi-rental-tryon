@@ -51,6 +51,9 @@ class NextGenGapDomainService:
             blouse_cut=request.blouse_cut,
             sleeve_length=request.sleeve_length,
             midriff_coverage=request.midriff_coverage,
+            standard_size=request.standard_size,
+            custom_chest_in=request.custom_chest_in,
+            custom_waist_in=request.custom_waist_in,
         )
         elapsed_ms = TimeUtils.elapsed_ms(t0)
         return MasterjiFittingSlipResponseDto(
@@ -68,6 +71,7 @@ class NextGenGapDomainService:
             midriff_coverage=request.midriff_coverage,
             masterji_summary=meta["masterji_summary"],
             elapsed_ms=elapsed_ms,
+            measurement_source=meta.get("measurement_source", "ESTIMATED_SIZE_GUIDE_VERIFY_AT_TRIAL"),
         )
 
     def create_shaadi_trunk_storyboard(

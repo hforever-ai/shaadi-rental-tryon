@@ -10,12 +10,12 @@ Performance-optimized (< 3ms per photo):
 
 from __future__ import annotations
 
+from collections import OrderedDict
 import base64
 import hashlib
 import io
-import os
 import re
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 import requests
@@ -28,11 +28,26 @@ from core.steps.step4_identity_lock.face_compositor import (
 )
 
 
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434/api/generate")
-ENABLE_OLLAMA_VISION = os.getenv("ENABLE_OLLAMA_VISION", "0") == "1"
+OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
+ENABLE_OLLAMA_VISION = False
 
-# Fast in-memory cache keyed by image fingerprint -> validation report
-_GUARDRAIL_CACHE: Dict[str, Dict[str, Any]] = {}
+# Bounded LRU cache keyed by image fingerprint -> validation report (prevents unbounded memory leak)
+_MAX_GUARDRAIL_CACHE_SIZE = 512
+_GUARDRAIL_CACHE: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+
+
+def _cache_get(fp: str) -> Optional[Dict[str, Any]]:
+    if fp in _GUARDRAIL_CACHE:
+        _GUARDRAIL_CACHE.move_to_end(fp)
+        return _GUARDRAIL_CACHE[fp]
+    return None
+
+
+def _cache_put(fp: str, value: Dict[str, Any]) -> None:
+    _GUARDRAIL_CACHE[fp] = value
+    _GUARDRAIL_CACHE.move_to_end(fp)
+    while len(_GUARDRAIL_CACHE) > _MAX_GUARDRAIL_CACHE_SIZE:
+        _GUARDRAIL_CACHE.popitem(last=False)
 
 
 def normalize_exif_orientation(img: Image.Image) -> Image.Image:
@@ -64,12 +79,16 @@ def _pil_to_base64(img: Image.Image, max_side: int = 384) -> str:
 def _pixel_heuristics_check(img: Image.Image, is_customer: bool = True) -> Tuple[bool, str, Dict[str, Any]]:
     """
     Ultra-fast (< 3ms) pixel-level sanity check for corrupted, tiny, blank,
-    document/text scans, and upper-center face-zone skin presence.
+    document/text scans, and upper-center face-zone skin + ocular structure presence.
+    Handles:
+      - WhatsApp-compressed portraits down to 120x120
+      - Ivory sherwanis / white lehengas against white studio walls (when a face cluster is present)
+      - Distant 12-15ft full-body bridal portraits where the head occupies a small upper cluster
     """
     img = normalize_exif_orientation(img)
     orig_width, orig_height = img.size
 
-    if orig_width < 150 or orig_height < 150:
+    if orig_width < 120 or orig_height < 120:
         return False, f"Image resolution ({orig_width}x{orig_height}) is too small. Please upload a clear photo.", {}
 
     ratio = orig_width / max(orig_height, 1)
@@ -108,12 +127,30 @@ def _pixel_heuristics_check(img: Image.Image, is_customer: bool = True) -> Tuple
         (Yf >= 26)
         & (Yf <= 242)
         & (Cbf >= 72)
-        & (Cbf <= 133)
-        & (Crf >= 131)
-        & (Crf <= 184)
-        & ((Crf - Cbf) >= 14)
+        & (Cbf <= 135)
+        & (Crf >= 130)
+        & (Crf <= 186)
+        & ((Crf - Cbf) >= 13)
     )
     face_skin_ratio = float(np.mean(skin_mask)) if skin_mask.size > 0 else 0.0
+
+    # Compact upper-head cluster check (`y in 0.03..0.28, x in 0.28..0.72`) for distant 15ft full-body portraits
+    # and ivory-on-white studio portraits
+    th1, th2 = max(1, int(h * 0.03)), max(4, int(h * 0.28))
+    tw1, tw2 = int(w * 0.28), int(w * 0.72)
+    tight_head_ycbcr = ycbcr[th1:th2, tw1:tw2]
+    tY, tCb, tCr = tight_head_ycbcr[:, :, 0], tight_head_ycbcr[:, :, 1], tight_head_ycbcr[:, :, 2]
+    tight_skin = (
+        (tY >= 26)
+        & (tY <= 242)
+        & (tCb >= 72)
+        & (tCb <= 135)
+        & (tCr >= 130)
+        & (tCr <= 186)
+        & ((tCr - tCb) >= 13)
+    )
+    upper_head_cluster_ratio = float(np.mean(tight_skin)) if tight_skin.size > 0 else 0.0
+    has_clear_human_head = (face_skin_ratio >= 0.024) or (upper_head_cluster_ratio >= 0.035)
 
     metrics = {
         "width": orig_width,
@@ -123,10 +160,16 @@ def _pixel_heuristics_check(img: Image.Image, is_customer: bool = True) -> Tuple
         "channel_diff": round(channel_diff, 2),
         "sharp_text_edges": round(sharp_text_edges, 4),
         "face_skin_ratio": round(face_skin_ratio, 4),
+        "upper_head_cluster_ratio": round(upper_head_cluster_ratio, 4),
     }
 
-    # 1. Document / Screenshot / Page check
-    if (near_white_ratio > 0.62 and channel_diff < 16.0) or (near_white_ratio > 0.50 and sharp_text_edges > 0.075):
+    # 1. Document / Screenshot / Page check:
+    # Do NOT reject an ivory sherwani / white bridal lehenga on a white studio backdrop when a human face is present!
+    is_white_doc = (near_white_ratio > 0.62 and channel_diff < 16.0) and not has_clear_human_head
+    is_text_page = (near_white_ratio > 0.50 and sharp_text_edges > 0.075) and (
+        not has_clear_human_head or sharp_text_edges > 0.145
+    )
+    if is_white_doc or is_text_page:
         return (
             False,
             "Document or Screenshot Detected: You uploaded a text document, invoice, or screenshot. Please upload a clear portrait photo of a person.",
@@ -134,9 +177,13 @@ def _pixel_heuristics_check(img: Image.Image, is_customer: bool = True) -> Tuple
         )
 
     # 2. For customer photos, require facial skin presence in the upper-center zone
-    # Full-body vertical standing shots from 8-10ft away have a smaller head (~1.2%..2.5% of upper box)
-    min_skin_threshold = 0.012 if orig_height > orig_width * 1.15 else 0.022
-    if is_customer and face_skin_ratio < min_skin_threshold:
+    # Distant 12-15ft full-body bridal lehenga shots have a compact head cluster (`upper_head_cluster_ratio >= 0.014`)
+    is_vertical_full = orig_height > orig_width * 1.15
+    min_skin_threshold = 0.012 if is_vertical_full else 0.022
+    passes_distant_full_body = is_vertical_full and (
+        face_skin_ratio >= 0.0045 and upper_head_cluster_ratio >= 0.014
+    )
+    if is_customer and (face_skin_ratio < min_skin_threshold and not passes_distant_full_body):
         return (
             False,
             "No Human Face Detected: No person was detected in the upper portrait zone (headless garment or object photo). Please upload a clear selfie or standing portrait.",
@@ -150,57 +197,74 @@ def has_human_face_in_upper_zone(img: Image.Image) -> bool:
     """
     Fast (< 2ms) check used by Step 2 (`step2_saree_reconstruction`) to verify whether a
     garment photo already contains a human model wearing an outfit vs a folded/flat cloth packet.
-    Checks the top 22% head zone (`y in 0.03..0.22, x in 0.28..0.72`) where a studio model's
-    head/face sits (above the garment neckline), avoiding warm-colored fabrics on the torso.
+    Supports:
+      - Standard models with dark hair (`hair_ratio >= 0.015`)
+      - Brides with crimson/gold dupatta or veil over the head, henna-treated hair, or maang tikka
+      - Grooms wearing a red, saffron, or ivory Safa/Pagdi (via internal eye/brow horizontal gradient)
     """
     img = normalize_exif_orientation(img)
-    w_orig, h_orig = img.size
-    if h_orig < w_orig * 1.05:
-        # Folded saree counter photos are typically wider or square, whereas full-body models are vertical
-        pass
     work = img.convert("RGB")
     work.thumbnail((256, 256), Image.Resampling.BILINEAR)
     w, h = work.size
     ycbcr = np.asarray(work.convert("YCbCr"), dtype=np.float32)
     rgb = np.asarray(work, dtype=np.float32)
 
-    # Studio model head box: top 3% to 22% height, center 34% to 66% width
-    h1, h2 = max(1, int(h * 0.03)), max(4, int(h * 0.22))
-    w1, w2 = int(w * 0.34), int(w * 0.66)
+    # Studio model head box: top 2% to 24% height, center 26% to 74% width
+    h1, h2 = max(1, int(h * 0.02)), max(4, int(h * 0.24))
+    w1, w2 = int(w * 0.26), int(w * 0.74)
     head_ycbcr = ycbcr[h1:h2, w1:w2]
     head_rgb = rgb[h1:h2, w1:w2]
 
     Yf, Cbf, Crf = head_ycbcr[:, :, 0], head_ycbcr[:, :, 1], head_ycbcr[:, :, 2]
     R, G, B = head_rgb[:, :, 0], head_rgb[:, :, 1], head_rgb[:, :, 2]
 
-    # Human facial skin + dark hair presence in the upper head box
+    not_pale_wall = ~((Yf > 184.0) & ((R - B) < 48.0))
     skin_mask = (
-        (Yf >= 35)
-        & (Yf <= 230)
-        & (Cbf >= 78)
-        & (Cbf <= 126)
-        & (Crf >= 136)
-        & (Crf <= 176)
-        & ((Crf - Cbf) >= 18)
+        not_pale_wall
+        & (Yf >= 32)
+        & (Yf <= 232)
+        & (Cbf >= 74)
+        & (Cbf <= 132)
+        & (Crf >= 132)
+        & (Crf <= 182)
+        & ((Crf - Cbf) >= 16)
         & (R > G)
-        & (G > B * 0.85)
+        & (G > B * 0.82)
     )
-    hair_mask = (Yf < 65) & (np.abs(R - G) < 25) & (np.abs(G - B) < 25)
+    hair_mask = (Yf < 68) & (np.abs(R - G) < 28) & (np.abs(G - B) < 28)
     skin_ratio = float(np.mean(skin_mask)) if skin_mask.size > 0 else 0.0
     hair_ratio = float(np.mean(hair_mask)) if hair_mask.size > 0 else 0.0
-    return (skin_ratio >= 0.075 and hair_ratio >= 0.015) or (skin_ratio >= 0.16)
+
+    # Ocular/brow horizontal contrast check so a bride with a red dupatta/veil over her head
+    # or a groom in a bright safa (no dark hair exposed) still registers as a human face!
+    has_ocular_structure = False
+    ys, xs = np.where(skin_mask)
+    if ys.size >= 16:
+        fy1, fy2 = int(np.percentile(ys, 10)), int(np.percentile(ys, 90))
+        fx1, fx2 = int(np.percentile(xs, 10)), int(np.percentile(xs, 90))
+        if (fy2 - fy1) >= 6 and (fx2 - fx1) >= 6:
+            face_patch_luma = Yf[fy1:fy2, fx1:fx2]
+            vert_grad = float(np.mean(np.abs(np.diff(face_patch_luma, axis=0))))
+            # Real faces have dark eyes/brows/lips creating vertical luminance transitions (`vert_grad >= 5.2`)
+            has_ocular_structure = vert_grad >= 5.2
+
+    return (
+        (skin_ratio >= 0.055 and (hair_ratio >= 0.012 or has_ocular_structure))
+        or (skin_ratio >= 0.14)
+    )
 
 
 def validate_customer_photo(img: Image.Image) -> Dict[str, Any]:
     """
     Validate that the uploaded customer image is a real human photo (selfie or standing)
     and NOT a document, paper, screenshot, object, animal, or headless cloth blob.
-    Executes in < 3ms using cached downsampled YCbCr + edge heuristics.
+    Executes in < 3ms using bounded LRU cached downsampled YCbCr + ocular/edge checks.
     """
     img = normalize_exif_orientation(img)
     fp = _image_fingerprint(img, "cust")
-    if fp in _GUARDRAIL_CACHE:
-        return _GUARDRAIL_CACHE[fp]
+    cached = _cache_get(fp)
+    if cached is not None:
+        return cached
 
     ok, msg, metrics = _pixel_heuristics_check(img, is_customer=True)
     if not ok:
@@ -211,7 +275,7 @@ def validate_customer_photo(img: Image.Image) -> Dict[str, Any]:
             "reason": msg,
             "metrics": metrics,
         }
-        _GUARDRAIL_CACHE[fp] = res
+        _cache_put(fp, res)
         return res
 
     ratio = metrics["width"] / max(metrics["height"], 1)
@@ -228,7 +292,7 @@ def validate_customer_photo(img: Image.Image) -> Dict[str, Any]:
     else:
         framing = "FULL_BODY"
 
-    if not ENABLE_OLLAMA_VISION or metrics.get("face_skin_ratio", 0) >= 0.012:
+    if not ENABLE_OLLAMA_VISION or metrics.get("face_skin_ratio", 0) >= 0.0045:
         res = {
             "valid": True,
             "detected_type": "HUMAN_PERSON",
@@ -236,7 +300,7 @@ def validate_customer_photo(img: Image.Image) -> Dict[str, Any]:
             "reason": f"Verified human portrait ({framing}) — face skin ratio {metrics['face_skin_ratio']:.1%}.",
             "metrics": metrics,
         }
-        _GUARDRAIL_CACHE[fp] = res
+        _cache_put(fp, res)
         return res
 
     b64 = _pil_to_base64(img)
@@ -314,8 +378,9 @@ def validate_garment_photo(img: Image.Image) -> Dict[str, Any]:
     """
     img = normalize_exif_orientation(img)
     fp = _image_fingerprint(img, "garm")
-    if fp in _GUARDRAIL_CACHE:
-        return _GUARDRAIL_CACHE[fp]
+    cached = _cache_get(fp)
+    if cached is not None:
+        return cached
 
     ok, msg, metrics = _pixel_heuristics_check(img, is_customer=False)
     if not ok:
@@ -325,7 +390,7 @@ def validate_garment_photo(img: Image.Image) -> Dict[str, Any]:
             "reason": f"Invalid Outfit Photo: {msg}",
             "metrics": metrics,
         }
-        _GUARDRAIL_CACHE[fp] = res
+        _cache_put(fp, res)
         return res
 
     res = {
@@ -334,7 +399,7 @@ def validate_garment_photo(img: Image.Image) -> Dict[str, Any]:
         "reason": "Verified garment photo.",
         "metrics": metrics,
     }
-    _GUARDRAIL_CACHE[fp] = res
+    _cache_put(fp, res)
     return res
 
 

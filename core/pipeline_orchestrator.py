@@ -112,9 +112,10 @@ def compute_tryon_cache_key(
     else:
         g_fp = f"kiosk:{kiosk_style or 'default'}|{(prompt or '')[:80]}"
 
+    resolved_seed = seed if seed is not None else 42
     return (
         f"{m_fp}|{g_fp}|{provider}|{category}|{garment_photo_type or 'model'}|"
-        f"{drape_style or ''}|{backdrop or ''}|{accessories or ''}|{kiosk_style or ''}|{seed or 42}"
+        f"{drape_style or ''}|{backdrop or ''}|{accessories or ''}|{kiosk_style or ''}|{resolved_seed}"
     )
 
 

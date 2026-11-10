@@ -41,18 +41,40 @@ def _relight_ceremony_card(img: Image.Image, gain_rgb: tuple[float, float, float
     return Image.fromarray(out, mode="RGB")
 
 
+_BRIDE_SIZE_CHART: dict[str, dict[str, float]] = {
+    "S (34)": {"chest": 34.0, "waist": 28.0, "hip": 37.5, "shoulder": 13.8},
+    "M (36)": {"chest": 36.0, "waist": 30.0, "hip": 39.5, "shoulder": 14.3},
+    "L (38-40)": {"chest": 38.5, "waist": 32.5, "hip": 42.0, "shoulder": 14.8},
+    "XL (42)": {"chest": 42.0, "waist": 36.0, "hip": 45.5, "shoulder": 15.5},
+}
+
+_GROOM_SIZE_CHART: dict[str, dict[str, float]] = {
+    "38 Medium": {"chest": 38.5, "waist": 33.0, "hip": 39.0, "shoulder": 17.4},
+    "40 Regular": {"chest": 40.5, "waist": 35.0, "hip": 41.0, "shoulder": 18.0},
+    "42 Broad Royal": {"chest": 42.5, "waist": 37.5, "hip": 43.0, "shoulder": 18.6},
+    "44 Plus Royal": {"chest": 44.5, "waist": 40.0, "hip": 45.0, "shoulder": 19.2},
+}
+
+
 def render_masterji_fitting_slip(
     base_img: Image.Image,
     *,
     gender: str = "Bride",
     height_cm: int = 163,
     heel_inches: float = 3.0,
+    standard_size: str = "Auto",
+    custom_chest_in: float | None = None,
+    custom_waist_in: float | None = None,
     fit_preference: str = "Comfort Fit (+1.5 in Margin)",
     blouse_cut: str = "Sweetheart Bridal Cut",
     sleeve_length: str = "Elbow Zardosi Sleeve (11 in)",
     midriff_coverage: str = "Classic Half-Saree Coverage",
 ) -> tuple[Image.Image, dict[str, Any]]:
-    """Compute anthropometric tailoring metrics and render a `1200x900` Masterji Blueprint Sheet (`US-301`)."""
+    """
+    Compute SKU Garment Size & Alteration Match and render a `1200x900` Masterji Blueprint Sheet (`US-301`).
+    Prioritizes user-entered `custom_chest_in`/`custom_waist_in` or selected `standard_size` over height estimates,
+    and clearly labels `measurement_source` (`USER_ENTERED_OR_SIZE_CHART` vs `ESTIMATED_SIZE_GUIDE_VERIFY_AT_TRIAL`).
+    """
     portrait = harmonize_studio_portrait_backdrop(base_img.convert("RGB"))
     is_groom = gender.strip().lower() == "groom"
     is_kids = gender.strip().lower() == "kids"
@@ -65,28 +87,71 @@ def render_masterji_fitting_slip(
     shoulder_px = max(48.0, float(lm.neck_width_px) * 2.15)
     waist_width_ratio = np.clip(shoulder_px / max(1.0, float(portrait.width)), 0.22, 0.48)
     comfort_delta = 0.8 if "Comfort" in fit_preference else (0.0 if "Sculpted" in fit_preference else 1.2)
+    clean_std_size = (standard_size or "Auto").strip()
+    has_explicit_input = (custom_chest_in is not None) or (custom_waist_in is not None) or (clean_std_size not in ("", "Auto"))
+    measurement_source = (
+        "USER_ENTERED_OR_SIZE_CHART"
+        if has_explicit_input
+        else "ESTIMATED_SIZE_GUIDE_VERIFY_AT_TRIAL"
+    )
 
     if is_kids:
-        chest_in = round(24.0 + (height_cm - 120) * 0.16 + comfort_delta * 0.5, 1)
-        waist_in = round(chest_in - 2.5, 1)
+        chest_in = round(float(custom_chest_in) if custom_chest_in is not None else (24.0 + (height_cm - 120) * 0.16 + comfort_delta * 0.5), 1)
+        waist_in = round(float(custom_waist_in) if custom_waist_in is not None else (chest_in - 2.5), 1)
         hip_in = round(chest_in + 1.5, 1)
         shoulder_in = round(10.5 + (height_cm - 120) * 0.05, 1)
         blouse_len_in = round(height_cm * 0.11, 1)
-        rec_size = "Kids 8-10Y (Custom Margin)"
+        rec_size = clean_std_size if clean_std_size not in ("", "Auto") else "Kids 8-10Y (Custom Margin)"
     elif is_groom:
-        chest_in = round(38.0 + (height_cm - 170) * 0.22 + waist_width_ratio * 4.0 + comfort_delta, 1)
-        waist_in = round(chest_in - 5.5, 1)
-        hip_in = round(chest_in - 1.0, 1)
-        shoulder_in = round(17.2 + (height_cm - 170) * 0.06, 1)
+        if clean_std_size in _GROOM_SIZE_CHART and custom_chest_in is None:
+            spec = _GROOM_SIZE_CHART[clean_std_size]
+            chest_in = round(spec["chest"] + (0.5 if "Comfort" in fit_preference else 0.0), 1)
+            waist_in = round(float(custom_waist_in) if custom_waist_in is not None else spec["waist"], 1)
+            hip_in = spec["hip"]
+            shoulder_in = spec["shoulder"]
+            rec_size = clean_std_size
+        elif custom_chest_in is not None:
+            chest_in = round(float(custom_chest_in), 1)
+            waist_in = round(float(custom_waist_in) if custom_waist_in is not None else (chest_in - 5.5), 1)
+            hip_in = round(chest_in - 1.0, 1)
+            shoulder_in = round(17.2 + (chest_in - 38.0) * 0.25, 1)
+            rec_size = (
+                "38 Medium"
+                if chest_in < 39.5
+                else ("40 Regular" if chest_in < 41.5 else ("42 Broad Royal" if chest_in <= 43.0 else "44 Plus Royal"))
+            )
+        else:
+            chest_in = round(38.0 + (height_cm - 170) * 0.22 + waist_width_ratio * 4.0 + comfort_delta, 1)
+            waist_in = round(chest_in - 5.5, 1)
+            hip_in = round(chest_in - 1.0, 1)
+            shoulder_in = round(17.2 + (height_cm - 170) * 0.06, 1)
+            rec_size = "38 Medium" if chest_in < 39.5 else ("40 Regular" if chest_in < 42.0 else "42 Broad Royal")
         blouse_len_in = round(height_cm * 0.235, 1)
-        rec_size = "38 Medium" if chest_in < 39.5 else ("40 Regular" if chest_in < 42.0 else "42 Broad Royal")
     else:
-        chest_in = round(34.0 + (height_cm - 158) * 0.20 + waist_width_ratio * 3.5 + comfort_delta, 1)
-        waist_in = round(chest_in - 6.0, 1)
-        hip_in = round(chest_in + 3.5, 1)
-        shoulder_in = round(14.0 + (height_cm - 158) * 0.05, 1)
+        if clean_std_size in _BRIDE_SIZE_CHART and custom_chest_in is None:
+            spec = _BRIDE_SIZE_CHART[clean_std_size]
+            chest_in = round(spec["chest"] + (0.5 if "Comfort" in fit_preference else 0.0), 1)
+            waist_in = round(float(custom_waist_in) if custom_waist_in is not None else spec["waist"], 1)
+            hip_in = spec["hip"]
+            shoulder_in = spec["shoulder"]
+            rec_size = clean_std_size
+        elif custom_chest_in is not None:
+            chest_in = round(float(custom_chest_in), 1)
+            waist_in = round(float(custom_waist_in) if custom_waist_in is not None else (chest_in - 6.0), 1)
+            hip_in = round(chest_in + 3.5, 1)
+            shoulder_in = round(13.8 + (chest_in - 34.0) * 0.20, 1)
+            rec_size = (
+                "S (34)"
+                if chest_in < 35.0
+                else ("M (36)" if chest_in < 37.5 else ("L (38-40)" if chest_in <= 40.5 else "XL (42)"))
+            )
+        else:
+            chest_in = round(34.0 + (height_cm - 158) * 0.20 + waist_width_ratio * 3.5 + comfort_delta, 1)
+            waist_in = round(chest_in - 6.0, 1)
+            hip_in = round(chest_in + 3.5, 1)
+            shoulder_in = round(14.0 + (height_cm - 158) * 0.05, 1)
+            rec_size = "S (34)" if chest_in < 35.0 else ("M (36)" if chest_in < 37.5 else "L (38-40)")
         blouse_len_in = round(14.0 + (0.8 if "Zero-Show" in midriff_coverage else 0.0), 1)
-        rec_size = "S (34)" if chest_in < 35.0 else ("M (36)" if chest_in < 37.5 else "L (38-40)")
 
     floor_skirt_in = round(height_cm * 0.245 + float(heel_inches), 1)
 
@@ -101,9 +166,9 @@ def render_masterji_fitting_slip(
     # Top Royal Header Banner
     draw.rectangle([0, 0, W, 78], fill=(28, 17, 20))
     header_title = (
-        "SHAADIVASTRA AI MASTERJI — GROOM SHERWANI, COLLAR & MOJARI BLUEPRINT"
+        "SHAADIVASTRA AI MASTERJI | GROOM SHERWANI, COLLAR & MOJARI BLUEPRINT"
         if is_groom
-        else "SHAADIVASTRA AI MASTERJI — TAILORING & BLOUSE-CUT BLUEPRINT"
+        else "SHAADIVASTRA AI MASTERJI | TAILORING & BLOUSE-CUT BLUEPRINT"
     )
     footwear_tag = f"Mojari / Shoe Lift: +{heel_inches:.1f} in" if is_groom else f"Footwear Heel: +{heel_inches:.1f} in"
     draw.text((28, 14), header_title, fill=(253, 230, 138), font=f_title)
@@ -114,8 +179,8 @@ def render_masterji_fitting_slip(
         font=f_sub,
     )
 
-    # Left Panel: Annotated Model Portrait
-    p_card = ImageOps.fit(portrait, (460, 740), method=Image.Resampling.LANCZOS, centering=(0.5, 0.25))
+    # Left Panel: Annotated Model Portrait (Full Head-to-Toe Contained)
+    p_card = ImageOps.pad(portrait, (460, 740), method=Image.Resampling.LANCZOS, color=(236, 229, 214), centering=(0.5, 0.5))
     canvas.paste(p_card, (32, 102))
     draw.rectangle([32, 102, 492, 842], outline=(180, 140, 80), width=2)
 
@@ -147,7 +212,7 @@ def render_masterji_fitting_slip(
     draw.rectangle([rx0, ry0, rx1, ry0 + 54], fill=(136, 19, 55))
     draw.text(
         (rx0 + 20, ry0 + 16),
-        f"MASTERJI REVERSIBLE FITTING SLIP • SIZE {rec_size}",
+        f"MASTERJI REVERSIBLE FITTING SLIP  |  SIZE {rec_size}",
         fill=(255, 255, 255),
         font=f_sec,
     )
@@ -191,12 +256,17 @@ def render_masterji_fitting_slip(
     sleeve_prefix = "Cuff & Sleeve Finish" if is_groom else "Sleeve Style"
     drape_prefix = "Dupatta / Stole Drape" if is_groom else "Drape & Coverage"
     draw.text((rx0 + 32, cy + 22), spec_heading, fill=(136, 19, 55), font=f_sec)
-    draw.text((rx0 + 32, cy + 54), f"• {cut_prefix}: {blouse_cut}", fill=(17, 17, 17), font=f_row)
-    draw.text((rx0 + 32, cy + 82), f"• {sleeve_prefix}: {sleeve_length}", fill=(17, 17, 17), font=f_row)
-    draw.text((rx0 + 32, cy + 110), f"• {drape_prefix}: {midriff_coverage}", fill=(17, 17, 17), font=f_row)
+    draw.text((rx0 + 32, cy + 54), f"- {cut_prefix}: {blouse_cut}", fill=(17, 17, 17), font=f_row)
+    draw.text((rx0 + 32, cy + 82), f"- {sleeve_prefix}: {sleeve_length}", fill=(17, 17, 17), font=f_row)
+    draw.text((rx0 + 32, cy + 110), f"- {drape_prefix}: {midriff_coverage}", fill=(17, 17, 17), font=f_row)
+    source_note = (
+        "Verified User / Size-Chart Spec | Non-Destructive Kachha-Tanka Included Free"
+        if measurement_source == "USER_ENTERED_OR_SIZE_CHART"
+        else "Estimated Size Guide | Verify Exact Fit During 3-Day Advance Home Trial"
+    )
     draw.text(
         (rx0 + 32, cy + 142),
-        "✓ Guaranteed Non-Destructive Kachha-Tanka Stitching Included Free Before Dispatch",
+        f"[OK] {source_note}",
         fill=(21, 128, 61),
         font=f_row,
     )
@@ -215,6 +285,7 @@ def render_masterji_fitting_slip(
         "blouse_choli_length_in": blouse_len_in,
         "floor_skirt_length_with_heels_in": floor_skirt_in,
         "reversible_margin_in": 2.0,
+        "measurement_source": measurement_source,
         "masterji_summary": summary,
     }
 
@@ -228,15 +299,15 @@ def render_shaadi_trunk_storyboard(
     role: str = "Bride",
     trunk_title: str = "Complete 4-Ceremony Shaadi Trunk (25% Full-Wedding Bundle Off)",
     rents_inr: tuple[int, int, int, int] = (2499, 3999, 4499, 5999),
+    lock_identity_graft: bool = False,
 ) -> tuple[Image.Image, tuple[str, ...], int, int, int]:
     """Render a `1440x960` 4-Ceremony Shaadi Trunk Storyboard with 25% bundle discount (`US-302`)."""
-    is_bride = role.strip().lower() != "groom"
     w_base = harmonize_studio_portrait_backdrop(wedding_img)
 
-    # Lock the same Bride/Groom facial identity & skin tone across all 4 ceremony panels
-    haldi_id = graft_identity_onto_full_body(w_base, haldi_img)
-    mehendi_id = graft_identity_onto_full_body(w_base, mehendi_img)
-    sangeet_id = graft_identity_onto_full_body(w_base, sangeet_img)
+    # Preserve 100% photorealistic lookbook cards by default; only graft if explicitly requested
+    haldi_id = graft_identity_onto_full_body(w_base, haldi_img) if lock_identity_graft else haldi_img
+    mehendi_id = graft_identity_onto_full_body(w_base, mehendi_img) if lock_identity_graft else mehendi_img
+    sangeet_id = graft_identity_onto_full_body(w_base, sangeet_img) if lock_identity_graft else sangeet_img
 
     c1 = _relight_ceremony_card(
         harmonize_studio_portrait_backdrop(haldi_id),
@@ -251,7 +322,7 @@ def render_shaadi_trunk_storyboard(
         (1.05, 0.99, 0.95),
     )
     c4 = _relight_ceremony_card(
-        _adorn_bride_with_solah_shringar(w_base) if is_bride else w_base,
+        w_base,
         (1.08, 1.01, 0.92),
     )
 
@@ -276,13 +347,13 @@ def render_shaadi_trunk_storyboard(
     draw.rectangle([0, 0, W, 86], fill=(42, 20, 27))
     draw.text(
         (28, 14),
-        f"SHAADIVASTRA 4-CEREMONY {role.upper()} TRUNK — {trunk_title.upper()}",
+        f"SHAADIVASTRA 4-CEREMONY {role.upper()} TRUNK  |  {trunk_title.upper()}",
         fill=(253, 230, 138),
         font=f_title,
     )
     draw.text(
         (28, 48),
-        f"4-Ceremony Individual Rent: Rs.{indiv_total:,}  |  Complete Trunk Price (25% Off): Rs.{bundle_rent:,}  |  You Save: Rs.{savings_inr:,}  |  100% Same Identity Locked",
+        f"4-Ceremony Individual Rent: Rs.{indiv_total:,}  |  Complete Trunk Price (25% Off): Rs.{bundle_rent:,}  |  You Save: Rs.{savings_inr:,}  |  100% Photorealistic Lookbook",
         fill=(255, 255, 255),
         font=f_sub,
     )
@@ -298,7 +369,7 @@ def render_shaadi_trunk_storyboard(
         draw.rectangle([x0, y0, x0 + col_w, y0 + 760], fill=(250, 247, 240), outline=(217, 119, 6), width=2)
         draw.rectangle([x0, y0, x0 + col_w, y0 + 44], fill=badge_rgb)
         draw.text((x0 + 14, y0 + 12), label, fill=(255, 255, 255), font=f_card)
-        fitted = ImageOps.fit(img_c, (col_w - 16, 648), method=Image.Resampling.LANCZOS, centering=(0.5, 0.2))
+        fitted = ImageOps.pad(img_c, (col_w - 16, 648), method=Image.Resampling.LANCZOS, color=(236, 229, 214), centering=(0.5, 0.5))
         canvas.paste(fitted, (x0 + 8, y0 + 52))
         draw.rectangle([x0 + 8, y0 + 706, x0 + col_w - 8, y0 + 750], fill=(28, 16, 20))
         draw.text((x0 + 18, y0 + 718), f"Ceremony {idx + 1} Rent: Rs.{rent_val:,}", fill=(253, 230, 138), font=f_card)
@@ -306,7 +377,7 @@ def render_shaadi_trunk_storyboard(
     draw.rectangle([24, 886, W - 24, 942], fill=(21, 128, 61))
     draw.text(
         (42, 904),
-        f"✓ ALL 4 CEREMONY OUTFITS + 135°C STEAM HYGIENE PASSPORTS + FREE ALTERATION FOR RS.{bundle_rent:,} (SAVE RS.{savings_inr:,})",
+        f"[OK] ALL 4 CEREMONY OUTFITS + 135C STEAM HYGIENE PASSPORTS + FREE ALTERATION FOR RS.{bundle_rent:,} (SAVE RS.{savings_inr:,})",
         fill=(255, 255, 255),
         font=f_sub,
     )
