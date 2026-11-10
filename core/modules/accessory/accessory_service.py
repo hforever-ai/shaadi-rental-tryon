@@ -68,16 +68,34 @@ class AccessoryDomainService:
         explicit_model_id: str | None = None,
         preset_model_path: str | None = None,
     ) -> str:
-        """Resolve canonical studio `model_id` (`f1..k3`) from either explicit ID or `/static/models/...` path."""
-        for candidate in (explicit_model_id, preset_model_path):
-            if not StringUtils.is_blank(candidate):
-                clean = candidate.split("?")[0].strip().lower()
-                if clean in {"f1", "f2", "f3", "f4", "m1", "m2", "m3", "m4", "k1", "k2", "k3"}:
-                    return clean
-                for stem, mid in _PATH_TO_MODEL_ID.items():
-                    if stem in clean:
-                        return mid
+        """
+        Resolve canonical studio `model_id` (`f1..k3`) ONLY when `preset_model_path` is an actual
+        `/static/models/model_*` studio twin (or omitted). When `preset_model_path` is a catalog
+        portrait (`/static/catalog/SV-*`) or rendered try-on output (`/outputs/*`), return
+        `"custom_groom"` / `"custom_kid"` / `"custom_user"` so dynamic pixel landmark detection runs.
+        """
+        if not StringUtils.is_blank(preset_model_path):
+            clean_path = preset_model_path.split("?")[0].strip().lower()
+            for stem, mid in _PATH_TO_MODEL_ID.items():
+                if stem in clean_path:
+                    return mid
+            if clean_path in {"f1", "f2", "f3", "f4", "m1", "m2", "m3", "m4", "k1", "k2", "k3"}:
+                return clean_path
+            # Non-twin image (e.g. /static/catalog/SV-101.jpg or /outputs/...): force dynamic landmarks
+            exp = (explicit_model_id or "").strip().lower()
+            if exp.startswith("m") or any(k in clean_path for k in ("sv-101", "sv-104", "sv-107", "sv-110", "sv-113", "sv-116", "sv-119", "sv-120", "male", "groom")):
+                return "custom_groom"
+            if exp.startswith("k") or "kid" in clean_path:
+                return "custom_kid"
+            return "custom_user"
+
         if not StringUtils.is_blank(explicit_model_id):
+            clean = explicit_model_id.split("?")[0].strip().lower()
+            if clean in {"f1", "f2", "f3", "f4", "m1", "m2", "m3", "m4", "k1", "k2", "k3"}:
+                return clean
+            for stem, mid in _PATH_TO_MODEL_ID.items():
+                if stem in clean:
+                    return mid
             return explicit_model_id.strip()
         return "custom_user"
 
@@ -154,9 +172,11 @@ class AccessoryDomainService:
         if self._repo.has_static_landmarks(canonical_mid):
             landmarks = self._repo.get_model_landmarks(canonical_mid)
         else:
+            inferred_area = "Men" if (canonical_mid == "custom_groom" or (request.model_id or "").lower().startswith("m")) else ("Kids" if canonical_mid == "custom_kid" else "Women")
             landmarks = self._adapter.resolve_dynamic_landmarks(
                 base_img,
                 model_id=StringUtils.default_if_blank(canonical_mid, "custom_user"),
+                model_area=inferred_area,
             )
 
         presets: list[AccessoryPresetDto] = []

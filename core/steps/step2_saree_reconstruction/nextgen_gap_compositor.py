@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 import numpy as np
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from core.steps.step2_saree_reconstruction.accessory_compositor import (
     detect_anatomical_landmarks_from_image,
@@ -20,6 +20,17 @@ from core.steps.step2_saree_reconstruction.lifecycle_compositor import (
     _adorn_bride_with_solah_shringar,
     harmonize_studio_portrait_backdrop,
 )
+from core.steps.step4_identity_lock.face_compositor import (
+    graft_identity_onto_full_body,
+)
+
+
+def _font(size: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
+    """Return a scalable Pillow font at `size` px (`Pillow >= 10.1` built-in scalable font)."""
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def _relight_ceremony_card(img: Image.Image, gain_rgb: tuple[float, float, float]) -> Image.Image:
@@ -82,14 +93,25 @@ def render_masterji_fitting_slip(
     W, H = 1200, 900
     canvas = Image.new("RGB", (W, H), (250, 247, 240))
     draw = ImageDraw.Draw(canvas)
+    f_title = _font(20)
+    f_sub = _font(15)
+    f_sec = _font(16)
+    f_row = _font(14)
 
     # Top Royal Header Banner
-    draw.rectangle([0, 0, W, 74], fill=(28, 17, 20))
-    draw.text((28, 16), "SHAADIVASTRA AI MASTERJI — TAILORING & BLOUSE-CUT BLUEPRINT", fill=(253, 230, 138))
+    draw.rectangle([0, 0, W, 78], fill=(28, 17, 20))
+    header_title = (
+        "SHAADIVASTRA AI MASTERJI — GROOM SHERWANI, COLLAR & MOJARI BLUEPRINT"
+        if is_groom
+        else "SHAADIVASTRA AI MASTERJI — TAILORING & BLOUSE-CUT BLUEPRINT"
+    )
+    footwear_tag = f"Mojari / Shoe Lift: +{heel_inches:.1f} in" if is_groom else f"Footwear Heel: +{heel_inches:.1f} in"
+    draw.text((28, 14), header_title, fill=(253, 230, 138), font=f_title)
     draw.text(
-        (28, 42),
-        f"Recommended Fit: {rec_size}  |  Height: {height_cm} cm  |  Footwear Heel: +{heel_inches:.1f} in  |  100% Reversible Kachha-Tanka (+2.0 in)",
+        (28, 44),
+        f"Recommended Fit: {rec_size}  |  Height: {height_cm} cm  |  {footwear_tag}  |  100% Reversible Kachha-Tanka (+2.0 in)",
         fill=(245, 240, 230),
+        font=f_sub,
     )
 
     # Left Panel: Annotated Model Portrait
@@ -97,55 +119,92 @@ def render_masterji_fitting_slip(
     canvas.paste(p_card, (32, 102))
     draw.rectangle([32, 102, 492, 842], outline=(180, 140, 80), width=2)
 
-    guide_rows = [
-        (245, f"Shoulder: {shoulder_in}\""),
-        (320, f"Bust / Chest: {chest_in}\""),
-        (410, f"Waist: {waist_in}\" ({fit_preference.split('(')[0].strip()})"),
-        (510, f"Hip / Flare: {hip_in}\""),
-        (785, f"Floor Hem (+{heel_inches:.1f}\" Heel): {floor_skirt_in}\""),
-    ]
+    guide_rows = (
+        [
+            (245, f"Shoulder Span: {shoulder_in}\""),
+            (320, f"Royal Chest: {chest_in}\""),
+            (410, f"Waist Taper: {waist_in}\" ({fit_preference.split('(')[0].strip()})"),
+            (510, f"Sherwani Ghera / Flare: {hip_in}\""),
+            (785, f"Churidar Outseam (+{heel_inches:.1f}\" Mojari): {floor_skirt_in}\""),
+        ]
+        if is_groom
+        else [
+            (245, f"Shoulder: {shoulder_in}\""),
+            (320, f"Bust / Chest: {chest_in}\""),
+            (410, f"Waist: {waist_in}\" ({fit_preference.split('(')[0].strip()})"),
+            (510, f"Hip / Flare: {hip_in}\""),
+            (785, f"Floor Hem (+{heel_inches:.1f}\" Heel): {floor_skirt_in}\""),
+        ]
+    )
     for gy, glabel in guide_rows:
         draw.line([(54, gy), (470, gy)], fill=(217, 119, 6), width=2)
-        draw.rectangle([62, gy - 22, 330, gy - 2], fill=(28, 17, 20))
-        draw.text((70, gy - 18), glabel, fill=(253, 230, 138))
+        draw.rectangle([62, gy - 26, 412, gy - 2], fill=(28, 17, 20))
+        draw.text((70, gy - 22), glabel, fill=(253, 230, 138), font=f_row)
 
-    # Right Panel: Masterji Specification Sheet & Blouse/Neckline Customizer Card
+    # Right Panel: Masterji Specification Sheet & Role-Aware Customizer Card
     rx0, ry0, rx1, ry1 = 524, 102, 1168, 842
     draw.rectangle([rx0, ry0, rx1, ry1], fill=(255, 255, 255), outline=(220, 210, 195), width=2)
     draw.rectangle([rx0, ry0, rx1, ry0 + 54], fill=(136, 19, 55))
-    draw.text((rx0 + 20, ry0 + 17), f"MASTERJI REVERSIBLE FITTING SLIP • SIZE {rec_size}", fill=(255, 255, 255))
-
-    metrics = [
-        ("1. Recommended Studio Size", rec_size),
-        ("2. Chest / Bust Circumference", f"{chest_in} in (+2.0 in Reversible Margin)"),
-        ("3. Natural Waist Fit", f"{waist_in} in ({fit_preference})"),
-        ("4. Hip / Kalidar Ghera", f"{hip_in} in"),
-        ("5. Shoulder Seam Span", f"{shoulder_in} in"),
-        ("6. Blouse / Jacket Length", f"{blouse_len_in} in"),
-        ("7. Floor Skirt / Saree Fall (with Heels)", f"{floor_skirt_in} in (includes +{heel_inches:.1f} in Heel)"),
-    ]
-    cy = ry0 + 76
-    for label, val in metrics:
-        draw.rectangle([rx0 + 20, cy, rx1 - 20, cy + 48], fill=(250, 247, 240), outline=(232, 224, 212))
-        draw.text((rx0 + 34, cy + 15), label, fill=(87, 83, 78))
-        draw.text((rx0 + 330, cy + 15), val, fill=(17, 17, 17))
-        cy += 58
-
-    # Blouse / Choli / Neckline Customizer Box
-    draw.rectangle([rx0 + 20, cy + 10, rx1 - 20, ry1 - 24], fill=(253, 242, 248), outline=(244, 114, 182), width=2)
-    draw.text((rx0 + 36, cy + 26), "CUSTOM BLOUSE / CHOLI & MODESTY SPECIFICATION", fill=(136, 19, 55))
-    draw.text((rx0 + 36, cy + 56), f"• Neckline Cut: {blouse_cut}", fill=(17, 17, 17))
-    draw.text((rx0 + 36, cy + 84), f"• Sleeve Style: {sleeve_length}", fill=(17, 17, 17))
-    draw.text((rx0 + 36, cy + 112), f"• Drape & Coverage: {midriff_coverage}", fill=(17, 17, 17))
     draw.text(
-        (rx0 + 36, cy + 146),
-        "✓ Guaranteed Non-Destructive Kachha-Tanka Stitching Included Free Before Dispatch",
-        fill=(21, 128, 61),
+        (rx0 + 20, ry0 + 16),
+        f"MASTERJI REVERSIBLE FITTING SLIP • SIZE {rec_size}",
+        fill=(255, 255, 255),
+        font=f_sec,
     )
 
+    metrics = (
+        [
+            ("1. Recommended Groom Size", rec_size),
+            ("2. Royal Chest Circumference", f"{chest_in} in (+2.0 in Reversible Margin)"),
+            ("3. Natural Waist Taper", f"{waist_in} in ({fit_preference})"),
+            ("4. Sherwani Hem Flare / Ghera", f"{hip_in} in"),
+            ("5. Shoulder Seam Span", f"{shoulder_in} in"),
+            ("6. Sherwani / Achkan Coat Length", f"{blouse_len_in} in"),
+            ("7. Churidar / Trouser Outseam (with Mojari)", f"{floor_skirt_in} in (includes +{heel_inches:.1f} in Lift)"),
+        ]
+        if is_groom
+        else [
+            ("1. Recommended Studio Size", rec_size),
+            ("2. Chest / Bust Circumference", f"{chest_in} in (+2.0 in Reversible Margin)"),
+            ("3. Natural Waist Fit", f"{waist_in} in ({fit_preference})"),
+            ("4. Hip / Kalidar Ghera", f"{hip_in} in"),
+            ("5. Shoulder Seam Span", f"{shoulder_in} in"),
+            ("6. Blouse / Jacket Length", f"{blouse_len_in} in"),
+            ("7. Floor Skirt / Saree Fall (with Heels)", f"{floor_skirt_in} in (includes +{heel_inches:.1f} in Heel)"),
+        ]
+    )
+    cy = ry0 + 72
+    for label, val in metrics:
+        draw.rectangle([rx0 + 20, cy, rx1 - 20, cy + 46], fill=(250, 247, 240), outline=(232, 224, 212))
+        draw.text((rx0 + 30, cy + 14), label, fill=(87, 83, 78), font=f_row)
+        draw.text((rx0 + 345, cy + 14), val, fill=(17, 17, 17), font=f_row)
+        cy += 55
+
+    # Role-Aware Customizer Box (Groom Bandhgala/Sherwani vs Bridal Blouse/Choli)
+    draw.rectangle([rx0 + 20, cy + 8, rx1 - 20, ry1 - 20], fill=(253, 242, 248), outline=(244, 114, 182), width=2)
+    spec_heading = (
+        "BESPOKE GROOM COLLAR, CUFF & CHEST TAPER SPECIFICATION"
+        if is_groom
+        else "CUSTOM BLOUSE / CHOLI & MODESTY SPECIFICATION"
+    )
+    cut_prefix = "Collar & Placket" if is_groom else "Neckline Cut"
+    sleeve_prefix = "Cuff & Sleeve Finish" if is_groom else "Sleeve Style"
+    drape_prefix = "Dupatta / Stole Drape" if is_groom else "Drape & Coverage"
+    draw.text((rx0 + 32, cy + 22), spec_heading, fill=(136, 19, 55), font=f_sec)
+    draw.text((rx0 + 32, cy + 54), f"• {cut_prefix}: {blouse_cut}", fill=(17, 17, 17), font=f_row)
+    draw.text((rx0 + 32, cy + 82), f"• {sleeve_prefix}: {sleeve_length}", fill=(17, 17, 17), font=f_row)
+    draw.text((rx0 + 32, cy + 110), f"• {drape_prefix}: {midriff_coverage}", fill=(17, 17, 17), font=f_row)
+    draw.text(
+        (rx0 + 32, cy + 142),
+        "✓ Guaranteed Non-Destructive Kachha-Tanka Stitching Included Free Before Dispatch",
+        fill=(21, 128, 61),
+        font=f_row,
+    )
+
+    foot_word = "Mojari" if is_groom else "Heel"
     summary = (
-        f"Size {rec_size} • Bust/Chest {chest_in}\" • Waist {waist_in}\" • "
-        f"Floor Length {floor_skirt_in}\" (+{heel_inches:.1f}\" Heel) • {blouse_cut}"
+        f"Size {rec_size} • Chest/Bust {chest_in}\" • Waist {waist_in}\" • "
+        f"Length {floor_skirt_in}\" (+{heel_inches:.1f}\" {foot_word}) • {blouse_cut}"
     )
     return canvas, {
         "recommended_size": rec_size,
@@ -172,16 +231,25 @@ def render_shaadi_trunk_storyboard(
 ) -> tuple[Image.Image, tuple[str, ...], int, int, int]:
     """Render a `1440x960` 4-Ceremony Shaadi Trunk Storyboard with 25% bundle discount (`US-302`)."""
     is_bride = role.strip().lower() != "groom"
+    w_base = harmonize_studio_portrait_backdrop(wedding_img)
+
+    # Lock the same Bride/Groom facial identity & skin tone across all 4 ceremony panels
+    haldi_id = graft_identity_onto_full_body(w_base, haldi_img)
+    mehendi_id = graft_identity_onto_full_body(w_base, mehendi_img)
+    sangeet_id = graft_identity_onto_full_body(w_base, sangeet_img)
+
     c1 = _relight_ceremony_card(
-        harmonize_studio_portrait_backdrop(haldi_img),
+        harmonize_studio_portrait_backdrop(haldi_id),
         (1.06, 1.03, 0.94),
     )
-    c2 = harmonize_studio_portrait_backdrop(mehendi_img)
-    c3 = _relight_ceremony_card(
-        harmonize_studio_portrait_backdrop(sangeet_img),
-        (1.03, 0.98, 1.07),
+    c2 = _relight_ceremony_card(
+        harmonize_studio_portrait_backdrop(mehendi_id),
+        (1.02, 1.04, 0.96),
     )
-    w_base = harmonize_studio_portrait_backdrop(wedding_img)
+    c3 = _relight_ceremony_card(
+        harmonize_studio_portrait_backdrop(sangeet_id),
+        (1.05, 0.99, 0.95),
+    )
     c4 = _relight_ceremony_card(
         _adorn_bride_with_solah_shringar(w_base) if is_bride else w_base,
         (1.08, 1.01, 0.92),
@@ -201,13 +269,22 @@ def render_shaadi_trunk_storyboard(
     W, H = 1440, 960
     canvas = Image.new("RGB", (W, H), (28, 16, 20))
     draw = ImageDraw.Draw(canvas)
+    f_title = _font(20)
+    f_sub = _font(15)
+    f_card = _font(15)
 
     draw.rectangle([0, 0, W, 86], fill=(42, 20, 27))
-    draw.text((28, 16), f"SHAADIVASTRA 4-CEREMONY {role.upper()} TRUNK — {trunk_title.upper()}", fill=(253, 230, 138))
     draw.text(
-        (28, 46),
-        f"4-Ceremony Individual Rent: Rs.{indiv_total:,}  |  Complete Trunk Price (25% Off): Rs.{bundle_rent:,}  |  You Save: Rs.{savings_inr:,}",
+        (28, 14),
+        f"SHAADIVASTRA 4-CEREMONY {role.upper()} TRUNK — {trunk_title.upper()}",
+        fill=(253, 230, 138),
+        font=f_title,
+    )
+    draw.text(
+        (28, 48),
+        f"4-Ceremony Individual Rent: Rs.{indiv_total:,}  |  Complete Trunk Price (25% Off): Rs.{bundle_rent:,}  |  You Save: Rs.{savings_inr:,}  |  100% Same Identity Locked",
         fill=(255, 255, 255),
+        font=f_sub,
     )
 
     col_w = 330
@@ -219,18 +296,19 @@ def render_shaadi_trunk_storyboard(
         x0 = x_start + idx * (col_w + gap)
         y0 = 108
         draw.rectangle([x0, y0, x0 + col_w, y0 + 760], fill=(250, 247, 240), outline=(217, 119, 6), width=2)
-        draw.rectangle([x0, y0, x0 + col_w, y0 + 42], fill=badge_rgb)
-        draw.text((x0 + 14, y0 + 13), label, fill=(255, 255, 255))
-        fitted = ImageOps.fit(img_c, (col_w - 16, 650), method=Image.Resampling.LANCZOS, centering=(0.5, 0.2))
-        canvas.paste(fitted, (x0 + 8, y0 + 50))
-        draw.rectangle([x0 + 8, y0 + 708, x0 + col_w - 8, y0 + 750], fill=(28, 16, 20))
-        draw.text((x0 + 18, y0 + 721), f"Ceremony {idx + 1} Rent: Rs.{rent_val:,}", fill=(253, 230, 138))
+        draw.rectangle([x0, y0, x0 + col_w, y0 + 44], fill=badge_rgb)
+        draw.text((x0 + 14, y0 + 12), label, fill=(255, 255, 255), font=f_card)
+        fitted = ImageOps.fit(img_c, (col_w - 16, 648), method=Image.Resampling.LANCZOS, centering=(0.5, 0.2))
+        canvas.paste(fitted, (x0 + 8, y0 + 52))
+        draw.rectangle([x0 + 8, y0 + 706, x0 + col_w - 8, y0 + 750], fill=(28, 16, 20))
+        draw.text((x0 + 18, y0 + 718), f"Ceremony {idx + 1} Rent: Rs.{rent_val:,}", fill=(253, 230, 138), font=f_card)
 
     draw.rectangle([24, 886, W - 24, 942], fill=(21, 128, 61))
     draw.text(
-        (42, 906),
+        (42, 904),
         f"✓ ALL 4 CEREMONY OUTFITS + 135°C STEAM HYGIENE PASSPORTS + FREE ALTERATION FOR RS.{bundle_rent:,} (SAVE RS.{savings_inr:,})",
         fill=(255, 255, 255),
+        font=f_sub,
     )
     return canvas, tuple(labels_out), indiv_total, bundle_rent, savings_inr
 

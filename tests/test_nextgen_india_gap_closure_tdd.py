@@ -183,3 +183,93 @@ def test_given_phase8_request_dtos_when_instantiated_then_immutability_and_defau
     assert req_t.role == "Bride"
     assert req_q.opt_in_stain_protection_waiver is True
     assert req_u.gender == "Bride"
+
+
+def test_given_half_body_waist_up_or_selfie_when_preparing_for_tryon_then_full_body_canvas_synthesized() -> None:
+    """US-401: Half-body waist-up and close-up selfie portraits synthesize a 768x1024 full-body canvas."""
+    # Given
+    from core.steps.step1_guardrail import (
+        prepare_selfie_for_tryon,
+        validate_customer_photo,
+    )
+
+    full_model = Image.open(PROJECT_ROOT / "static/models/model_female_1.jpg").convert("RGB")
+    # Crop top 45% waist-up portrait and resize to vertical 768x1024
+    w, h = full_model.size
+    half_body = full_model.crop((int(w * 0.18), 0, int(w * 0.82), int(h * 0.42))).resize((768, 1024))
+
+    # When
+    check = validate_customer_photo(half_body)
+    synthesized_img, effective_cat = prepare_selfie_for_tryon(
+        half_body, check["framing"], "one-pieces", gender="Bride"
+    )
+
+    # Then
+    assert check["valid"] is True
+    assert check["framing"] in ("HALF_BODY_WAIST_UP", "CLOSEUP_SELFIE")
+    assert effective_cat == "one-pieces"
+    assert synthesized_img.size == (768, 1024)
+
+
+def test_given_sv101_sherwani_catalog_portrait_when_layering_ensemble_then_landmarks_and_single_safa_calibrated() -> None:
+    """US-402: SV-101 catalog portrait resolves dynamic landmarks (eye_y ~ 130) & erases pre-existing turban."""
+    # Given
+    from core.modules.accessory.accessory_service import AccessoryDomainService
+    from core.steps.step2_saree_reconstruction.accessory_compositor import (
+        detect_anatomical_landmarks_from_image,
+    )
+
+    sv101_img = Image.open(PROJECT_ROOT / "static/catalog/SV-101.jpg").convert("RGB")
+
+    # When
+    resolved_mid = AccessoryDomainService.resolve_model_id(
+        explicit_model_id="m2",
+        preset_model_path="/static/catalog/SV-101.jpg",
+    )
+    lm = detect_anatomical_landmarks_from_image(
+        sv101_img, model_id=resolved_mid, model_area="Men"
+    )
+    resp = client.post(
+        "/api/v1/accessories/layer",
+        data={
+            "base_image_url": "/static/catalog/SV-101.jpg",
+            "model_id": "m2",
+            "preset_accessory_ids": "acc_jodhpuri_bandhani_safa,acc_groom_kanthla_mala,acc_haldi_gold_aviator",
+            "venue_lighting": "haldi_sunlight",
+        },
+    )
+
+    # Then
+    assert resolved_mid == "custom_groom"
+    assert 122 <= lm.eye_y <= 138, f"Expected eye_y on SV-101 eyes (~130), got {lm.eye_y}"
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["model_id"] == "custom_groom"
+    out_file = PROJECT_ROOT / payload["output_url"].lstrip("/")
+    assert out_file.exists()
+
+
+def test_given_groom_role_when_rendering_masterji_slip_then_sherwani_collar_and_mojari_metrics_returned() -> None:
+    """US-403: Groom Masterji blueprint uses Sherwani, Bandhgala Collar & Mojari Lift terminology."""
+    # Given
+    req = {
+        "base_image_url": "/static/catalog/SV-101.jpg",
+        "gender": "Groom",
+        "height_cm": 178,
+        "heel_inches": 0.5,
+        "fit_preference": "Comfort Fit (+1.5 in Margin)",
+        "blouse_cut": "Royal Mandarin Bandhgala Collar",
+        "sleeve_length": "Full Bespoke Zardosi Cuff Sleeve",
+        "midriff_coverage": "Sculpted Royal Chest & Shoulder Taper",
+    }
+
+    # When
+    resp = client.post("/api/v1/lifecycle/masterji-fitting-slip", json=req)
+
+    # Then
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "Mojari" in data["masterji_summary"]
+    assert "Royal Mandarin Bandhgala Collar" in data["masterji_summary"]
+    assert data["recommended_size"] in ("38 Medium", "40 Regular", "42 Broad Royal")
+

@@ -19,7 +19,13 @@ from typing import Any, Dict, Tuple
 
 import numpy as np
 import requests
+from pathlib import Path
 from PIL import Image, ImageOps
+
+from core.steps.step4_identity_lock.face_compositor import (
+    detect_dynamic_head_bounds,
+    graft_identity_onto_full_body,
+)
 
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434/api/generate")
@@ -209,8 +215,18 @@ def validate_customer_photo(img: Image.Image) -> Dict[str, Any]:
         return res
 
     ratio = metrics["width"] / max(metrics["height"], 1)
-    is_closeup = ratio > 0.92 and metrics.get("face_skin_ratio", 0) > 0.28
-    framing = "CLOSEUP_SELFIE" if is_closeup else "FULL_BODY"
+    head_top_y, chin_y, _hlx, _hrx = detect_dynamic_head_bounds(img)
+    fh_px = max(1, chin_y - head_top_y)
+    fh_ratio = fh_px / float(max(1, metrics["height"]))
+    metrics["face_height_ratio"] = round(fh_ratio, 4)
+
+    face_skin = metrics.get("face_skin_ratio", 0.0)
+    if fh_ratio > 0.28 or (ratio > 0.92 and face_skin > 0.28):
+        framing = "CLOSEUP_SELFIE"
+    elif fh_ratio > 0.195 or face_skin > 0.165:
+        framing = "HALF_BODY_WAIST_UP"
+    else:
+        framing = "FULL_BODY"
 
     if not ENABLE_OLLAMA_VISION or metrics.get("face_skin_ratio", 0) >= 0.012:
         res = {
@@ -322,20 +338,56 @@ def validate_garment_photo(img: Image.Image) -> Dict[str, Any]:
     return res
 
 
+def synthesize_full_body_from_half_model(
+    img: Image.Image,
+    *,
+    gender: str = "Bride",
+) -> Image.Image:
+    """
+    Synthesize a 100% Head-to-Toe Full-Body Studio Canvas (768x1024) from a close-up
+    selfie or waist-up half-body portrait by grafting the customer's scaled facial
+    identity and skin tone onto a canonical Full-Body Body-Twin base.
+    """
+    rgb = normalize_exif_orientation(img).convert("RGB")
+    g_clean = (gender or "Bride").strip().lower()
+    root_dir = Path(__file__).resolve().parent
+    if g_clean in ("groom", "men", "male", "m"):
+        twin_rel = "static/models/model_male_2.jpg"
+    elif "kid" in g_clean:
+        twin_rel = "static/models/model_kid_girl_1.jpg"
+    else:
+        twin_rel = "static/models/model_female_4.jpg"
+
+    twin_path = root_dir / twin_rel
+    if twin_path.exists():
+        base_twin = Image.open(twin_path).convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
+    else:
+        base_twin = Image.new("RGB", (768, 1024), (244, 238, 229))
+
+    return graft_identity_onto_full_body(rgb, base_twin)
+
+
 def prepare_selfie_for_tryon(
     img: Image.Image,
     framing: str,
     requested_category: str = "one-pieces",
+    *,
+    gender: str = "Bride",
 ) -> Tuple[Image.Image, str]:
     """
     1. Auto-transpose smartphone EXIF orientation so vertical phone photos are never sideways.
     2. Resize oversized uploads (e.g., 4000x3000 phone photos) to max 1024px side for 3x faster VTON inference.
-    3. If the customer uploaded a close-up selfie (`CLOSEUP_SELFIE`), force upper-body (`tops`)
-       framing so the VTON model doesn't squash a full-body lehenga into a headshot.
+    3. If the customer uploaded a close-up selfie (`CLOSEUP_SELFIE`) or waist-up portrait (`HALF_BODY_WAIST_UP`)
+       and requested a full-body outfit (`one-pieces`), automatically synthesize a 768x1024 head-to-toe
+       Full-Body Studio Canvas (`synthesize_full_body_from_half_model`) so they get a complete head-to-toe look!
     """
     rgb = normalize_exif_orientation(img).convert("RGB")
     if max(rgb.size) > 1024:
         rgb.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
-    if framing == "CLOSEUP_SELFIE":
-        return rgb, "tops"
+    cat = (requested_category or "one-pieces").strip().lower()
+    if framing in ("CLOSEUP_SELFIE", "HALF_BODY_WAIST_UP"):
+        if cat == "tops":
+            return rgb, "tops"
+        full_body_canvas = synthesize_full_body_from_half_model(rgb, gender=gender)
+        return full_body_canvas, (requested_category or "one-pieces")
     return rgb, (requested_category or "one-pieces")

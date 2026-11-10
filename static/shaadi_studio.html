@@ -1374,10 +1374,10 @@
               </div>
             </div>
 
-            <!-- US-301: AI Masterji Sizing, Heel-Height & Blouse/Choli Customizer Blueprint -->
+            <!-- US-301 / US-403: Role-Aware AI Masterji Sizing, Footwear & Collar/Blouse Blueprint -->
             <div style="margin-top:12px; background:#FDF2F8; border:1px solid #FBCFE8; border-radius:14px; padding:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-                <span style="font-size:0.78rem; font-weight:800; color:#881337;">
+                <span id="masterjiTitleLabel" style="font-size:0.78rem; font-weight:800; color:#881337;">
                   🪡 AI Masterji Sizing, Heel-Height &amp; Blouse-Cut Blueprint
                 </span>
                 <span style="font-size:0.68rem; font-weight:700; color:#15803D;">+2.0&quot; Reversible Kachha-Tanka</span>
@@ -1388,29 +1388,33 @@
                   <input type="number" id="masterjiHeightCm" class="text-input" value="165" min="110" max="205" style="font-size:0.76rem; padding:6px 8px;" />
                 </div>
                 <div>
-                  <label for="masterjiHeelInches" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); margin-bottom:3px;">Footwear Heel Height</label>
+                  <label id="masterjiHeelLabel" for="masterjiHeelInches" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); margin-bottom:3px;">Footwear Heel Height</label>
                   <select id="masterjiHeelInches" class="select-input" style="font-size:0.76rem; padding:6px 8px;">
                     <option value="0.0">0.0&quot; Flat Mojari / Jutti</option>
+                    <option value="0.5">0.5&quot; Royal Mojari / Jutti</option>
+                    <option value="1.0">1.0&quot; Jodhpuri Formal Shoe</option>
                     <option value="2.0">2.0&quot; Comfort Block Heel</option>
                     <option value="3.0" selected>3.0&quot; Bridal Wedge Heel</option>
                     <option value="4.0">4.0&quot; High Stiletto Heel</option>
                   </select>
                 </div>
                 <div>
-                  <label for="masterjiBlouseCut" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); margin-bottom:3px;">Blouse / Collar Cut</label>
+                  <label id="masterjiCutLabel" for="masterjiBlouseCut" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); margin-bottom:3px;">Blouse / Collar Cut</label>
                   <select id="masterjiBlouseCut" class="select-input" style="font-size:0.76rem; padding:6px 8px;">
                     <option value="Sweetheart Bridal Cut" selected>Sweetheart Bridal Cut</option>
                     <option value="High-Neck Sabyasachi Cut">High-Neck Sabyasachi Cut</option>
                     <option value="Boat-Neck Maharani Cut">Boat-Neck Maharani Cut</option>
-                    <option value="Royal Bandhgala Sherwani Collar">Bandhgala Sherwani Collar</option>
+                    <option value="Royal Mandarin Bandhgala Collar">Royal Mandarin Bandhgala Collar</option>
+                    <option value="Jodhpuri Prince Coat Collar">Jodhpuri Prince Coat Collar</option>
                   </select>
                 </div>
                 <div>
-                  <label for="masterjiCoverage" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); margin-bottom:3px;">Drape &amp; Waist Margin</label>
+                  <label id="masterjiCoverageLabel" for="masterjiCoverage" style="display:block; font-size:0.68rem; font-weight:800; color:var(--text-secondary); margin-bottom:3px;">Drape &amp; Waist Margin</label>
                   <select id="masterjiCoverage" class="select-input" style="font-size:0.76rem; padding:6px 8px;">
                     <option value="Classic Half-Saree Coverage" selected>Classic Bridal Coverage</option>
                     <option value="Zero-Show Modest Long Choli">Zero-Show Modest Long Choli</option>
-                    <option value="Sculpted Bandhgala Taper">Sculpted Groom Taper</option>
+                    <option value="Sculpted Royal Chest &amp; Shoulder Taper">Sculpted Groom Chest Taper</option>
+                    <option value="Royal Shoulder Shawl &amp; Stole">Royal Shoulder Shawl Drape</option>
                   </select>
                 </div>
               </div>
@@ -1502,7 +1506,7 @@
 
   <div id="svGlobalFooter"></div>
 
-  <script src="/static/shaadi_common.js?v=6d89dc3731"></script>
+  <script src="/static/shaadi_common.js?v=7758528f9d"></script>
   <script>
     renderTopNavbar('studio');
     renderGlobalFooter();
@@ -2599,6 +2603,37 @@
       return activePresetModelUrl;
     }
 
+    function syncMasterjiControlsForModelArea(area) {
+      const isGroom = area === 'Men';
+      const titleEl = document.getElementById('masterjiTitleLabel');
+      const heelLbl = document.getElementById('masterjiHeelLabel');
+      const cutLbl = document.getElementById('masterjiCutLabel');
+      const covLbl = document.getElementById('masterjiCoverageLabel');
+      const hInput = document.getElementById('masterjiHeightCm');
+      const heelSel = document.getElementById('masterjiHeelInches');
+      const cutSel = document.getElementById('masterjiBlouseCut');
+      const covSel = document.getElementById('masterjiCoverage');
+      const btnEl = document.getElementById('masterjiSlipBtn');
+
+      if (titleEl) {
+        titleEl.textContent = isGroom
+          ? '🪡 AI Masterji Groom Sherwani, Collar & Mojari Blueprint'
+          : '🪡 AI Masterji Sizing, Heel-Height & Blouse-Cut Blueprint';
+      }
+      if (heelLbl) heelLbl.textContent = isGroom ? 'Footwear / Mojari Lift' : 'Footwear Heel Height';
+      if (cutLbl) cutLbl.textContent = isGroom ? 'Collar & Placket Cut' : 'Blouse / Collar Cut';
+      if (covLbl) covLbl.textContent = isGroom ? 'Sherwani Taper & Stole' : 'Drape & Waist Margin';
+      if (hInput) hInput.value = isGroom ? '178' : (area === 'Kids' ? '132' : '165');
+      if (heelSel) heelSel.value = isGroom ? '0.5' : (area === 'Kids' ? '0.0' : '3.0');
+      if (cutSel) cutSel.value = isGroom ? 'Royal Mandarin Bandhgala Collar' : 'Sweetheart Bridal Cut';
+      if (covSel) covSel.value = isGroom ? 'Sculpted Royal Chest & Shoulder Taper' : 'Classic Half-Saree Coverage';
+      if (btnEl) {
+        btnEl.textContent = isGroom
+          ? '📐 Generate AI Masterji Sherwani & Collar Slip'
+          : '📐 Generate AI Masterji Fitting & Blouse Slip';
+      }
+    }
+
     function syncEnsembleButtonsForModelArea() {
       const area = resolveCurrentModelArea();
       document.querySelectorAll('.ensemble-acc-btn').forEach((btn) => {
@@ -2615,6 +2650,7 @@
           }
         }
       });
+      syncMasterjiControlsForModelArea(area);
     }
 
     function autoMatchCompleteEnsemble() {
@@ -2876,6 +2912,27 @@
       }
     }
 
+    async function _setStageResultImageAndWait(url) {
+      const resImg = document.getElementById('resultImage');
+      if (!resImg) return;
+      document.getElementById('afterEmptyMsg').style.display = 'none';
+      await new Promise((resolve) => {
+        const done = () => {
+          resImg.removeEventListener('load', done);
+          resImg.removeEventListener('error', done);
+          resolve();
+        };
+        resImg.addEventListener('load', done);
+        resImg.addEventListener('error', done);
+        resImg.src = url;
+        resImg.style.display = 'block';
+        if (resImg.complete && resImg.naturalWidth > 0) done();
+      });
+      document.getElementById('saveLookBtn').style.display = 'inline-flex';
+      document.getElementById('downloadResultBtn').href = url;
+      document.getElementById('downloadResultBtn').style.display = 'inline-flex';
+    }
+
     async function runMasterjiFittingSlipFromStudio() {
       const statusEl = document.getElementById('ensembleStatusLive');
       const resImg = document.getElementById('resultImage');
@@ -2884,11 +2941,11 @@
         : (pureOutfitBaseUrl || activePresetModelUrl || '/static/models/model_female_4.jpg');
       const area = resolveCurrentModelArea();
       const genderRole = area === 'Men' ? 'Groom' : (area === 'Kids' ? 'Kids' : 'Bride');
-      const heightCm = parseInt(document.getElementById('masterjiHeightCm')?.value || '165', 10) || 165;
-      const heelInches = parseFloat(document.getElementById('masterjiHeelInches')?.value || '3.0') || 3.0;
-      const blouseCut = document.getElementById('masterjiBlouseCut')?.value || 'Sweetheart Bridal Cut';
-      const coverage = document.getElementById('masterjiCoverage')?.value || 'Classic Half-Saree Coverage';
-      if (statusEl) statusEl.textContent = 'Generating AI Masterji Tailoring, Heel-Height & Blouse-Cut Blueprint Sheet...';
+      const heightCm = parseInt(document.getElementById('masterjiHeightCm')?.value || (genderRole === 'Groom' ? '178' : '165'), 10) || 165;
+      const heelInches = parseFloat(document.getElementById('masterjiHeelInches')?.value ?? (genderRole === 'Groom' ? '0.5' : '3.0'));
+      const blouseCut = document.getElementById('masterjiBlouseCut')?.value || (genderRole === 'Groom' ? 'Royal Mandarin Bandhgala Collar' : 'Sweetheart Bridal Cut');
+      const coverage = document.getElementById('masterjiCoverage')?.value || (genderRole === 'Groom' ? 'Sculpted Royal Chest & Shoulder Taper' : 'Classic Half-Saree Coverage');
+      if (statusEl) statusEl.textContent = 'Generating AI Masterji Tailoring Blueprint Sheet...';
       try {
         const resp = await fetch('/api/v1/lifecycle/masterji-fitting-slip', {
           method: 'POST',
@@ -2897,21 +2954,16 @@
             base_image_url: currentLook,
             gender: genderRole,
             height_cm: heightCm,
-            heel_inches: heelInches,
+            heel_inches: Number.isNaN(heelInches) ? 0.5 : heelInches,
             fit_preference: 'Comfort Fit (+1.5 in Margin)',
             blouse_cut: blouseCut,
-            sleeve_length: genderRole === 'Groom' ? 'Full Bespoke Cuff Sleeve' : 'Elbow Zardosi Sleeve (11 in)',
+            sleeve_length: genderRole === 'Groom' ? 'Full Bespoke Zardosi Cuff Sleeve' : 'Elbow Zardosi Sleeve (11 in)',
             midriff_coverage: coverage,
           }),
         });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.message || 'Masterji fitting slip failed');
-        document.getElementById('afterEmptyMsg').style.display = 'none';
-        resImg.src = data.output_url;
-        resImg.style.display = 'block';
-        document.getElementById('saveLookBtn').style.display = 'inline-flex';
-        document.getElementById('downloadResultBtn').href = data.output_url;
-        document.getElementById('downloadResultBtn').style.display = 'inline-flex';
+        await _setStageResultImageAndWait(data.output_url);
         if (statusEl) {
           statusEl.textContent = `✓ Masterji Slip Ready: ${data.masterji_summary} (+${data.reversible_margin_in}" Kachha-Tanka)`;
         }
@@ -2922,7 +2974,6 @@
 
     async function runShaadiTrunkFromStudio() {
       const statusEl = document.getElementById('ensembleStatusLive');
-      const resImg = document.getElementById('resultImage');
       const { brideUrl, groomUrl, area } = _resolvePartnerLookUrls();
       const isGroom = area === 'Men';
       const payload = isGroom
@@ -2951,12 +3002,7 @@
         });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.message || 'Shaadi Trunk Storyboard failed');
-        document.getElementById('afterEmptyMsg').style.display = 'none';
-        resImg.src = data.output_url;
-        resImg.style.display = 'block';
-        document.getElementById('saveLookBtn').style.display = 'inline-flex';
-        document.getElementById('downloadResultBtn').href = data.output_url;
-        document.getElementById('downloadResultBtn').style.display = 'inline-flex';
+        await _setStageResultImageAndWait(data.output_url);
         if (statusEl) {
           statusEl.textContent = `✓ 4-Ceremony ${data.role} Trunk Ready • Bundle Rent ₹${data.trunk_bundle_rent_inr.toLocaleString('en-IN')} (Save ₹${data.trunk_savings_inr.toLocaleString('en-IN')} / 25% Off)`;
         }
@@ -3082,9 +3128,7 @@
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.message || 'Accessory layering failed');
 
-        document.getElementById('afterEmptyMsg').style.display = 'none';
-        resImg.src = data.output_url;
-        resImg.style.display = 'block';
+        await _setStageResultImageAndWait(data.output_url);
         document.getElementById('sliderAfterImg').src = data.output_url;
         document.getElementById('sliderBeforeImg').src = activePresetModelUrl;
         document.getElementById('toggleSliderBtn').style.display = 'inline-block';

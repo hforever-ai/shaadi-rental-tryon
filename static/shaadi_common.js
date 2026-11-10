@@ -762,17 +762,24 @@ function openGlobalInspectModal(designId) {
 
           <div class="two-col control-group">
             <div>
-              <label class="control-label">Footwear Heel Height (Hem Fit)</label>
+              <label class="control-label">${d.gender === 'Groom' ? 'Footwear / Mojari Lift (Length Fit)' : 'Footwear Heel Height (Hem Fit)'}</label>
               <select id="svModalHeelSelect" class="select-input" onchange="refreshModalRentalTimelineQuote('${d.id}')">
-                <option value="0.0">0.0&quot; Flat Mojari / Jutti</option>
-                <option value="2.0">2.0&quot; Comfort Block Heel</option>
-                <option value="3.0" selected>3.0&quot; Bridal Wedge Heel</option>
-                <option value="4.0">4.0&quot; High Stiletto Heel</option>
+                ${d.gender === 'Groom' ? `
+                  <option value="0.0">0.0&quot; Barefoot / Flat Jutti</option>
+                  <option value="0.5" selected>0.5&quot; Royal Mojari / Jutti</option>
+                  <option value="1.0">1.0&quot; Jodhpuri Formal Oxford Shoe</option>
+                  <option value="1.5">1.5&quot; Elevated Groom Loafer</option>
+                ` : `
+                  <option value="0.0">0.0&quot; Flat Mojari / Jutti</option>
+                  <option value="2.0">2.0&quot; Comfort Block Heel</option>
+                  <option value="3.0" selected>3.0&quot; Bridal Wedge Heel</option>
+                  <option value="4.0">4.0&quot; High Stiletto Heel</option>
+                `}
               </select>
             </div>
             <div>
               <label class="control-label">Alteration Measurements (Optional)</label>
-              <input type="text" name="measurements" id="svModalMeasurementsInput" class="text-input" placeholder="e.g. Chest 40 in, Waist 34 in, +3 in Heel" />
+              <input type="text" name="measurements" id="svModalMeasurementsInput" class="text-input" placeholder="${d.gender === 'Groom' ? 'e.g. Chest 40 in, Collar 16 in, +0.5 in Mojari' : 'e.g. Bust 36 in, Waist 30 in, +3 in Heel'}" />
             </div>
           </div>
 

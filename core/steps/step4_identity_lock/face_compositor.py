@@ -1,10 +1,13 @@
 """
-Step 4 — Post-VTON Dynamic Face & Identity Pixel-Lock Compositor (`face_compositor.py`)
-=======================================================================================
-Restores 100% of the customer's original uncompressed Face, Eyes, Smile, Bindi, and Hair
-above the collar line with a smooth Gaussian alpha feather (`radius=6px`) so facial
-identity never drifts across try-ons — even when the customer's photo has high ceiling
-headroom (face positioned lower in the frame) or slight aspect-ratio differences.
+Step 4 — Post-VTON Dynamic Face, Half-to-Full Identity Graft & Pixel-Lock Compositor (`face_compositor.py`)
+===========================================================================================================
+1. `detect_dynamic_head_bounds`: Locates `(head_top_y, chin_y, head_left_x, head_right_x)` on both
+   full-body portraits (`fh/H <= 0.165`) and half-body/selfie portraits (`fh/H > 0.165`).
+2. `graft_identity_onto_full_body`: Scale-and-translation affine head/face + skin-undertone transfer
+   that fits any Half-Model (selfie / waist-up photo) or reference Bride/Groom identity onto a
+   100% Full-Body Head-to-Toe model or multi-ceremony outfit.
+3. `preserve_person_identity`: Restores 100% of the customer's original face, eyes, smile, and hair
+   onto VTON outputs with automatic scale-normalization fallback when input framing differs.
 """
 
 from typing import Tuple
@@ -18,56 +21,63 @@ def _blur_2d(arr: np.ndarray, radius: float = 6.0) -> np.ndarray:
     return np.array(pil).astype(np.float32) / 255.0
 
 
+def _skin_mask_ycbcr(ycbcr: np.ndarray, rgb: np.ndarray) -> np.ndarray:
+    """Calibrated Fitzpatrick II–VI Indian skin mask in YCbCr + RGB space (excludes pale ivory walls/turbans)."""
+    Yf, Cbf, Crf = ycbcr[:, :, 0], ycbcr[:, :, 1], ycbcr[:, :, 2]
+    R, G, B = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    not_pale_wall = ~((Yf > 184.0) & ((R - B) < 48.0))
+    return (
+        not_pale_wall
+        & (Yf >= 28.0)
+        & (Yf <= 238.0)
+        & (Cbf >= 72.0)
+        & (Cbf <= 136.0)
+        & (Crf >= 130.0)
+        & (Crf <= 186.0)
+        & ((Crf - Cbf) >= 12.0)
+        & (R > G)
+    )
+
+
 def detect_dynamic_head_bounds(orig_rgb_pil: Image.Image) -> Tuple[int, int, int, int]:
     """
     Dynamically locates `(head_top_y, chin_y, head_left_x, head_right_x)` in pixel coordinates.
-    Uses dark hair crown (`Yf < 68`) to isolate the true head/hair column from warm studio
-    backdrops and stops strictly at the chin tip (`face_top_y + 1.24 * face_width` for full-body
-    shots) so original shirt/blouse collars and shoulders never bleed onto VTON garments.
+    Supports both Full-Body portraits (head in top 25%) and Half-Body/Selfie portraits (head in top 65%).
     """
     W, H = orig_rgb_pil.size
     default_chin = int(H * 0.178)
     default_left, default_right = int(W * 0.38), int(W * 0.62)
 
     ycbcr = np.asarray(orig_rgb_pil.convert("YCbCr"), dtype=np.float32)
-    rgb = np.asarray(orig_rgb_pil, dtype=np.float32)
+    rgb = np.asarray(orig_rgb_pil.convert("RGB"), dtype=np.float32)
 
-    search_h = int(H * 0.38)
-    w1, w2 = int(W * 0.28), int(W * 0.72)
+    search_h = int(H * 0.65)
+    w1, w2 = int(W * 0.18), int(W * 0.82)
     sub_ycbcr = ycbcr[:search_h, w1:w2]
     sub_rgb = rgb[:search_h, w1:w2]
 
     Yf, Cbf, Crf = sub_ycbcr[:, :, 0], sub_ycbcr[:, :, 1], sub_ycbcr[:, :, 2]
     R, G, B = sub_rgb[:, :, 0], sub_rgb[:, :, 1], sub_rgb[:, :, 2]
 
-    # 1. Locate dark hair crown to constrain horizontal head span (excludes skin where Cr - Cb >= 12)
+    # 1. Locate dark hair crown to constrain horizontal head span
     hair_mask = (Yf < 68) & (np.abs(R - G) < 30) & (np.abs(G - B) < 30) & ((Crf - Cbf) < 12)
     h_rows = np.where(hair_mask.sum(axis=1) >= 6)[0]
-    if h_rows.size >= 4:
+    if h_rows.size >= 4 and int(h_rows[0]) < int(H * 0.35):
         hair_top_y = int(h_rows[0])
-        hy, hx = np.where(hair_mask[hair_top_y : min(search_h, hair_top_y + int(H * 0.13)), :])
+        hy, hx = np.where(hair_mask[hair_top_y : min(search_h, hair_top_y + int(H * 0.22)), :])
         if hx.size >= 12:
             h_xmin = w1 + int(np.percentile(hx, 2))
             h_xmax = w1 + int(np.percentile(hx, 98))
         else:
-            h_xmin, h_xmax = int(W * 0.34), int(W * 0.66)
+            h_xmin, h_xmax = int(W * 0.26), int(W * 0.74)
     else:
         hair_top_y = 0
         h_xmin, h_xmax = w1, w2
 
-    # 2. Detect facial skin strictly inside the hair-anchored head box (calibrated for Fitzpatrick II-VI Indian skin tones)
-    skin_full = (
-        (ycbcr[:search_h, :, 0] >= 24)
-        & (ycbcr[:search_h, :, 0] <= 242)
-        & (ycbcr[:search_h, :, 1] >= 68)
-        & (ycbcr[:search_h, :, 1] <= 138)
-        & (ycbcr[:search_h, :, 2] >= 126)
-        & (ycbcr[:search_h, :, 2] <= 188)
-        & ((ycbcr[:search_h, :, 2] - ycbcr[:search_h, :, 1]) >= 8)
-        & (rgb[:search_h, :, 0] > rgb[:search_h, :, 1])
-    )
+    # 2. Detect facial skin inside the head search box
+    skin_full = _skin_mask_ycbcr(ycbcr[:search_h, :, :], rgb[:search_h, :, :])
     box_y1 = hair_top_y
-    box_y2 = min(search_h, hair_top_y + int(H * 0.165)) if hair_top_y > 0 else search_h
+    box_y2 = min(search_h, hair_top_y + int(H * 0.48)) if hair_top_y > 0 else search_h
     skin_box = skin_full[box_y1:box_y2, h_xmin:h_xmax]
 
     row_counts = skin_box.sum(axis=1)
@@ -76,42 +86,147 @@ def detect_dynamic_head_bounds(orig_rgb_pil: Image.Image) -> Tuple[int, int, int
         return 0, default_chin, default_left, default_right
 
     face_top_y = box_y1 + int(valid_rows[0])
-    max_chin_search_y = min(search_h, face_top_y + int(H * 0.135))
+    # Estimate face width from the upper-middle face band (forehead/cheeks)
+    probe_h = max(16, int(H * 0.14))
+    probe_band = skin_full[face_top_y : min(search_h, face_top_y + probe_h), h_xmin:h_xmax]
+    pys, pxs = np.where(probe_band)
+    if pys.size < 12:
+        return 0, default_chin, default_left, default_right
+
+    face_xmin = h_xmin + int(np.percentile(pxs, 3))
+    face_xmax = h_xmin + int(np.percentile(pxs, 97))
+    face_w = max(32, face_xmax - face_xmin)
+
+    # Anatomical chin limit scales with detected face width (`1.26 * face_w`) so both full-body and selfie work!
+    max_chin_search_y = min(search_h, face_top_y + int(face_w * 1.38))
     face_band = skin_full[face_top_y:max_chin_search_y, h_xmin:h_xmax]
     ys, xs = np.where(face_band)
     if ys.size < 16:
         return 0, default_chin, default_left, default_right
 
-    face_xmin = h_xmin + int(np.percentile(xs, 3))
-    face_xmax = h_xmin + int(np.percentile(xs, 97))
-    face_w = max(32, face_xmax - face_xmin)
-
-    # Anatomical chin limit: prevents neck/chest skin from pulling chin_y down onto the collar!
     skin_chin_y = face_top_y + int(np.percentile(ys, 95)) + int(H * 0.004)
     anatomical_chin_y = face_top_y + int(face_w * 1.24)
-    if face_w <= int(W * 0.145):
-        chin_y = min(skin_chin_y, anatomical_chin_y)
-    else:
-        chin_y = skin_chin_y
-    chin_y = int(np.clip(chin_y, int(H * 0.148), int(H * 0.345)))
+    chin_y = min(skin_chin_y, anatomical_chin_y)
+    chin_y = int(np.clip(chin_y, int(H * 0.162), int(H * 0.62)))
 
-    # Tight horizontal bounds around hair + ears (never reaching left/right shoulders!)
-    pad_x = int(W * 0.022)
-    head_left_x = int(np.clip(min(h_xmin, face_xmin) - pad_x, int(W * 0.26), int(W * 0.44)))
-    head_right_x = int(np.clip(max(h_xmax, face_xmax) + pad_x, int(W * 0.56), int(W * 0.74)))
+    eff_top_y = hair_top_y if hair_top_y > 0 else max(0, face_top_y - int(face_w * 0.32))
+    pad_x = max(int(W * 0.045), int(face_w * 0.26))
+    head_left_x = int(np.clip(face_xmin - pad_x, int(W * 0.12), int(W * 0.36)))
+    head_right_x = int(np.clip(face_xmax + pad_x, int(W * 0.64), int(W * 0.88)))
 
-    return hair_top_y, chin_y, head_left_x, head_right_x
+    return eff_top_y, chin_y, head_left_x, head_right_x
+
+
+def graft_identity_onto_full_body(
+    source_person_pil: Image.Image,
+    target_full_body_pil: Image.Image,
+    *,
+    harmonize_body_skin: bool = True,
+) -> Image.Image:
+    """
+    Scale-and-translation affine head/face + skin-undertone transfer (`US-401` & `US-404`):
+    Transfers the person's head/face/smile from `source_person_pil` (which may be a Half-Body photo,
+    Close-Up Selfie, or Wedding Hero look) onto `target_full_body_pil` (`768x1024` full-body model/outfit).
+    """
+    src_rgb = (ImageOps.exif_transpose(source_person_pil) or source_person_pil).convert("RGB")
+    tgt_rgb = target_full_body_pil.convert("RGB")
+    W, H = tgt_rgb.size
+
+    s_top, s_chin, s_left, s_right = detect_dynamic_head_bounds(src_rgb)
+    t_top, t_chin, t_left, t_right = detect_dynamic_head_bounds(tgt_rgb)
+
+    sw = max(24, s_right - s_left)
+    sh = max(28, s_chin - s_top)
+    tw = max(24, t_right - t_left)
+    th = max(28, t_chin - t_top)
+
+    src_arr = np.asarray(src_rgb, dtype=np.float32)
+    tgt_arr = np.asarray(tgt_rgb, dtype=np.float32).copy()
+
+    # 1. Harmonize visible body skin on target (hands, neck, midriff) toward source facial skin tone
+    src_ycbcr = np.asarray(src_rgb.convert("YCbCr"), dtype=np.float32)
+    tgt_ycbcr = np.asarray(tgt_rgb.convert("YCbCr"), dtype=np.float32)
+    s_skin = _skin_mask_ycbcr(src_ycbcr[s_top:s_chin, s_left:s_right], src_arr[s_top:s_chin, s_left:s_right])
+    t_skin_head = _skin_mask_ycbcr(tgt_ycbcr[t_top:t_chin, t_left:t_right], tgt_arr[t_top:t_chin, t_left:t_right])
+
+    if harmonize_body_skin and s_skin.sum() >= 25 and t_skin_head.sum() >= 25:
+        s_mean = src_arr[s_top:s_chin, s_left:s_right][s_skin].mean(axis=0)
+        t_mean = tgt_arr[t_top:t_chin, t_left:t_right][t_skin_head].mean(axis=0)
+        delta_rgb = np.clip(s_mean - t_mean, -24.0, 24.0).reshape((1, 1, 3))
+        full_body_skin = _skin_mask_ycbcr(tgt_ycbcr, tgt_arr)
+        skin_alpha = _blur_2d(full_body_skin.astype(np.float32), radius=2.5)[:, :, None]
+        tgt_arr = np.clip(tgt_arr + delta_rgb * skin_alpha * 0.72, 0.0, 255.0)
+
+    # 2. Extract and proportionally scale the source head+face patch to match target head dimensions
+    pad_s_top = max(0, s_top - int(sh * 0.08))
+    pad_s_bot = min(src_rgb.height, s_chin + int(sh * 0.08))
+    pad_s_l = max(0, s_left - int(sw * 0.08))
+    pad_s_r = min(src_rgb.width, s_right + int(sw * 0.08))
+
+    head_crop = src_rgb.crop((pad_s_l, pad_s_top, pad_s_r, pad_s_bot))
+    scale = float(np.clip(0.5 * (tw / float(sw) + th / float(sh)), 0.22, 2.2))
+    new_w = max(28, int(round(head_crop.width * scale)))
+    new_h = max(32, int(round(head_crop.height * scale)))
+    scaled_head = np.asarray(head_crop.resize((new_w, new_h), Image.Resampling.LANCZOS), dtype=np.float32)
+
+    # Align chin & horizontal center
+    chin_offset_in_crop = int(round((s_chin - pad_s_top) * scale))
+    cx_target = (t_left + t_right) // 2
+    paste_x = cx_target - new_w // 2
+    paste_y = t_chin - chin_offset_in_crop
+
+    # 3. Cleanly erase any old hair/crown above target forehead before grafting new head
+    bg_sample = np.median(tgt_arr[max(0, t_top - 10) : max(4, t_top + 6), max(0, t_left - 20) : min(W, t_left + 4)], axis=(0, 1))
+    erase_y1, erase_y2 = max(0, min(t_top, paste_y) - 6), min(H, t_chin - int(th * 0.25))
+    erase_x1, erase_x2 = max(0, min(t_left, paste_x) - 8), min(W, max(t_right, paste_x + new_w) + 8)
+    if erase_y2 > erase_y1 and erase_x2 > erase_x1:
+        yy_e, xx_e = np.mgrid[erase_y1:erase_y2, erase_x1:erase_x2].astype(np.float32)
+        ecx = 0.5 * (erase_x1 + erase_x2)
+        ecy = 0.5 * (erase_y1 + erase_y2)
+        erx = max(12.0, 0.48 * (erase_x2 - erase_x1))
+        ery = max(12.0, 0.48 * (erase_y2 - erase_y1))
+        e_mask = _blur_2d((((xx_e - ecx) / erx) ** 2 + ((yy_e - ecy) / ery) ** 2 <= 1.0).astype(np.float32), radius=4.0)[:, :, None]
+        tgt_arr[erase_y1:erase_y2, erase_x1:erase_x2] = (
+            tgt_arr[erase_y1:erase_y2, erase_x1:erase_x2] * (1.0 - e_mask * 0.85) + bg_sample.reshape((1, 1, 3)) * (e_mask * 0.85)
+        )
+
+    # 4. Build elliptical head+face alpha mask (rejecting bright studio background corners from source crop)
+    yy_p, xx_p = np.mgrid[0:new_h, 0:new_w].astype(np.float32)
+    pcx, pcy = new_w * 0.5, new_h * 0.48
+    prx, pry = new_w * 0.43, new_h * 0.45
+    ellipse = (((xx_p - pcx) / max(1.0, prx)) ** 2 + ((yy_p - pcy) / max(1.0, pry)) ** 2) <= 1.0
+    src_corner_bg = np.median(
+        np.concatenate([scaled_head[:4, :8].reshape(-1, 3), scaled_head[:4, -8:].reshape(-1, 3)], axis=0),
+        axis=0,
+    )
+    not_src_bg = np.linalg.norm(scaled_head - src_corner_bg.reshape((1, 1, 3)), axis=-1) > 20.0
+    raw_alpha = (ellipse & (not_src_bg | (yy_p > new_h * 0.25))).astype(np.float32)
+    feather = _blur_2d(raw_alpha, radius=max(3.0, min(6.0, new_w * 0.045)))[:, :, None]
+
+    x1, y1 = max(0, paste_x), max(0, paste_y)
+    x2, y2 = min(W, paste_x + new_w), min(H, paste_y + new_h)
+    if x2 > x1 and y2 > y1:
+        sub_head = scaled_head[y1 - paste_y : y2 - paste_y, x1 - paste_x : x2 - paste_x]
+        sub_a = feather[y1 - paste_y : y2 - paste_y, x1 - paste_x : x2 - paste_x]
+        tgt_arr[y1:y2, x1:x2] = tgt_arr[y1:y2, x1:x2] * (1.0 - sub_a) + sub_head * sub_a
+
+    return Image.fromarray(np.clip(tgt_arr, 0.0, 255.0).astype(np.uint8), mode="RGB")
 
 
 def preserve_person_identity(orig_person_pil: Image.Image, vton_result_pil: Image.Image) -> Image.Image:
     """
-    Composite the original person's head/face back onto the VTON output if head coordinates align.
-    Uses aspect-aware resizing and dynamic YCbCr chin-line tracking so faces are never stretched
-    and high-ceiling customer smartphone photos still get 100% facial identity lock.
+    Composite the original person's head/face back onto the VTON output.
+    If the customer uploaded a Half-Body / Selfie (`face_w` scale differs from VTON output),
+    automatically delegates to `graft_identity_onto_full_body` so identity is 100% locked!
     """
     try:
         orig_person_pil = ImageOps.exif_transpose(orig_person_pil) or orig_person_pil
         W, H = vton_result_pil.size
+        s_top, s_chin, s_left, s_right = detect_dynamic_head_bounds(orig_person_pil)
+        s_fh_ratio = (s_chin - s_top) / max(1.0, float(orig_person_pil.height))
+        if s_fh_ratio > 0.20:
+            return graft_identity_onto_full_body(orig_person_pil, vton_result_pil, harmonize_body_skin=True)
+
         orig_w, orig_h = orig_person_pil.size
         aspect_diff = abs((orig_w / max(orig_h, 1)) - (W / max(H, 1)))
         if aspect_diff > 0.06:
@@ -126,17 +241,15 @@ def preserve_person_identity(orig_person_pil: Image.Image, vton_result_pil: Imag
 
         head_top_y, chin_y, head_left_x, head_right_x = detect_dynamic_head_bounds(orig_resized)
 
-        # Verify structural alignment in the head zone (instead of full backdrop width)
         head_roi_orig = orig_arr[head_top_y:chin_y, head_left_x:head_right_x, :]
         head_roi_vton = vton_arr[head_top_y:chin_y, head_left_x:head_right_x, :]
         head_patch_diff = float(np.abs(head_roi_orig - head_roi_vton).mean()) if head_roi_orig.size > 0 else 999.0
         if head_patch_diff > 85.0:
-            return vton_result_pil
+            return graft_identity_onto_full_body(orig_person_pil, vton_result_pil, harmonize_body_skin=True)
 
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
         if head_patch_diff <= 42.0:
             head_mask = (yy < float(chin_y)) & (xx > float(head_left_x)) & (xx < float(head_right_x))
-            # Preserve lateral long hair falling along left/right sides of neck while protecting central throat/collar
             box_w = max(40.0, float(head_right_x - head_left_x))
             orig_luma = 0.299 * orig_arr[:, :, 0] + 0.587 * orig_arr[:, :, 1] + 0.114 * orig_arr[:, :, 2]
             lateral_band = (
@@ -149,7 +262,6 @@ def preserve_person_identity(orig_person_pil: Image.Image, vton_result_pil: Imag
             )
             head_mask = head_mask | lateral_band
         else:
-            # Backdrop shifted moderately: use a tight elliptical head+hair contour so background corners are not pasted
             cx = 0.5 * (head_left_x + head_right_x)
             cy = 0.5 * (head_top_y + chin_y)
             rx = max(20.0, 0.48 * (head_right_x - head_left_x))

@@ -557,8 +557,19 @@ async def virtual_tryon(
             )
         detected_framing = customer_check.get("framing", "WAIST_UP")
         enforced_cat = enforce_garment_category(preset_design_id, garment_photo_type, category)
+        inferred_gender = "Bride"
+        if preset_design_id:
+            outfit_meta = get_outfit_by_id(preset_design_id.strip().upper())
+            if outfit_meta and outfit_meta.get("gender"):
+                inferred_gender = outfit_meta["gender"]
+        elif preset_model_path and "male" in preset_model_path.lower() and "female" not in preset_model_path.lower():
+            inferred_gender = "Groom"
+        elif preset_model_path and "kid" in preset_model_path.lower():
+            inferred_gender = "Kids"
         model_pil, effective_category = await asyncio.to_thread(
-            prepare_selfie_for_tryon, model_pil, detected_framing, enforced_cat
+            lambda: prepare_selfie_for_tryon(
+                model_pil, detected_framing, enforced_cat, gender=inferred_gender
+            )
         )
     
         # Calculate aspect ratio and resolution from model image

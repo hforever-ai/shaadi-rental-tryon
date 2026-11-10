@@ -15,17 +15,7 @@ from core.modules.accessory.accessory_model import (
     AnatomicalLandmarksDto,
     VenueLightingProfileDto,
 )
-from core.steps.step2_saree_reconstruction.accessory_compositor import (
-    apply_venue_relighting,
-    composite_eyewear_on_model,
-    composite_jewellery_on_model,
-    composite_kamarbandh_on_model,
-    composite_matha_patti_on_model,
-    composite_nath_on_model,
-    composite_potli_on_model,
-    detect_anatomical_landmarks_from_image,
-    unfold_flat_cloth_to_royal_safa,
-)
+from core.steps.step2_saree_reconstruction import accessory_compositor as _ac
 from core.utils.core_utils import AppBaseError, ErrorCode, StringUtils
 
 
@@ -70,8 +60,11 @@ class AccessoryPipelineAdapter:
         base_img: Image.Image,
         *,
         model_id: str,
+        model_area: str = "Women",
     ) -> AnatomicalLandmarksDto:
-        return detect_anatomical_landmarks_from_image(base_img, model_id=model_id)
+        return _ac.detect_anatomical_landmarks_from_image(
+            base_img, model_id=model_id, model_area=model_area
+        )
 
     def render_ensemble_image(
         self,
@@ -95,7 +88,7 @@ class AccessoryPipelineAdapter:
             current = self._apply_custom_scan(current, landmarks, custom_img, custom_category)
             applied_labels.append(f"Scanned {custom_category.value.replace('_', ' ').title()}")
 
-        current = apply_venue_relighting(current, lighting_profile)
+        current = _ac.apply_venue_relighting(current, lighting_profile)
         if lighting_profile.id.value != "showroom_neutral":
             applied_labels.append(lighting_profile.label)
         return current, tuple(applied_labels)
@@ -135,19 +128,19 @@ class AccessoryPipelineAdapter:
         preset: AccessoryPresetDto,
     ) -> Image.Image:
         if preset.category in (AccessoryCategory.JEWELLERY_SET, AccessoryCategory.NECKLACE, AccessoryCategory.EARRINGS):
-            return composite_jewellery_on_model(img, landmarks, preset=preset, category=preset.category)
+            return _ac.composite_jewellery_on_model(img, landmarks, preset=preset, category=preset.category)
         if preset.category == AccessoryCategory.NOSE_RING:
-            return composite_nath_on_model(img, landmarks, preset=preset)
+            return _ac.composite_nath_on_model(img, landmarks, preset=preset)
         if preset.category == AccessoryCategory.HEADBAND:
-            return composite_matha_patti_on_model(img, landmarks, preset=preset)
+            return _ac.composite_matha_patti_on_model(img, landmarks, preset=preset)
         if preset.category == AccessoryCategory.WAIST_BELT:
-            return composite_kamarbandh_on_model(img, landmarks, preset=preset)
+            return _ac.composite_kamarbandh_on_model(img, landmarks, preset=preset)
         if preset.category == AccessoryCategory.EYEWEAR:
-            return composite_eyewear_on_model(img, landmarks, preset=preset)
+            return _ac.composite_eyewear_on_model(img, landmarks, preset=preset)
         if preset.category == AccessoryCategory.SAFA_TURBAN:
-            return unfold_flat_cloth_to_royal_safa(img, landmarks, preset=preset)
+            return _ac.unfold_flat_cloth_to_royal_safa(img, landmarks, preset=preset)
         if preset.category == AccessoryCategory.POTLI_BAG:
-            return composite_potli_on_model(img, landmarks, preset=preset)
+            return _ac.composite_potli_on_model(img, landmarks, preset=preset)
         return img
 
     def _apply_custom_scan(
@@ -162,11 +155,11 @@ class AccessoryPipelineAdapter:
             AccessoryCategory.NECKLACE,
             AccessoryCategory.EARRINGS,
         ):
-            return composite_jewellery_on_model(img, landmarks, custom_tray_img=custom_img, category=category)
+            return _ac.composite_jewellery_on_model(img, landmarks, custom_tray_img=custom_img, category=category)
         if category == AccessoryCategory.EYEWEAR:
-            return composite_eyewear_on_model(img, landmarks, custom_frame_img=custom_img)
+            return _ac.composite_eyewear_on_model(img, landmarks, custom_frame_img=custom_img)
         if category == AccessoryCategory.SAFA_TURBAN:
-            return unfold_flat_cloth_to_royal_safa(img, landmarks, cloth_img=custom_img)
+            return _ac.unfold_flat_cloth_to_royal_safa(img, landmarks, cloth_img=custom_img)
         if category == AccessoryCategory.POTLI_BAG:
-            return composite_potli_on_model(img, landmarks, custom_potli_img=custom_img)
+            return _ac.composite_potli_on_model(img, landmarks, custom_potli_img=custom_img)
         return img

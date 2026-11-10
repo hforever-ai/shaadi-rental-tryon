@@ -4,6 +4,7 @@ from .validator import (
     validate_customer_photo,
     validate_garment_photo,
     prepare_selfie_for_tryon,
+    synthesize_full_body_from_half_model,
     has_human_face_in_upper_zone,
     _image_fingerprint,
 )
@@ -13,6 +14,7 @@ __all__ = [
     "validate_customer_photo",
     "validate_garment_photo",
     "prepare_selfie_for_tryon",
+    "synthesize_full_body_from_half_model",
     "has_human_face_in_upper_zone",
     "_image_fingerprint",
 ]

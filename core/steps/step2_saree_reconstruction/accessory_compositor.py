@@ -64,7 +64,20 @@ def detect_anatomical_landmarks_from_image(
         np.linalg.norm(roi - bg_upper, axis=-1) > 24.0
     )
     r, g, b = roi[:, :, 0], roi[:, :, 1], roi[:, :, 2]
-    skin = not_bg & (r > 85) & (g > 45) & (b > 25) & ((r - b) > 18) & ((r - g) > 6) & (r < 242) & (b < 188)
+    luma = roi.mean(axis=-1)
+    # Exclude pale ivory/gold turban or cream backdrop pixels from facial skin detection
+    not_pale_turban = ~((luma > 180.0) & ((r - b) < 52.0))
+    skin = (
+        not_bg
+        & not_pale_turban
+        & (r > 85)
+        & (g > 45)
+        & (b > 25)
+        & ((r - b) > 18)
+        & ((r - g) > 6)
+        & (r < 242)
+        & (b < 188)
+    )
     ys, xs = np.where(skin)
     if ys.size < 120:
         return AnatomicalLandmarksDto(
@@ -79,18 +92,28 @@ def detect_anatomical_landmarks_from_image(
     fy1, fy2 = int(ys[f_mask].min()), int(ys[f_mask].max())
     fx1, fx2 = int(np.percentile(xs[f_mask], 5)), int(np.percentile(xs[f_mask], 95))
     cx = (fx1 + fx2) // 2
-    fh = max(64, fy2 - fy1)
+    fh = max(68, fy2 - fy1)
     fw = max(58, fx2 - fx1)
-    eye_y = fy1 + int(fh * 0.40)
-    ear_y = fy1 + int(fh * 0.56)
+    # Lock eye_y onto the dark horizontal pupil/lash trough inside the upper-middle face band
+    eye_band_y1 = max(36, fy1 + int(fh * 0.22))
+    eye_band_y2 = min(260, fy1 + int(fh * 0.48))
+    eye_band_x1 = max(280, cx - int(fw * 0.36))
+    eye_band_x2 = min(490, cx + int(fw * 0.36))
+    if eye_band_y2 > eye_band_y1 + 4 and eye_band_x2 > eye_band_x1 + 8:
+        eye_strip = arr[eye_band_y1:eye_band_y2, eye_band_x1:eye_band_x2].mean(axis=-1)
+        row_darkness = np.percentile(eye_strip, 20, axis=1)
+        eye_y = eye_band_y1 + int(np.argmin(row_darkness))
+    else:
+        eye_y = fy1 + int(fh * 0.36)
+    ear_y = eye_y + int(fh * 0.16)
     ipd_px = int(np.clip(fw * 0.44, 30, 42))
     return AnatomicalLandmarksDto(
         model_id=model_id, name="Custom Model", model_area=model_area,
         face_bbox=(fx1, fy1, fx2, fy2), cx=cx, eye_y=eye_y, ipd_px=ipd_px,
         left_ear=(fx1 - 2, ear_y), right_ear=(fx2 + 2, ear_y),
-        tikka_anchor=(cx, fy1 + 8), neck_y=fy2 + int(fh * 0.22),
+        tikka_anchor=(cx, fy1 + 8), neck_y=fy2 + int(fh * 0.24),
         neck_width_px=int(np.clip(fw * 1.05, 68, 92)),
-        crown_y=max(24, fy1 - 18), wrist_anchor=(cx + 56, fy2 + 245),
+        crown_y=max(24, eye_y - int(fh * 0.38)), wrist_anchor=(cx + 56, fy2 + 245),
     )
 
 
@@ -194,10 +217,18 @@ def _build_preset_jewellery_patches(
 
     if category in (AccessoryCategory.JEWELLERY_SET, AccessoryCategory.NECKLACE):
         is_groom_mala = landmarks.model_area == "Men" or bool(preset and "mala" in preset.id)
-        neck_rgba = render_deep_brdf_necklace_rgba(
-            nw, nh, gold_rgb=gold, gem_rgb=gem, pearl_rgb=pearl, is_groom_mala=is_groom_mala
-        )
-        patches.append((neck_rgba, (landmarks.cx - nw // 2, landmarks.neck_y - 16)))
+        if is_groom_mala:
+            nw = max(84, int(landmarks.neck_width_px * 1.24))
+            nh = max(96, int(nw * 1.38))
+            neck_rgba = render_deep_brdf_necklace_rgba(
+                nw, nh, gold_rgb=gold, gem_rgb=gem, pearl_rgb=pearl, is_groom_mala=True
+            )
+            patches.append((neck_rgba, (landmarks.cx - nw // 2, landmarks.neck_y - 4)))
+        else:
+            neck_rgba = render_deep_brdf_necklace_rgba(
+                nw, nh, gold_rgb=gold, gem_rgb=gem, pearl_rgb=pearl, is_groom_mala=False
+            )
+            patches.append((neck_rgba, (landmarks.cx - nw // 2, landmarks.neck_y - 16)))
 
     if category in (AccessoryCategory.JEWELLERY_SET, AccessoryCategory.EARRINGS) and landmarks.model_area != "Men":
         ew = max(16, int(landmarks.ipd_px * 0.42))
@@ -358,10 +389,24 @@ def unfold_flat_cloth_to_royal_safa(
     std_base = base_img.convert("RGB").resize((768, 1024), Image.Resampling.LANCZOS)
     canvas = np.asarray(std_base, dtype=np.float32).copy()
     head_span = max(78, landmarks.right_ear[0] - landmarks.left_ear[0])
-    sw = int(head_span * 1.40)
-    top_y = max(6, landmarks.crown_y - 16)
-    bot_y = max(top_y + 56, landmarks.eye_y - 18)
+    sw = int(head_span * 1.44)
+    bot_y = max(78, landmarks.eye_y - 14)
+    top_y = max(20, min(landmarks.crown_y - 12, bot_y - 68))
     sh = bot_y - top_y
+
+    # Cleanly erase/inpaint any pre-existing turban or crown dome above the eyebrow line
+    # using row-interpolated studio background wall pixels before compositing the new Safa.
+    erase_x1 = max(48, landmarks.cx - int(sw * 0.58))
+    erase_x2 = min(720, landmarks.cx + int(sw * 0.58))
+    erase_y1 = 4
+    erase_y2 = max(erase_y1 + 10, bot_y - 4)
+    if erase_x2 > erase_x1 + 8 and erase_y2 > erase_y1:
+        span_w = erase_x2 - erase_x1
+        t_x = np.linspace(0.0, 1.0, span_w, dtype=np.float32)[None, :, None]
+        left_wall = np.median(canvas[erase_y1:erase_y2, 12:44], axis=1, keepdims=True)
+        right_wall = np.median(canvas[erase_y1:erase_y2, 724:756], axis=1, keepdims=True)
+        wall_fill = left_wall * (1.0 - t_x) + right_wall * t_x
+        canvas[erase_y1:erase_y2, erase_x1:erase_x2] = wall_fill
 
     if cloth_img is not None:
         c_arr = np.asarray(cloth_img.convert("RGB").resize((64, 64), Image.Resampling.LANCZOS), dtype=np.float32)
