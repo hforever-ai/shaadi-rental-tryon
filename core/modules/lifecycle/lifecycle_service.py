@@ -1,4 +1,4 @@
-"""Layer 4 (Domain Service): India Wedding Lifecycle Orchestrator (Jodi, Parivaar Poll, B2B Gaddi & Hygiene)."""
+"""Layer 4 (Domain Service): India Wedding Lifecycle Orchestrator (Jodi, Parivaar Poll, B2B Gaddi, Reel, Baraat)."""
 
 from __future__ import annotations
 
@@ -8,18 +8,22 @@ from core.modules.lifecycle.lifecycle_adapter import LifecyclePipelineAdapter
 from core.modules.lifecycle.lifecycle_model import (
     B2BGaddiSheetRequestDto,
     B2BGaddiSheetResponseDto,
+    BaraatFamilyFrameRequestDto,
+    BaraatFamilyFrameResponseDto,
     HygienePassportDto,
     JodiCoupleFrameRequestDto,
     JodiCoupleFrameResponseDto,
     ParivaarPollCardRequestDto,
     ParivaarPollCardResponseDto,
+    ZariShimmerReelRequestDto,
+    ZariShimmerReelResponseDto,
 )
 from core.modules.lifecycle.lifecycle_repository import LifecycleRepository
 from core.utils.core_utils import GLOBAL_TELEMETRY, TimeUtils
 
 
 class LifecycleDomainService:
-    """Constructor-injected domain service for Jodi Co-Try-On, Parivaar Poll, B2B Gaddi & Rental Lock."""
+    """Constructor-injected domain service for Jodi Co-Try-On, Parivaar Poll, B2B Gaddi, Reel & Rental Lock."""
 
     def __init__(
         self,
@@ -118,6 +122,57 @@ class LifecycleDomainService:
             output_url=out_url,
             sku_code=request.sku_code,
             drapes_rendered=styles,
+            elapsed_ms=elapsed_ms,
+        )
+
+    def create_zari_shimmer_reel(
+        self,
+        request: ZariShimmerReelRequestDto,
+    ) -> ZariShimmerReelResponseDto:
+        """Render a 10-frame looping Zari-Shimmer & Pallu-Sway GIF + `1200x960` 4-Phase Storyboard (`US-201`)."""
+        t0 = TimeUtils.start_timer_ns()
+        GLOBAL_TELEMETRY.increment_counter("lifecycle.zari_shimmer_reel_total")
+        base_img = self._adapter.load_image_from_url(request.base_image_url)
+        gif_url, board_url, peak_gain = self._adapter.build_zari_shimmer_reel(
+            base_img,
+            num_frames=request.num_frames,
+            duration_ms=request.duration_ms,
+        )
+        elapsed_ms = TimeUtils.elapsed_ms(t0)
+        return ZariShimmerReelResponseDto(
+            reel_gif_url=gif_url,
+            storyboard_url=board_url,
+            num_frames=request.num_frames,
+            peak_sparkle_gain_pct=peak_gain,
+            elapsed_ms=elapsed_ms,
+        )
+
+    def create_baraat_family_frame(
+        self,
+        request: BaraatFamilyFrameRequestDto,
+    ) -> BaraatFamilyFrameResponseDto:
+        """Render a `1400x980` 4-Person Parivaar/Baraat Family Coordinator Frame (`US-202`)."""
+        t0 = TimeUtils.start_timer_ns()
+        GLOBAL_TELEMETRY.increment_counter("lifecycle.baraat_family_frame_total")
+        bride_img = self._adapter.load_image_from_url(request.bride_image_url)
+        groom_img = self._adapter.load_image_from_url(request.groom_image_url)
+        woman_img = self._adapter.load_image_from_url(request.family_woman_image_url)
+        kid_img = self._adapter.load_image_from_url(request.kid_image_url)
+        out_url, score_pct, note, combined_rent, savings_inr = self._adapter.build_baraat_family_frame(
+            bride_img,
+            groom_img,
+            woman_img,
+            kid_img,
+            family_title=request.family_title,
+            rents_inr=request.rents_inr,
+        )
+        elapsed_ms = TimeUtils.elapsed_ms(t0)
+        return BaraatFamilyFrameResponseDto(
+            output_url=out_url,
+            harmony_score_pct=score_pct,
+            palette_note=note,
+            combined_rent_inr=combined_rent,
+            family_savings_inr=savings_inr,
             elapsed_ms=elapsed_ms,
         )
 

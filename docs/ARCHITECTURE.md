@@ -184,6 +184,10 @@ $$I_{\text{spec}} = k_s \cdot \max\left(0, \mathbf{N} \cdot \mathbf{H}\right)^{\
    - Takes 1 folded counter saree photo (`SV-117` or uploaded image), unfolds it across all 4 Indian regional drapes (*Nivi Classic*, *Gujarati Seedha Pallu*, *Bengali Athpourey*, *Maharashtrian Nauvari*) into a `1200×1500` wholesale catalog sheet, and prints the **100% Unchanged Counter Packet + Extracted Body & Zari Border Swatches** at the bottom.
 4. **7-Day (`±3 Day`) Rental Date-Collision Lock & Digital Hygiene Passport (`POST /api/v1/bookings`)**:
    - Blocks overlapping reservations for the same `(design_id, size)` within `±3 days` (`409 Conflict`) to guarantee outbound shipping + 3-day event wear + return transit + **6-Stage 135°C Steam + 254nm UV-C + Ozone Sanitization**, and issues a deterministic `HygienePassportDto` (`HYG-...` + `SEAL-UV254-...`).
+5. **3-Second "Zari-Shimmer & Pallu-Sway" Motion Micro-Reel (`POST /api/v1/lifecycle/zari-shimmer-reel`, `US-201`)**:
+   - Synthesizes a 10-frame looping animated GIF (`/outputs/zari_reel_<hash>.gif`) + a `1200×960` 4-Phase Specular Shimmer Storyboard (`/outputs/zari_storyboard_<hash>.jpg`). Sweeps a diagonal 22K gold & diamond spotlight across the Zari border and 3D-BRDF jewellery while applying a gentle lower-pleat silk breeze wave ($\Delta x(y, \theta_k) = A(y)\sin(y/24 + \theta_k)$ for $y > 272$) with the upper face, hair, and hands 100% locked.
+6. **"Parivaar / Baraat" 4-Person Family Theme Coordinator Frame (`POST /api/v1/lifecycle/baraat-family-frame`, `US-202`)**:
+   - Composites **Bride (`Dulhan`)**, **Groom (`Dulha`)**, **Parivaar Woman (`Sister / Mother`)**, and **Kid (`Baraat Junior`)** side-by-side inside a `1400×980` Royal Mandap frame, extracts dominant weave swatches, computes **4-Way Family Chromatic Harmony (`86.5–99.1%`)**, and applies a **20% Parivaar 4-Outfit Group Rental Bundle Discount**.
 
 ---
 
@@ -196,6 +200,8 @@ $$I_{\text{spec}} = k_s \cdot \max\left(0, \mathbf{N} \cdot \mathbf{H}\right)^{\
 | `GET /api/v1/accessories/catalog` | `accessory_router.py` | Query 12 Deep 3D-BRDF presets & 4 venue lighting modes (filterable by `category`, `model_area`) |
 | `POST /api/v1/accessories/layer` | `accessory_router.py` | `<350ms` instant stacking of presets, custom velvet-tray/frame/safa scans & venue lighting |
 | `POST /api/v1/lifecycle/jodi-frame` | `lifecycle_router.py` | Render `1200×960` Bride + Groom Royal Mandap Frame + Harmony Score + 15% Jodi Bundle Discount |
+| `POST /api/v1/lifecycle/baraat-family-frame` | `lifecycle_router.py` | Render `1400×980` 4-Person Parivaar/Baraat Family Frame + 4-Way Harmony + 20% Group Discount |
+| `POST /api/v1/lifecycle/zari-shimmer-reel` | `lifecycle_router.py` | Render 10-Frame Looping Zari-Shimmer & Pallu-Sway GIF + `1200×960` 4-Phase Specular Storyboard |
 | `POST /api/v1/lifecycle/parivaar-poll-card` | `lifecycle_router.py` | Render `1080×1350` WhatsApp Family Poll Card (`Look A vs Look B` + `4×` Zari Loupe + `wa.me` link) |
 | `POST /api/v1/lifecycle/b2b-gaddi-sheet` | `lifecycle_router.py` | Render `1200×1500` B2B 4-Regional-Drape Wholesale Catalog Sheet from 1 folded counter saree |
 | `POST /api/v1/bookings` | `api_server.py` + `lifecycle` | Create 3-day rental reservation with `±3 day` (`7-day`) collision lock (`409 Conflict`) + `hygiene_passport` |
@@ -205,13 +211,13 @@ $$I_{\text{spec}} = k_s \cdot \max\left(0, \mathbf{N} \cdot \mathbf{H}\right)^{\
 
 ---
 
-## 6. Automated TDD Verification Matrix (`55/55 Passing Tests`)
+## 6. Automated TDD Verification Matrix (`57/57 Passing Tests`)
 
 | Test Suite File | Stories / Scope Covered | Test Count |
 | :--- | :--- | :--- |
 | [`tests/test_saree_pallu_multiside_qa.py`](../tests/test_saree_pallu_multiside_qa.py) | 1–3 Multi-Side Saree Zone Splitter, Contrast Pallu Aanchal Lock, Right-Side-Up Motif Tiling | `4` |
 | [`tests/test_ensemble_accessory_vton_tdd.py`](../tests/test_ensemble_accessory_vton_tdd.py) | `US-001..US-005`: 11-Model IPD=63mm Landmarks, Velvet-Tray De-Velvet, Zero-CAD Eyewear, Royal Safa, Deep 3D-BRDF Normals, Unified Bootstrap | `9` |
-| [`tests/test_india_lifecycle_jodi_b2b_tdd.py`](../tests/test_india_lifecycle_jodi_b2b_tdd.py) | `US-101..US-106`: Solah-Shringar (`Nath`, `Matha Patti`, `Kamarbandh`), Jodi Frame, Parivaar WhatsApp Poll + `4×` Loupe, B2B 4-Drape Sheet, 7-Day Booking Collision Lock (`409`) + Hygiene Passport | `6` |
+| [`tests/test_india_lifecycle_jodi_b2b_tdd.py`](../tests/test_india_lifecycle_jodi_b2b_tdd.py) | `US-101..US-106`, `US-201..US-202`: Solah-Shringar (`Nath`, `Matha Patti`, `Kamarbandh`), Jodi Frame, Parivaar WhatsApp Poll + `4×` Loupe, B2B 4-Drape Sheet, 7-Day Booking Collision Lock (`409`), 3s Zari-Shimmer Reel, 4-Person Baraat Family Frame | `8` |
 | [`tests/test_canonical_skills_alignment.py`](../tests/test_canonical_skills_alignment.py) | Layer 0 Core Utilities, 5-Layer File Line Budgets, 3-Tier Health Probes, GEO `/llms.txt`, Mobile PWA Tab Bar | `6` |
 | [`tests/test_tdd_pipeline_edge_cases.py`](../tests/test_tdd_pipeline_edge_cases.py) | 30 Real-World Computer Vision, Security (SSRF/XSS), Concurrency, PSNR/SSIM & Identity Lock Benchmarks | `30` |
 

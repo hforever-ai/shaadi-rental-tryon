@@ -85,3 +85,7 @@ flowchart TD
   - *Given* an active booking for `(design_id="SV-102", size="M (38)", event_date="2026-12-10")`, *When* another booking is requested for the same `(design_id, size)` within `±3 days` (`2026-12-11`), *Then* `POST /api/v1/bookings` returns `409 Conflict` with alternative dates, and valid bookings include a `hygiene_passport` object.
 - **US-106 (Studio UI Magnifier Loupe & Saved Ensemble Fix)**:
   - *Given* a layered ensemble look in `static/shaadi_studio.html`, *When* the user saves the look or clicks `Jodi Couple Frame` / `WhatsApp Family Card` / `B2B 4-Drape Sheet`, *Then* the exact layered ensemble URL and active accessory IDs are preserved.
+- **US-201 (3-Second "Zari-Shimmer & Pallu-Sway" Motion Micro-Reel)**:
+  - *Given* any fitted look or studio model, *When* `POST /api/v1/lifecycle/zari-shimmer-reel` is called, *Then* it synthesizes a 10-frame looping animated GIF (`/outputs/zari_reel_<hash>.gif`) and a `1200×960` 4-Phase Specular Storyboard (`/outputs/zari_storyboard_<hash>.jpg`) with `+18–38%` 22K gold/diamond sparkle gain and 100% locked face/identity.
+- **US-202 ("Parivaar / Baraat" 4-Person Family Theme Coordinator Frame)**:
+  - *Given* Bride, Groom, Parivaar Woman, and Kid looks, *When* `POST /api/v1/lifecycle/baraat-family-frame` is called, *Then* it returns a `1400×980` 4-Person Royal Mandap Frame with `harmony_score_pct >= 86.0`, dominant weave RGB swatches, and a 20% Parivaar 4-Outfit Group Rental Bundle Discount.

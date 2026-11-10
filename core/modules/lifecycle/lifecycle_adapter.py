@@ -5,27 +5,22 @@ from __future__ import annotations
 import hashlib
 import io
 from pathlib import Path
-
 from PIL import Image
 
 from core.steps.step2_saree_reconstruction.lifecycle_compositor import (
     render_b2b_gaddi_four_drape_sheet,
+    render_baraat_family_frame,
     render_jodi_couple_frame,
     render_parivaar_whatsapp_poll_card,
+    render_zari_shimmer_micro_reel,
 )
 from core.utils.core_utils import AppBaseError, ErrorCode, StringUtils
 
 
 class LifecyclePipelineAdapter:
-    """Adapter that loads studio/output images and saves rendered Jodi, Parivaar & B2B sheets."""
+    """Adapter that loads studio/output images and saves rendered Jodi, Parivaar, B2B, Reel & Baraat sheets."""
 
-    def __init__(
-        self,
-        *,
-        project_root: str | Path,
-        outputs_dir: str | Path,
-        models_dir: str | Path,
-    ) -> None:
+    def __init__(self, *, project_root: str | Path, outputs_dir: str | Path, models_dir: str | Path) -> None:
         self._project_root = Path(project_root).resolve()
         self._outputs_dir = Path(outputs_dir).resolve()
         self._models_dir = Path(models_dir).resolve()
@@ -34,11 +29,7 @@ class LifecyclePipelineAdapter:
     def load_image_from_url(self, image_url: str) -> Image.Image:
         """Load an image from `/outputs/...`, `/static/...`, full URL, or `data:image/` on disk."""
         if StringUtils.is_blank(image_url):
-            raise AppBaseError(
-                code=ErrorCode.VALIDATION_FAILED,
-                message="image_url cannot be empty",
-                http_status=400,
-            )
+            raise AppBaseError(code=ErrorCode.VALIDATION_FAILED, message="image_url cannot be empty", http_status=400)
         raw = image_url.strip()
         if raw.startswith("data:image/") and ";base64," in raw:
             import base64
@@ -49,12 +40,12 @@ class LifecyclePipelineAdapter:
         clean_rel = raw.split("?")[0].strip().lstrip("/")
         if clean_rel == "static/catalog/folded_saree_packet_real.jpg":
             clean_rel = "static/catalog/SV-117.jpg"
+        elif clean_rel == "static/models/model_kids_1.jpg":
+            clean_rel = "static/models/model_kid_girl_1.jpg"
         candidate = (self._project_root / clean_rel).resolve()
         if not candidate.is_relative_to(self._project_root) or not candidate.exists() or not candidate.is_file():
             raise AppBaseError(
-                code=ErrorCode.NOT_FOUND,
-                message=f"Image not found on disk: {image_url}",
-                http_status=404,
+                code=ErrorCode.NOT_FOUND, message=f"Image not found on disk: {image_url}", http_status=404
             )
         return Image.open(candidate).convert("RGB")
 
@@ -64,9 +55,7 @@ class LifecyclePipelineAdapter:
             return Image.open(io.BytesIO(raw_bytes)).convert("RGB")
         except Exception as exc:
             raise AppBaseError(
-                code=ErrorCode.VALIDATION_FAILED,
-                message="Invalid uploaded image bytes",
-                http_status=400,
+                code=ErrorCode.VALIDATION_FAILED, message="Invalid uploaded image bytes", http_status=400
             ) from exc
 
     def _save_jpeg(self, img: Image.Image, prefix: str) -> str:
@@ -76,6 +65,12 @@ class LifecyclePipelineAdapter:
         digest = hashlib.sha256(raw).hexdigest()[:14]
         fname = f"{prefix}_{digest}.jpg"
         (self._outputs_dir / fname).write_bytes(raw)
+        return f"/outputs/{fname}"
+
+    def _save_gif(self, gif_bytes: bytes, prefix: str) -> str:
+        digest = hashlib.sha256(gif_bytes).hexdigest()[:14]
+        fname = f"{prefix}_{digest}.gif"
+        (self._outputs_dir / fname).write_bytes(gif_bytes)
         return f"/outputs/{fname}"
 
     def build_jodi_frame(
@@ -96,8 +91,7 @@ class LifecyclePipelineAdapter:
             bride_rent_inr=bride_rent_inr,
             groom_rent_inr=groom_rent_inr,
         )
-        out_url = self._save_jpeg(frame_img, "jodi_couple")
-        return out_url, score_pct, note, combined_rent, savings_inr
+        return self._save_jpeg(frame_img, "jodi_couple"), score_pct, note, combined_rent, savings_inr
 
     def build_parivaar_poll_card(
         self,
@@ -142,5 +136,33 @@ class LifecyclePipelineAdapter:
             wholesale_price_inr=wholesale_price_inr,
             moq_pieces=moq_pieces,
         )
-        out_url = self._save_jpeg(sheet_img, f"b2b_gaddi_{sku_code.lower().replace('-', '_')}")
-        return out_url, styles
+        return self._save_jpeg(sheet_img, f"b2b_gaddi_{sku_code.lower().replace('-', '_')}"), styles
+
+    def build_zari_shimmer_reel(
+        self,
+        base_img: Image.Image,
+        *,
+        num_frames: int = 10,
+        duration_ms: int = 120,
+    ) -> tuple[str, str, float]:
+        gif_bytes, storyboard_img, peak_gain = render_zari_shimmer_micro_reel(
+            base_img, num_frames=num_frames, duration_ms=duration_ms
+        )
+        gif_url = self._save_gif(gif_bytes, "zari_reel")
+        board_url = self._save_jpeg(storyboard_img, "zari_storyboard")
+        return gif_url, board_url, peak_gain
+
+    def build_baraat_family_frame(
+        self,
+        bride_img: Image.Image,
+        groom_img: Image.Image,
+        family_woman_img: Image.Image,
+        kid_img: Image.Image,
+        *,
+        family_title: str,
+        rents_inr: tuple[int, int, int, int],
+    ) -> tuple[str, float, str, int, int]:
+        frame_img, score_pct, note, combined_rent, savings_inr = render_baraat_family_frame(
+            bride_img, groom_img, family_woman_img, kid_img, family_title=family_title, rents_inr=rents_inr
+        )
+        return self._save_jpeg(frame_img, "baraat_family"), score_pct, note, combined_rent, savings_inr

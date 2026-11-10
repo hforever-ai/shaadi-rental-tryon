@@ -1223,7 +1223,7 @@
                 </button>
               </div>
 
-              <!-- 5. India Wedding Lifecycle Bar: Jodi Couple Frame • Parivaar WhatsApp Poll • B2B 4-Drape Gaddi Sheet • 3x Zari Loupe -->
+              <!-- 5. India Wedding Lifecycle Bar: Jodi Couple Frame • Parivaar WhatsApp Poll • B2B 4-Drape Gaddi Sheet • Zari Reel • 4-Person Family • 3x Zari Loupe -->
               <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #D6C7B2; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
                 <span style="font-size:0.70rem; font-weight:800; color:#7F1D1D; text-transform:uppercase; margin-right:4px;">
                   🇮🇳 Lifecycle Tools:
@@ -1232,6 +1232,16 @@
                   style="padding:5px 10px; font-size:0.73rem; font-weight:800; background:#FDF2F8; border-color:#BE185D; color:#9D174D; min-block-size:32px;"
                   onclick="runJodiCoupleFrameFromStudio()">
                   💑 Jodi Couple Frame
+                </button>
+                <button type="button" id="baraatFamilyBtn" class="btn-secondary"
+                  style="padding:5px 10px; font-size:0.73rem; font-weight:800; background:#F5F3FF; border-color:#7C3AED; color:#5B21B6; min-block-size:32px;"
+                  onclick="runBaraatFamilyFrameFromStudio()">
+                  👨‍👩‍👧‍👦 4-Person Family Frame
+                </button>
+                <button type="button" id="zariShimmerReelBtn" class="btn-secondary"
+                  style="padding:5px 10px; font-size:0.73rem; font-weight:800; background:#FEF2F2; border-color:#DC2626; color:#991B1B; min-block-size:32px;"
+                  onclick="runZariShimmerReelFromStudio()">
+                  🎥 3s Zari-Shimmer Reel
                 </button>
                 <button type="button" id="parivaarPollBtn" class="btn-secondary"
                   style="padding:5px 10px; font-size:0.73rem; font-weight:800; background:#ECFDF5; border-color:#059669; color:#065F46; min-block-size:32px;"
@@ -2379,6 +2389,79 @@
       }
     }
 
+    async function runZariShimmerReelFromStudio() {
+      const statusEl = document.getElementById('ensembleStatusLive');
+      const resImg = document.getElementById('resultImage');
+      const currentLookUrl = (resImg && resImg.style.display !== 'none' && resImg.getAttribute('src') && !resImg.getAttribute('src').includes('/outputs/zari_reel_'))
+        ? resImg.getAttribute('src')
+        : (pureOutfitBaseUrl || activePresetModelUrl || '/static/models/model_female_4.jpg');
+      if (statusEl) statusEl.textContent = 'Synthesizing 3s 10-Frame Zari-Shimmer & Pallu-Sway Motion Micro-Reel...';
+      try {
+        const resp = await fetch('/api/v1/lifecycle/zari-shimmer-reel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            base_image_url: currentLookUrl,
+            num_frames: 10,
+            duration_ms: 120,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.message || 'Zari-Shimmer Reel failed');
+        document.getElementById('afterEmptyMsg').style.display = 'none';
+        resImg.src = data.reel_gif_url;
+        resImg.style.display = 'block';
+        document.getElementById('saveLookBtn').style.display = 'inline-flex';
+        document.getElementById('downloadResultBtn').href = data.reel_gif_url;
+        document.getElementById('downloadResultBtn').style.display = 'inline-flex';
+        if (statusEl) {
+          statusEl.textContent = `✓ 3s Zari-Shimmer Reel Playing (${data.num_frames} Frames • +${data.peak_sparkle_gain_pct}% 22K Gold Specular Gain • Identity 100% Locked)`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function runBaraatFamilyFrameFromStudio() {
+      const statusEl = document.getElementById('ensembleStatusLive');
+      const resImg = document.getElementById('resultImage');
+      const currentLookUrl = (resImg && resImg.style.display !== 'none' && resImg.getAttribute('src') && !_isDerivedCompositeUrl(resImg.getAttribute('src')))
+        ? resImg.getAttribute('src')
+        : (pureOutfitBaseUrl || activePresetModelUrl || '/static/models/model_female_4.jpg');
+      const area = (typeof getActiveModelArea === 'function') ? getActiveModelArea() : 'Women';
+      const brideUrl = (area === 'Women') ? currentLookUrl : '/static/models/model_female_4.jpg';
+      const groomUrl = (area === 'Men') ? currentLookUrl : '/static/models/model_male_2.jpg';
+      const womanUrl = '/static/models/model_female_1.jpg';
+      const kidUrl = (area === 'Kids') ? currentLookUrl : '/static/models/model_kid_girl_1.jpg';
+      if (statusEl) statusEl.textContent = 'Compositing 4-Person Parivaar & Baraat Coordinator Frame (Bride + Groom + Sister + Kid)...';
+      try {
+        const resp = await fetch('/api/v1/lifecycle/baraat-family-frame', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bride_image_url: brideUrl,
+            groom_image_url: groomUrl,
+            family_woman_image_url: womanUrl,
+            kid_image_url: kidUrl,
+            family_title: 'Shubh Vivah Royal Parivaar & Baraat Coordinator',
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.message || 'Baraat Family Frame failed');
+        document.getElementById('afterEmptyMsg').style.display = 'none';
+        resImg.src = data.output_url;
+        resImg.style.display = 'block';
+        document.getElementById('saveLookBtn').style.display = 'inline-flex';
+        document.getElementById('downloadResultBtn').href = data.output_url;
+        document.getElementById('downloadResultBtn').style.display = 'inline-flex';
+        if (statusEl) {
+          statusEl.textContent = `✓ 4-Person Family Harmony: ${data.harmony_score_pct}% • Group Rent ₹${data.combined_rent_inr.toLocaleString('en-IN')} (Save ₹${data.family_savings_inr.toLocaleString('en-IN')})`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
     let zariLoupeActive = false;
     function toggleZariMagnifierLoupe(btnEl) {
       zariLoupeActive = !zariLoupeActive;
@@ -2452,7 +2535,10 @@
         u.includes('/outputs/virtual_tryon/tryon_ensemble_') ||
         u.includes('/outputs/jodi_couple_') ||
         u.includes('/outputs/parivaar_poll_') ||
-        u.includes('/outputs/b2b_gaddi_')
+        u.includes('/outputs/b2b_gaddi_') ||
+        u.includes('/outputs/zari_reel_') ||
+        u.includes('/outputs/zari_storyboard_') ||
+        u.includes('/outputs/baraat_family_')
       );
     }
 

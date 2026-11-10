@@ -289,5 +289,55 @@ def test_given_studio_ui_when_loading_studio_page_then_renders_solah_shringar_an
     assert "runJodiCoupleFrameFromStudio()" in html
     assert "runParivaarPollFromStudio()" in html
     assert "runB2BGaddiSheetFromStudio()" in html
+    assert "runZariShimmerReelFromStudio()" in html
+    assert "runBaraatFamilyFrameFromStudio()" in html
     assert "toggleZariMagnifierLoupe(this)" in html
     assert "_isDerivedCompositeUrl(" in html
+
+
+def test_given_fitted_look_when_creating_zari_shimmer_reel_then_returns_animated_gif_and_storyboard() -> None:
+    """US-201: 3s Zari-Shimmer & Pallu-Sway Reel generates a multi-frame GIF + 1200x960 4-Phase Storyboard."""
+    from api_server import app
+
+    client = TestClient(app)
+    res = client.post(
+        "/api/v1/lifecycle/zari-shimmer-reel",
+        json={"base_image_url": "/static/models/model_female_4.jpg", "num_frames": 8, "duration_ms": 120},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["reel_gif_url"].startswith("/outputs/zari_reel_")
+    assert body["storyboard_url"].startswith("/outputs/zari_storyboard_")
+    assert body["num_frames"] == 8
+    assert body["peak_sparkle_gain_pct"] >= 18.0
+    assert body["identity_locked"] is True
+
+    root_dir = Path(__file__).resolve().parents[1]
+    gif_path = root_dir / body["reel_gif_url"].lstrip("/")
+    board_path = root_dir / body["storyboard_url"].lstrip("/")
+    assert gif_path.exists() and gif_path.stat().st_size > 20_000
+    assert Image.open(board_path).size == (1200, 960)
+
+
+def test_given_four_family_looks_when_creating_baraat_family_frame_then_returns_harmony_and_group_savings() -> None:
+    """US-202: 4-Person Parivaar/Baraat Coordinator Frame renders 1400x980 portrait with 20% group bundle discount."""
+    from api_server import app
+
+    client = TestClient(app)
+    res = client.post(
+        "/api/v1/lifecycle/baraat-family-frame",
+        json={
+            "bride_image_url": "/static/models/model_female_4.jpg",
+            "groom_image_url": "/static/models/model_male_1.jpg",
+            "family_woman_image_url": "/static/models/model_female_1.jpg",
+            "kid_image_url": "/static/models/model_kid_girl_1.jpg",
+            "rents_inr": [5000, 4000, 3500, 2500],
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["output_url"].startswith("/outputs/baraat_family_")
+    assert 86.0 <= body["harmony_score_pct"] <= 99.5
+    assert body["combined_rent_inr"] == 12000  # 20% off Rs.15,000
+    assert body["family_savings_inr"] == 138000
+    assert Image.open(Path(__file__).resolve().parents[1] / body["output_url"].lstrip("/")).size == (1400, 980)

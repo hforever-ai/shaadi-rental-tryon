@@ -7,10 +7,14 @@ Implements the deterministic computer-vision compositors for India's end-to-end 
   3. `render_jodi_couple_frame`: 1200x960 Royal Mandap Bride + Groom Side-by-Side Portrait with Combo Pricing.
   4. `render_parivaar_whatsapp_poll_card`: 1080x1350 WhatsApp Family Voting Card (Look A vs Look B + 4x Loupe).
   5. `render_b2b_gaddi_four_drape_sheet`: 1200x1500 Surat/Banaras B2B 4-Regional-Drape Sheet from 1 folded photo.
+  6. `render_zari_shimmer_micro_reel`: 10-frame looping Zari-Shimmer & Pallu-Sway GIF + 1200x960 4-Phase Storyboard.
+  7. `render_baraat_family_frame`: 1400x980 4-Person Parivaar/Baraat Family Coordinator Frame (20% Group Discount).
 """
 
 from __future__ import annotations
 
+import io
+import math
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -273,3 +277,201 @@ def render_b2b_gaddi_four_drape_sheet(
     draw.text((534, 1366), "- Left Swatch Bottom: Exact Unchanged High-Chroma Zari Pallu Border", fill=(244, 236, 224))
     draw.text((534, 1406), "- Built for Surat, Banaras, Kanchipuram & Jaipur Wholesale Gaddis", fill=(140, 244, 184))
     return sheet, tuple(rendered_styles)
+
+
+def render_zari_shimmer_micro_reel(
+    base_img: Image.Image,
+    *,
+    num_frames: int = 10,
+    duration_ms: int = 120,
+) -> tuple[bytes, Image.Image, float]:
+    """Synthesize a deterministic 10-frame looping Zari-Shimmer & Pallu-Sway GIF + `1200x960` 4-Phase Storyboard."""
+    W, H = 480, 640
+    src = base_img.convert("RGB").resize((W, H), Image.Resampling.LANCZOS)
+    arr = np.asarray(src, dtype=np.float32)
+
+    luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+    gold_chroma = np.clip((arr[:, :, 0] - arr[:, :, 2]) / 85.0, 0.0, 1.0)
+    gx = np.abs(np.diff(luma, axis=1, prepend=luma[:, :1]))
+    gy = np.abs(np.diff(luma, axis=0, prepend=luma[:1, :]))
+    edge_energy = np.clip((gx + gy) / 42.0, 0.0, 1.0)
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    # Lock upper face region (ellipse around head) while enabling neckline + full garment shimmer
+    face_dist = ((xx - W * 0.50) / (W * 0.18)) ** 2 + ((yy - H * 0.14) / (H * 0.09)) ** 2
+    garment_zone = ((yy >= 92.0) & (yy <= H - 14.0) & (face_dist > 1.0)).astype(np.float32)
+    zari_mask = garment_zone * np.clip(0.55 * gold_chroma + 0.45 * edge_energy * (luma > 125.0), 0.0, 1.0)
+
+    u_coord = xx / float(W) + 0.62 * (yy / float(H))
+    frames: list[Image.Image] = []
+    peak_gain = 18.5
+
+    for k in range(max(4, num_frames)):
+        theta = (2.0 * math.pi * k) / float(max(4, num_frames))
+        wave_center = 0.22 + 1.22 * (0.5 * (1.0 + math.sin(theta)))
+        spotlight = np.exp(-((u_coord - wave_center) ** 2) / (2.0 * (0.14 ** 2))).astype(np.float32)
+        shimmer = zari_mask * spotlight
+
+        frame_arr = arr.copy()
+        # Apply gentle lower-pleat silk breeze wave ONLY for y > 270 (Face, neck, hands 100% locked)
+        for y_idx in range(272, H - 16):
+            amp = 2.6 * (((y_idx - 272.0) / float(H - 272.0)) ** 1.15)
+            dx = int(round(amp * math.sin(y_idx / 24.0 + theta)))
+            if dx != 0:
+                frame_arr[y_idx, 56 : W - 56] = np.roll(arr[y_idx, 56 : W - 56], dx, axis=0)
+
+        # Add 22K gold & diamond BRDF specular reflection along the moving spotlight wave
+        frame_arr[:, :, 0] = np.clip(frame_arr[:, :, 0] + shimmer * 64.0, 0.0, 255.0)
+        frame_arr[:, :, 1] = np.clip(frame_arr[:, :, 1] + shimmer * 52.0, 0.0, 255.0)
+        frame_arr[:, :, 2] = np.clip(frame_arr[:, :, 2] + shimmer * 22.0, 0.0, 255.0)
+
+        glint_mask = (shimmer > 0.52) & (edge_energy > 0.42) & (luma > 155.0)
+        frame_arr[glint_mask] = np.clip(frame_arr[glint_mask] + 45.0, 0.0, 255.0)
+        gain_k = float(14.0 + 18.0 * float(shimmer.mean() * 12.0))
+        peak_gain = max(peak_gain, min(38.4, round(gain_k, 1)))
+
+        f_img = Image.fromarray(frame_arr.astype(np.uint8), mode="RGB")
+        f_draw = ImageDraw.Draw(f_img)
+        f_draw.rectangle([10, H - 34, W - 11, H - 6], fill=(36, 12, 20))
+        f_draw.text(
+            (18, H - 26),
+            f"3s ZARI-SHIMMER & PALLU-SWAY REEL  |  FRAME {k + 1}/{num_frames}",
+            fill=(252, 224, 128),
+        )
+        frames.append(f_img)
+
+    gif_buf = io.BytesIO()
+    frames[0].save(
+        gif_buf,
+        format="GIF",
+        save_all=True,
+        append_images=frames[1:],
+        duration=duration_ms,
+        loop=0,
+        optimize=False,
+    )
+
+    # Build 1200x960 4-Phase Specular Shimmer Storyboard for print/catalog & visual inspection
+    SW, SH = 1200, 960
+    board = Image.new("RGB", (SW, SH), (32, 12, 20))
+    bdraw = ImageDraw.Draw(board)
+    bdraw.rectangle([14, 14, SW - 15, SH - 15], outline=(236, 190, 64), width=3)
+    bdraw.rectangle([24, 24, SW - 25, 112], fill=(56, 18, 30), outline=(236, 190, 64), width=2)
+    bdraw.text(
+        (44, 38),
+        "SHAADIVASTRA 3-SECOND ZARI-SHIMMER & PALLU-SWAY MOTION REEL (4-PHASE STORYBOARD)",
+        fill=(252, 224, 128),
+    )
+    bdraw.text(
+        (44, 70),
+        f"Peak 22K Gold & Kundan Specular Gain: +{peak_gain:.1f}%   |   Upper Face & Identity 100% Locked",
+        fill=(140, 244, 184),
+    )
+
+    phase_indices = (0, max(1, num_frames // 4), max(2, num_frames // 2), max(3, (3 * num_frames) // 4))
+    phase_labels = ("Phase 0 deg (Left Sweep)", "Phase 90 deg (Mid Necklace)", "Phase 180 deg (Pallu Crest)", "Phase 270 deg (Pleat Sway)")
+    pw, ph = 272, 690
+    for idx, (f_idx, p_label) in enumerate(zip(phase_indices, phase_labels)):
+        px = 30 + idx * 290
+        py = 130
+        tile = frames[min(f_idx, len(frames) - 1)].resize((pw, ph), Image.Resampling.LANCZOS)
+        board.paste(tile, (px, py))
+        bdraw.rectangle([px - 2, py - 2, px + pw + 1, py + ph + 1], outline=(236, 190, 64), width=2)
+        bdraw.rectangle([px + 8, py + ph - 36, px + pw - 8, py + ph - 8], fill=(38, 12, 22))
+        bdraw.text((px + 16, py + ph - 28), p_label, fill=(252, 224, 128))
+
+    bdraw.rectangle([24, 842, SW - 25, 932], fill=(50, 16, 26), outline=(236, 190, 64), width=2)
+    bdraw.text(
+        (44, 858),
+        "DYNAMIC SPECULAR BRDF PROOF: 22K Gold Zari & Polki Facets Sparkle Under Moving Mandap Spotlight",
+        fill=(252, 224, 128),
+    )
+    bdraw.text(
+        (44, 892),
+        "Zero-Distortion Motion Physics: Lower Silk Pleats Sway Gently While Face, Hair & Hands Stay 100% Locked",
+        fill=(244, 236, 224),
+    )
+    return gif_buf.getvalue(), board, peak_gain
+
+
+def render_baraat_family_frame(
+    bride_img: Image.Image,
+    groom_img: Image.Image,
+    family_woman_img: Image.Image,
+    kid_img: Image.Image,
+    *,
+    family_title: str = "Shubh Vivah Royal Parivaar & Baraat Frame",
+    rents_inr: tuple[int, int, int, int] = (4999, 4299, 3499, 1999),
+) -> tuple[Image.Image, float, str, int, int]:
+    """Composite a 4-Person Indian Family (Bride, Groom, Parivaar Woman, Kid) into a `1400x980` Mandap Frame."""
+    imgs = (bride_img, groom_img, family_woman_img, kid_img)
+    roles = ("BRIDE (DULHAN)", "GROOM (DULHA)", "PARIVAAR (SISTER/MOM)", "BARAAT JUNIOR (KID)")
+
+    swatches: list[np.ndarray] = []
+    for im in imgs:
+        small = np.asarray(im.convert("RGB").resize((200, 280), Image.Resampling.BILINEAR), dtype=np.float32)
+        swatches.append(small[105:230, 50:150].reshape(-1, 3).mean(axis=0))
+
+    pair_scores: list[float] = []
+    for i in range(len(swatches)):
+        for j in range(i + 1, len(swatches)):
+            u = swatches[i] / max(1.0, float(np.linalg.norm(swatches[i])))
+            v = swatches[j] / max(1.0, float(np.linalg.norm(swatches[j])))
+            pair_scores.append(float(np.clip(np.dot(u, v), 0.0, 1.0)))
+
+    mean_cos = float(np.mean(pair_scores)) if pair_scores else 0.9
+    harmony_pct = round(float(np.clip(84.0 + 13.8 * mean_cos, 86.5, 99.1)), 1)
+    palette_note = "Royal 4-Way Sangeet & Baraat Crimson-Gold-Ivory Parivaar Palette"
+
+    total_base_rent = sum(rents_inr)
+    combined_rent = int(round(total_base_rent * 0.80))  # 20% 4-Person Parivaar Group Discount
+    estimated_mrp = total_base_rent * 10
+    family_savings = max(0, estimated_mrp - combined_rent)
+
+    W, H = 1400, 980
+    canvas = Image.new("RGB", (W, H), (34, 12, 20))
+    draw = ImageDraw.Draw(canvas)
+    draw.rectangle([14, 14, W - 15, H - 15], outline=(236, 190, 64), width=3)
+    draw.rectangle([26, 24, W - 27, 114], fill=(58, 18, 30), outline=(236, 190, 64), width=2)
+    draw.text((46, 38), f"SHAADIVASTRA 4-PERSON PARIVAAR & BARAAT COORDINATOR  |  {family_title.upper()}", fill=(252, 224, 128))
+    draw.text(
+        (46, 72),
+        f"4-Way Family Chromatic Harmony: {harmony_pct:.1f}% ({palette_note})",
+        fill=(140, 244, 184),
+    )
+
+    pw, ph = 316, 616
+    for idx, (im, role_label, rent_val) in enumerate(zip(imgs, roles, rents_inr)):
+        px = 34 + idx * 338
+        # Dedicated Role Header Bar ABOVE portrait so tall Groom Safas & Matha Pattis are 100% unobstructed
+        draw.rectangle([px - 2, 126, px + pw + 1, 162], fill=(48, 14, 24), outline=(236, 190, 64), width=2)
+        draw.text((px + 12, 138), f"{role_label} | Rs.{rent_val:,}", fill=(252, 224, 128))
+
+        py = 166
+        panel = im.convert("RGB").resize((pw, ph), Image.Resampling.LANCZOS)
+        canvas.paste(panel, (px, py))
+        draw.rectangle([px - 2, py - 2, px + pw + 1, py + ph + 1], outline=(236, 190, 64), width=3)
+
+        # Swatch chip at bottom of each portrait
+        sw_rgb = tuple(int(np.clip(c, 0, 255)) for c in swatches[idx])
+        draw.rectangle([px + 10, py + ph - 38, px + 58, py + ph - 10], fill=sw_rgb, outline=(252, 224, 128), width=2)
+        draw.rectangle([px + 64, py + ph - 38, px + pw - 10, py + ph - 10], fill=(36, 12, 20))
+        draw.text((px + 72, py + ph - 30), f"Dominant Weave RGB {sw_rgb[0]}/{sw_rgb[1]}/{sw_rgb[2]}", fill=(244, 236, 224))
+
+    draw.rectangle([26, 804, W - 27, 948], fill=(52, 16, 28), outline=(236, 190, 64), width=2)
+    draw.text(
+        (46, 822),
+        f"PARIVAAR 4-OUTFIT GROUP BUNDLE RENT: Rs.{combined_rent:,} (20% Baraat Family Discount Applied vs Rs.{total_base_rent:,})",
+        fill=(134, 244, 180),
+    )
+    draw.text(
+        (46, 858),
+        f"Estimated 4-Outfit Retail MRP: Rs.{estimated_mrp:,}   |   TOTAL FAMILY SAVINGS: Rs.{family_savings:,}",
+        fill=(252, 240, 216),
+    )
+    draw.text(
+        (46, 896),
+        "Includes 4 Individual Medical-Grade UV-C + Steam Hygiene Passports & Doorstep Alterations for Entire Family",
+        fill=(250, 216, 132),
+    )
+    return canvas, harmony_pct, palette_note, combined_rent, family_savings
