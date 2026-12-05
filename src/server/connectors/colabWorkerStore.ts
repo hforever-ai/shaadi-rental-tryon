@@ -17,22 +17,26 @@ const DEFAULT_WORKER_STATE: ColabWorkerStatus = {
 };
 
 let workerState: ColabWorkerStatus = { ...DEFAULT_WORKER_STATE };
+let initialized = false;
 let keepAliveStarted = false;
 
-export function loadColabWorkerState(): ColabWorkerStatus {
-  const filePath = getWorkerStatePath();
-  if (fs.existsSync(filePath)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Partial<ColabWorkerStatus>;
-      workerState = {
-        ...DEFAULT_WORKER_STATE,
-        ...parsed,
-        heartbeat_count: Number(parsed.heartbeat_count || 0),
-        jobs_served: Number(parsed.jobs_served || 0),
-        online: Boolean(parsed.online),
-      };
-    } catch {
-      // Ignore corrupt cache file; keep in-memory state
+export function loadColabWorkerState(forceDisk = false): ColabWorkerStatus {
+  if (!initialized || forceDisk) {
+    initialized = true;
+    const filePath = getWorkerStatePath();
+    if (fs.existsSync(filePath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Partial<ColabWorkerStatus>;
+        workerState = {
+          ...DEFAULT_WORKER_STATE,
+          ...parsed,
+          heartbeat_count: Number(parsed.heartbeat_count || 0),
+          jobs_served: Number(parsed.jobs_served || 0),
+          online: Boolean(parsed.online),
+        };
+      } catch {
+        // Ignore corrupt cache file; keep in-memory state
+      }
     }
   }
   return { ...workerState };

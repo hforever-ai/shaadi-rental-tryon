@@ -257,7 +257,36 @@ export interface ConnectorsSnapshot {
   colabWorker: ColabWorkerStatus;
 }
 
+let cachedConnectors: { data: ConnectorsSnapshot; expiresAt: number } | null = null;
+let inflightConnectors: Promise<ConnectorsSnapshot> | null = null;
+
+export function seedConnectorsSnapshot(data: Partial<ConnectorsSnapshot>): void {
+  if (!Array.isArray(data.connectors) || !data.colabWorker) return;
+  cachedConnectors = {
+    data: {
+      connectors: data.connectors,
+      defaultConnector: data.defaultConnector ?? 'auto',
+      allowNanoBananaFallback: Boolean(data.allowNanoBananaFallback),
+      colabWorker: data.colabWorker,
+    },
+    expiresAt: Date.now() + 15_000,
+  };
+}
+
 export async function fetchConnectorsApi(): Promise<ConnectorsSnapshot> {
-  return apiJson<ConnectorsSnapshot>('/api/v1/connectors');
+  if (cachedConnectors && cachedConnectors.expiresAt > Date.now()) {
+    return cachedConnectors.data;
+  }
+  if (!inflightConnectors) {
+    inflightConnectors = apiJson<ConnectorsSnapshot>('/api/v1/connectors')
+      .then((res) => {
+        cachedConnectors = { data: res, expiresAt: Date.now() + 15_000 };
+        return res;
+      })
+      .finally(() => {
+        inflightConnectors = null;
+      });
+  }
+  return inflightConnectors;
 }
 

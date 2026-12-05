@@ -13,7 +13,12 @@ import type {
   TryOnResultRecord,
 } from './types';
 import { t } from './i18n/translations';
-import { DEFAULT_STORE_CONFIG, fetchBookingsApi, restoreSessionAccount } from './lib/apiClient';
+import {
+  DEFAULT_STORE_CONFIG,
+  fetchBookingsApi,
+  restoreSessionAccount,
+  seedConnectorsSnapshot,
+} from './lib/apiClient';
 import {
   getShowroomModeForModel,
   getShowroomModeForOutfit,
@@ -399,6 +404,9 @@ export default function App() {
         }
         if (typeof data.hasAnyUsers === 'boolean') setHasAnyUsers(data.hasAnyUsers);
         setGeminiConfigured(Boolean(data.geminiConfigured));
+        if (Array.isArray(data.connectors)) {
+          seedConnectorsSnapshot(data);
+        }
       })
       .catch(() => {
         // Bundled fallback already loaded

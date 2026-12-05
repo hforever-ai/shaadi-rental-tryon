@@ -38,6 +38,16 @@ import {
   registerColabWorker,
   startColabKeepAliveTimer,
 } from './src/server/connectors/colabWorkerStore';
+import {
+  cacheDelPrefix,
+  cacheGetJson,
+  cacheSetJson,
+  closeCacheStore,
+  computeEphemeralTryOnHash,
+  getCacheStatus,
+  initCacheStore,
+  sha256Short,
+} from './src/server/cacheStore';
 import type {
   AppTheme,
   AuthUser,
@@ -97,8 +107,13 @@ function extractBearerToken(req: express.Request): string | null {
 }
 
 async function startServer() {
+  await initCacheStore();
   const db: IShowroomDatabase = await createShowroomDatabase();
   startColabKeepAliveTimer();
+
+  const invalidatePublicStateCache = async () => {
+    await cacheDelPrefix('http:');
+  };
 
   const getAuthenticatedUser = async (req: express.Request): Promise<AuthUser | null> => {
     return db.authenticateToken(extractBearerToken(req));
@@ -137,20 +152,42 @@ async function startServer() {
   // Serve existing catalog/model assets, generated portraits, and uploaded counter/cache media
   await fs.mkdir(UPLOADS_DIR, { recursive: true });
   await fs.mkdir(TRYON_CACHE_DIR, { recursive: true });
-  app.use('/static', express.static(path.resolve(WORKSPACE_ROOT, 'static')));
-  app.use('/src/assets/images', express.static(path.resolve(WORKSPACE_ROOT, 'src/assets/images')));
+  app.use('/static', express.static(path.resolve(WORKSPACE_ROOT, 'static'), { maxAge: '7d' }));
+  app.use(
+    '/src/assets/images',
+    express.static(path.resolve(WORKSPACE_ROOT, 'src/assets/images'), {
+      maxAge: '30d',
+      immutable: true,
+    }),
+  );
   app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '30d', immutable: true }));
 
   app.get('/api/health', async (_req, res) => {
+    const cachedHealth = await cacheGetJson<Record<string, unknown>>('http:health');
+    if (cachedHealth) {
+      res.setHeader('X-Cache', `HIT-${cachedHealth.layer.toUpperCase()}`);
+      res.json({
+        ...cachedHealth.value,
+        cache: getCacheStatus(),
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
     const storeConfig = await db.getStoreConfig();
     const colabWorker = loadColabWorkerState();
-    res.json({
+    const payload = {
       status: 'ok',
       app: storeConfig.storeName,
       database: db.driver,
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
       colabGpuOnline: colabWorker.online,
       colabGpuName: colabWorker.gpu_name || null,
+    };
+    await cacheSetJson('http:health', payload, 15);
+    res.setHeader('X-Cache', 'MISS');
+    res.json({
+      ...payload,
+      cache: getCacheStatus(),
       timestamp: new Date().toISOString(),
     });
   });
@@ -167,6 +204,7 @@ async function startServer() {
       url: workerUrl,
       gpu_name: body.gpu_name ? String(body.gpu_name) : undefined,
     });
+    await invalidatePublicStateCache();
     res.json({ success: true, worker });
   });
 
@@ -174,15 +212,25 @@ async function startServer() {
     const current = loadColabWorkerState();
     if (current.url) {
       await pingColabWorker();
+      await invalidatePublicStateCache();
     }
     res.json({ success: true, worker: loadColabWorkerState() });
   });
 
-  app.get('/api/v1/connectors', (_req, res) => {
-    res.json({
+  app.get('/api/v1/connectors', async (_req, res) => {
+    const cached = await cacheGetJson<Record<string, unknown>>('http:connectors');
+    if (cached) {
+      res.setHeader('X-Cache', `HIT-${cached.layer.toUpperCase()}`);
+      res.json(cached.value);
+      return;
+    }
+    const payload = {
       ...listConnectorStatuses(),
       colabWorker: loadColabWorkerState(),
-    });
+    };
+    await cacheSetJson('http:connectors', payload, 30);
+    res.setHeader('X-Cache', 'MISS');
+    res.json(payload);
   });
 
   // --- Database-Backed Login ID & Password Auth Routes ---
@@ -207,6 +255,7 @@ async function startServer() {
         displayName: String(displayName || ''),
         password: String(password || ''),
       });
+      await invalidatePublicStateCache();
       res.status(201).json(result);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to create account.';
@@ -286,17 +335,24 @@ async function startServer() {
       watermarkText: String(body.watermarkText || ''),
       monthlyQuota: Number(body.monthlyQuota) || 1000,
     });
+    await invalidatePublicStateCache();
     res.json({ storeConfig: saved });
   });
 
   // --- Public Bootstrap (Zero PII) ---
   app.get('/api/v1/bootstrap', async (_req, res) => {
+    const cached = await cacheGetJson<Record<string, unknown>>('http:bootstrap');
+    if (cached) {
+      res.setHeader('X-Cache', `HIT-${cached.layer.toUpperCase()}`);
+      res.json(cached.value);
+      return;
+    }
     const [customCatalog, storeConfig, hasAnyUsers] = await Promise.all([
       db.listCustomOutfits(),
       db.getStoreConfig(),
       db.hasAnyUsers(),
     ]);
-    res.json({
+    const payload = {
       models: STUDIO_MODELS,
       catalog: [...customCatalog, ...INITIAL_CATALOG],
       customCatalog,
@@ -305,7 +361,10 @@ async function startServer() {
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
       ...listConnectorStatuses(),
       colabWorker: loadColabWorkerState(),
-    });
+    };
+    await cacheSetJson('http:bootstrap', payload, 60);
+    res.setHeader('X-Cache', 'MISS');
+    res.json(payload);
   });
 
   app.get('/api/v1/catalog', async (req, res) => {
@@ -372,6 +431,7 @@ async function startServer() {
     // Persist in database when added by an authenticated showroom user/admin
     if (user) {
       await db.insertCustomOutfit(item, user.id);
+      await invalidatePublicStateCache();
     }
     res.status(201).json({ item, persisted: Boolean(user) });
   });
@@ -383,6 +443,7 @@ async function startServer() {
       res.status(404).json({ error: 'Custom SKU not found.' });
       return;
     }
+    await invalidatePublicStateCache();
     res.json({ ok: true });
   });
 
@@ -393,11 +454,20 @@ async function startServer() {
       return;
     }
     try {
+      const qrKey = `qr:${sha256Short(text)}`;
+      const cached = await cacheGetJson<{ dataUrl: string }>(qrKey);
+      if (cached) {
+        res.setHeader('X-Cache', `HIT-${cached.layer.toUpperCase()}`);
+        res.json(cached.value);
+        return;
+      }
       const dataUrl = await QRCode.toDataURL(text, {
         width: 260,
         margin: 1,
         color: { dark: '#1f1614', light: '#ffffff' },
       });
+      await cacheSetJson(qrKey, { dataUrl }, 86_400);
+      res.setHeader('X-Cache', 'MISS');
       res.json({ dataUrl });
     } catch {
       res.status(500).json({ error: 'Failed to generate QR code' });
@@ -480,28 +550,62 @@ async function startServer() {
           unstitchedStyle,
         });
 
-        let cachedPayload: {
+        const ephemKey = cacheKey
+          ? null
+          : computeEphemeralTryOnHash({
+              customerIdentity:
+                customerFile?.buffer ||
+                String(customerBase64 || customerLocalUrl || model?.id || 'guest'),
+              garmentIdentity:
+                garmentFile?.buffer ||
+                String(garmentBase64 || garmentLocalUrl || outfit?.id || 'garment'),
+              drapeStyle,
+              blouseStyle,
+              fitScope,
+              venueLighting,
+              unstitchedStyle: `${unstitchedStyle || ''}|${connector === 'auto' ? 'auto' : connector}`,
+            });
+
+        type TryOnCachePayload = {
           resultDataUrl: string;
+          connectorId?: string;
           engineModel: string;
           stylistNote?: string;
-        } | null = null;
+        };
+
+        let cachedPayload: TryOnCachePayload | null = null;
+        let cacheSource: string = 'MISS';
 
         if (cacheKey) {
-          try {
-            const rawCache = await fs.readFile(path.join(TRYON_CACHE_DIR, `${cacheKey}.json`), 'utf-8');
-            cachedPayload = JSON.parse(rawCache);
-          } catch {
-            cachedPayload = null;
+          const redisStd = await cacheGetJson<TryOnCachePayload>(`tryon:std:${cacheKey}`);
+          if (redisStd) {
+            cachedPayload = redisStd.value;
+            cacheSource = `HIT-${redisStd.layer.toUpperCase()}`;
+          } else {
+            try {
+              const rawCache = await fs.readFile(path.join(TRYON_CACHE_DIR, `${cacheKey}.json`), 'utf-8');
+              cachedPayload = JSON.parse(rawCache) as TryOnCachePayload;
+              cacheSource = 'HIT-DISK';
+              await cacheSetJson(`tryon:std:${cacheKey}`, cachedPayload, 30 * 86_400);
+            } catch {
+              cachedPayload = null;
+            }
+          }
+        } else if (ephemKey) {
+          const redisEphem = await cacheGetJson<TryOnCachePayload>(`tryon:ephem:${ephemKey}`);
+          if (redisEphem) {
+            cachedPayload = redisEphem.value;
+            cacheSource = `HIT-EPHEMERAL-${redisEphem.layer.toUpperCase()}`;
           }
         }
 
         const cacheStart = Date.now();
         const tryOnOutput = cachedPayload
           ? {
-              connectorId: 'cache',
+              connectorId: cachedPayload.connectorId || 'cache',
               resultDataUrl: cachedPayload.resultDataUrl,
               engineModel: cachedPayload.engineModel,
-              latencyMs: Math.max(8, Date.now() - cacheStart),
+              latencyMs: Math.max(4, Date.now() - cacheStart),
               guardrail: null,
               stylistNote: cachedPayload.stylistNote,
             }
@@ -537,19 +641,34 @@ async function startServer() {
         if (cacheKey && !cachedPayload) {
           try {
             finalResultUrl = await persistDataUrlToUploads(tryOnOutput.resultDataUrl, cacheKey);
+            const stdPayload: TryOnCachePayload = {
+              resultDataUrl: finalResultUrl,
+              connectorId: tryOnOutput.connectorId,
+              engineModel: tryOnOutput.engineModel,
+              stylistNote: tryOnOutput.stylistNote,
+            };
             await fs.writeFile(
               path.join(TRYON_CACHE_DIR, `${cacheKey}.json`),
-              JSON.stringify({
-                resultDataUrl: finalResultUrl,
-                engineModel: tryOnOutput.engineModel,
-                stylistNote: tryOnOutput.stylistNote,
-                cachedAt: new Date().toISOString(),
-              }),
+              JSON.stringify({ ...stdPayload, cachedAt: new Date().toISOString() }),
             );
+            await cacheSetJson(`tryon:std:${cacheKey}`, stdPayload, 30 * 86_400);
           } catch {
             // Non-fatal if cache write fails
           }
+        } else if (ephemKey && !cachedPayload) {
+          // DPDP Privacy: keep custom-photo repeats ONLY in RAM/Redis for 30 min (never persist to disk)
+          await cacheSetJson(
+            `tryon:ephem:${ephemKey}`,
+            {
+              resultDataUrl: finalResultUrl,
+              connectorId: tryOnOutput.connectorId,
+              engineModel: tryOnOutput.engineModel,
+              stylistNote: tryOnOutput.stylistNote,
+            },
+            1800,
+          );
         }
+        res.setHeader('X-TryOn-Cache', cacheSource);
 
         const record: TryOnResultRecord = {
           id: `tryon-${crypto.randomUUID().slice(0, 8)}`,
@@ -617,14 +736,24 @@ async function startServer() {
     }
     try {
       const { outfitTitle, garmentType, occasion, modelSummary, drapeStyle, lang } = req.body ?? {};
-      const advice = await generateIndianStylistAdvice({
+      const stylistInput = {
         outfitTitle: String(outfitTitle || 'Banarasi Silk Saree'),
         garmentType: String(garmentType || 'Saree'),
         occasion: String(occasion || 'Wedding & Festive'),
         modelSummary: String(modelSummary || 'Indian Showroom Guest'),
         drapeStyle: String(drapeStyle || 'nivi'),
-        lang: lang === 'hi' ? 'hi' : 'en',
-      });
+        lang: (lang === 'hi' ? 'hi' : 'en') as 'en' | 'hi',
+      };
+      const stylistKey = `stylist:${sha256Short(JSON.stringify(stylistInput))}`;
+      const cached = await cacheGetJson<{ advice: string }>(stylistKey);
+      if (cached) {
+        res.setHeader('X-Cache', `HIT-${cached.layer.toUpperCase()}`);
+        res.json(cached.value);
+        return;
+      }
+      const advice = await generateIndianStylistAdvice(stylistInput);
+      await cacheSetJson(stylistKey, { advice }, 7 * 86_400);
+      res.setHeader('X-Cache', 'MISS');
       res.json({ advice });
     } catch (err: unknown) {
       if (err instanceof TryOnServiceError) {
@@ -939,7 +1068,22 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(WORKSPACE_ROOT, 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (
+            filePath.endsWith(`${path.sep}sw.js`) ||
+            filePath.endsWith(`${path.sep}manifest.webmanifest`) ||
+            filePath.endsWith('.html')
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      }),
+    );
     app.use(async (req, res, next) => {
       if (req.method !== 'GET' || req.path.startsWith('/api/')) {
         next();
@@ -947,7 +1091,13 @@ async function startServer() {
       }
       const html = await fs.readFile(path.join(distDir, 'index.html'), 'utf-8');
       const enriched = await injectDynamicSocialMeta(html, req);
-      res.status(200).set({ 'Content-Type': 'text/html' }).end(enriched);
+      res
+        .status(200)
+        .set({
+          'Content-Type': 'text/html',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+        })
+        .end(enriched);
     });
   }
 
@@ -957,6 +1107,7 @@ async function startServer() {
 
   const shutdown = () => {
     server.close(async () => {
+      await closeCacheStore().catch(() => {});
       await db.close().catch(() => {});
       process.exit(0);
     });
