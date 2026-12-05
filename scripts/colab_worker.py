@@ -1,11 +1,13 @@
 """Standalone headless Google Colab GPU Worker for ShaadiVastra (FASHN VTON v1.5 + Cloudflare Tunnel)."""
 
 import base64
+import functools
 import io
 import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 from datetime import datetime
@@ -14,13 +16,15 @@ import requests
 import torch
 import uvicorn
 from fastapi import Body, FastAPI
-from fashn_vton import TryOnPipeline
 from huggingface_hub import hf_hub_download
 from PIL import Image
 
 SHAADIVASTRA_SERVER = "https://shaadivastra.aarambhax.in"
 WEIGHTS_DIR = "/content/fashn_weights"
 TUNNEL_URL_FILE = "/content/tunnel_url.txt"
+SELF_PATH = os.path.abspath(__file__)
+BOOT_MTIME = os.path.getmtime(SELF_PATH) if os.path.exists(SELF_PATH) else 0.0
+GPU_LOCK = threading.Lock()
 
 os.makedirs(os.path.join(WEIGHTS_DIR, "dwpose"), exist_ok=True)
 
@@ -30,12 +34,38 @@ if not os.path.exists(os.path.join(WEIGHTS_DIR, "model.safetensors")):
     for fn in ("yolox_l.onnx", "dw-ll_ucoco_384.onnx"):
         hf_hub_download(repo_id="fashn-ai/DWPose", filename=fn, local_dir=os.path.join(WEIGHTS_DIR, "dwpose"))
 
-GPU_NAME = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "Colab CPU"
-print(f"==> Loading 16-Bit FASHN VTON v1.5 onto {GPU_NAME} ...", flush=True)
-pipeline = TryOnPipeline(weights_dir=WEIGHTS_DIR)
-print("✓ 16-Bit FASHN VTON v1.5 loaded in VRAM!", flush=True)
+IS_PRE_AMPERE = False
+if torch.cuda.is_available():
+    major, minor = torch.cuda.get_device_capability(0)
+    IS_PRE_AMPERE = major < 8
+    GPU_NAME = torch.cuda.get_device_name(0)
+    if IS_PRE_AMPERE:
+        # Turing (e.g., Tesla T4 SM_75) lacks native BF16 Tensor Cores; force FP16 AMP instead of emulated BF16.
+        torch.cuda.is_bf16_supported = lambda *args, **kwargs: False
+        print(f"==> Pre-Ampere GPU detected ({GPU_NAME} SM_{major}{minor}); enabling FP16 Tensor Core AMP...", flush=True)
+else:
+    GPU_NAME = "Colab CPU"
 
-app = FastAPI(title="ShaadiVastra Colab Pro+ Dedicated 16-Bit GPU Worker")
+from fashn_vton import TryOnPipeline
+
+print(f"==> Loading FASHN VTON v1.5 onto {GPU_NAME} ...", flush=True)
+pipeline = TryOnPipeline(weights_dir=WEIGHTS_DIR)
+
+if IS_PRE_AMPERE and torch.cuda.is_available():
+    _orig_forward_for_cfg = pipeline.tryon_model.forward_for_cfg
+
+    @functools.wraps(_orig_forward_for_cfg)
+    def _fp16_amp_forward(*args, **kwargs):
+        with torch.amp.autocast("cuda", dtype=torch.float16):
+            return _orig_forward_for_cfg(*args, **kwargs)
+
+    pipeline.tryon_model.forward_for_cfg = _fp16_amp_forward
+    torch.cuda.empty_cache()
+    print("✓ FP16 Tensor Core AMP wrapper active on TryOnModel!", flush=True)
+
+print("✓ FASHN VTON v1.5 loaded in VRAM!", flush=True)
+
+app = FastAPI(title="ShaadiVastra Colab Dedicated GPU Worker")
 
 
 @app.get("/health")
@@ -44,17 +74,27 @@ def health():
         "ok": True,
         "status": "healthy",
         "gpu_name": GPU_NAME,
+        "fp16_amp": IS_PRE_AMPERE,
         "timestamp": datetime.now().isoformat(),
     }
 
 
 @app.post("/warmup")
 def warmup_gpu(payload: dict = Body(default={})):
-    if torch.cuda.is_available():
-        a = torch.randn((512, 512), device="cuda", dtype=torch.float16)
-        b = torch.matmul(a, a)
-        torch.cuda.synchronize()
-        del a, b
+    if not GPU_LOCK.acquire(blocking=False):
+        return {
+            "status": "busy_inferring",
+            "gpu_name": GPU_NAME,
+            "timestamp": datetime.now().isoformat(),
+        }
+    try:
+        if torch.cuda.is_available():
+            a = torch.randn((512, 512), device="cuda", dtype=torch.float16)
+            b = torch.matmul(a, a)
+            torch.cuda.synchronize()
+            del a, b
+    finally:
+        GPU_LOCK.release()
     return {
         "status": "warm",
         "gpu_name": GPU_NAME,
@@ -68,21 +108,23 @@ def run_tryon(payload: dict = Body(...)):
     person_pil = Image.open(io.BytesIO(p_bytes)).convert("RGB")
     category = payload.get("category") or "one-pieces"
     garment_photo_type = payload.get("garment_photo_type") or "model"
-    steps = int(payload.get("steps") or 18)
+    default_steps = 12 if IS_PRE_AMPERE else 18
+    steps = int(payload.get("steps") or default_steps)
     seed = int(payload.get("seed") or 42)
 
     if payload.get("garment_b64"):
         g_bytes = base64.b64decode(payload["garment_b64"].split(",")[-1])
         garment_pil = Image.open(io.BytesIO(g_bytes)).convert("RGB")
-        res = pipeline(
-            person_image=person_pil,
-            garment_image=garment_pil,
-            category=category,
-            garment_photo_type=garment_photo_type,
-            num_timesteps=steps,
-            guidance_scale=1.5,
-            seed=seed,
-        )
+        with GPU_LOCK:
+            res = pipeline(
+                person_image=person_pil,
+                garment_image=garment_pil,
+                category=category,
+                garment_photo_type=garment_photo_type,
+                num_timesteps=steps,
+                guidance_scale=1.5,
+                seed=seed,
+            )
         out_pil = res.images[0].convert("RGB")
     else:
         from gradio_client import Client
@@ -135,6 +177,23 @@ def drain_tunnel_logs(proc):
         pass
 
 
+def watch_self_reload(get_tunnel_proc):
+    if not BOOT_MTIME:
+        return
+    while True:
+        time.sleep(10)
+        try:
+            current_mtime = os.path.getmtime(SELF_PATH)
+            if current_mtime > BOOT_MTIME + 1 and not GPU_LOCK.locked():
+                print("==> Detected updated colab_worker.py; hot-reloading worker...", flush=True)
+                proc = get_tunnel_proc()
+                if proc is not None and proc.poll() is None:
+                    proc.terminate()
+                os.execv(sys.executable, [sys.executable, "-u", SELF_PATH])
+        except Exception:
+            pass
+
+
 def main():
     threading.Thread(
         target=lambda: uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning"),
@@ -145,6 +204,8 @@ def main():
     tunnel_proc, public_url = start_cloudflared_tunnel()
     if tunnel_proc:
         threading.Thread(target=drain_tunnel_logs, args=(tunnel_proc,), daemon=True).start()
+
+    threading.Thread(target=watch_self_reload, args=(lambda: tunnel_proc,), daemon=True).start()
 
     while True:
         try:

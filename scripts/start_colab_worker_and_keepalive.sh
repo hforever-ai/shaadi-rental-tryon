@@ -16,21 +16,26 @@ echo "==> Uploading worker script to /content/shaadivastra_colab_worker.py..."
 
 SETUP_SCRIPT="$(mktemp)"
 cat > "$SETUP_SCRIPT" <<'PYEOF'
-import os, subprocess, time
+import importlib.util, os, subprocess, time
 
 print("GPU:", subprocess.check_output(
     ["nvidia-smi", "--query-gpu=name,memory.total,memory.free", "--format=csv,noheader"]
 ).decode().strip(), flush=True)
 
-print("==> Installing FASHN VTON v1.5 + FastAPI + cloudflared...", flush=True)
-subprocess.check_call(
-    "pip install -q git+https://github.com/fashn-AI/fashn-vton-1.5.git fastapi uvicorn pillow requests gradio_client huggingface_hub && "
-    "if [ ! -x /usr/local/bin/cloudflared ]; then "
-    "  wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O /usr/local/bin/cloudflared && "
-    "  chmod +x /usr/local/bin/cloudflared; "
-    "fi",
-    shell=True,
-)
+if importlib.util.find_spec("fashn_vton") is None or importlib.util.find_spec("fastapi") is None:
+    print("==> Installing FASHN VTON v1.5 + FastAPI...", flush=True)
+    subprocess.check_call(
+        "pip install -q git+https://github.com/fashn-AI/fashn-vton-1.5.git fastapi uvicorn pillow requests gradio_client huggingface_hub",
+        shell=True,
+    )
+else:
+    print("✓ FASHN VTON v1.5 + FastAPI already installed, skipping pip.", flush=True)
+
+if not os.path.exists("/usr/local/bin/cloudflared"):
+    subprocess.check_call(
+        "wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared",
+        shell=True,
+    )
 
 subprocess.run("pkill -f shaadivastra_colab_worker.py || true; pkill -f cloudflared || true", shell=True)
 subprocess.Popen(

@@ -106,7 +106,6 @@ async function runFashnHttpWorker(
       garment_b64: ctx.garmentBase64,
       category: mapped.category,
       garment_photo_type: mapped.fashnPhotoType,
-      steps: 18,
       seed: 42,
       prompt: ctx.prompt,
     }),
