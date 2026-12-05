@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root,
+[data-theme="wedding"],
+[data-theme="general"],
+[data-theme="mirror"] {
+  --bg-canvas: #faf6ef;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3ebde;
+  --bg-elevated: #fffdf9;
+  --royal-velvet: #22070d;
+  --royal-velvet-surface: #2e0c15;
+  --royal-velvet-border: #4a1825;
+  --royal-ink: #fbf5ec;
+  --royal-muted: #d9c6b5;
+  --text-primary: #1c1210;
+  --text-secondary: #56443e;
+  --text-muted: #78645d;
+  --accent: #88192b;
+  --accent-hover: #6d1221;
+  --accent-ink: #fffaf5;
+  --accent-soft: #f7e6e9;
+  --gold: #b5802a;
+  --gold-bright: #e0b764;
+  --gold-soft: #f7eed9;
+  --border: #e5d8c5;
+  --border-strong: #ccb69a;
+  --shadow-card: 0 1px 2px rgba(28, 18, 16, 0.04), 0 12px 28px -14px rgba(68, 18, 26, 0.11);
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  min-height: 100%;
+  overflow-x: hidden;
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.royal-velvet-stage {
+  background-color: var(--royal-velvet);
+  background-image:
+    radial-gradient(ellipse 75% 60% at 75% 25%, rgba(224, 183, 100, 0.14), transparent 70%),
+    radial-gradient(ellipse 60% 55% at 15% 85%, rgba(136, 25, 43, 0.38), transparent 70%);
+  color: var(--royal-ink);
+}
+
+.mirror-3d-frame {
+  transform: perspective(1200px) rotateY(-4deg) rotateX(1.5deg);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mirror-3d-frame:hover {
+  transform: perspective(1200px) rotateY(0deg) rotateX(0deg);
+}
+
+.couture-card {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.couture-card:hover {
+  transform: translateY(-3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mirror-3d-frame,
+  .couture-card {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* Custom hairline scrollbar for galleries */
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 9999px;
+}
+

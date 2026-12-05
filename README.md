@@ -1,187 +1,113 @@
-<div align="center">
+# ShaadiVastra — Indian Virtual Try-On Studio & Showroom Kiosk Platform
 
-<h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tryonlabs/opentryon/main/docs/static/img/brand/opentryon-logo-dark.png">
-    <img src="https://raw.githubusercontent.com/tryonlabs/opentryon/main/docs/static/img/brand/opentryon-logo-light.png" alt="OpenTryOn" width="420">
-  </picture>
-</h1>
-
-Open-source AI toolkit for fashion technology: virtual try-on, image/video generation & editing, multimodal understanding, background removal, preprocessing, datasets, and TryOnDiffusion research code.
-
-[![Documentation](https://img.shields.io/badge/Documentation-Read%20Docs-teal?style=flat-square)](https://tryonlabs.github.io/opentryon/)
-[![PyPI](https://img.shields.io/pypi/v/opentryon?style=flat-square)](https://pypi.org/project/opentryon/)
-[![Discord](https://img.shields.io/badge/Discord-Join%20Chat-blue?style=flat-square&logo=discord)](https://discord.gg/T5mPpZHxkY)
-[![License](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg?style=flat-square)](https://creativecommons.org/licenses/by-nc/4.0/)
-
-</div>
-
-**Current release: [v0.0.8](https://github.com/tryonlabs/opentryon/releases/tag/v0.0.8)** — Clad body measurement (`measure`), FLUX 3 Image Klein and FLUX 3 Video, NVIDIA LipSync and TRELLIS (`audio-to-video`, `generate-3d`), Nemotron 3.5 Super VL, VideoJev, and Gemini Embedding 2; 163 models, 13 services.
-
-📚 **Full documentation:** [https://tryonlabs.github.io/opentryon/](https://tryonlabs.github.io/opentryon/)  
-API tutorials, configuration, examples, and agent guides live there — not in this README.
-
-## What you get
-
-| Category | Highlights |
-|---|---|
-| **Virtual try-on** | FLUX VTO, **Google Vertex VTO**, **OutfitAnyone-Plus**, **Photoroom** (try-on + virtual model), Nova Canvas, Kling AI, Segmind, Pruna P-Image-Try-On, FASHN, Nano Banana 2 Lite, **Qwen-Image** (API + local), **Leffa** / **CatVTON** (local weights), **Muse Image** (composition) |
-| **Generate / edit** | Nano Banana family, FLUX.2, GPT Image (1.5 + **2.5** Flare/Sunburst), Luma Photon, Seedream 5.0 Pro, Ideogram 4.0, Grok Imagine Image, Pruna P-Image / **P-Image-Ideogram** / Edit / Upscale, **Qwen-Image** (API + local), **Muse Image**; local FLUX.2-dev Turbo |
-| **Understand** | **Claude Haiku 5.5**, Kimi K2.6 / K2.7 Code / K3 (API), Kimi-VL & LLaVA-NeXT (local), **Qwen3.8-Max** (API) + **Qwen3.8-27B** (local), **NVIDIA Nemotron Omni / Cosmos 3 Reasoner**, **Hy4 preview** (TokenHub + local vLLM) |
-| **Video** | Veo 3.1, Sora (deprecated), Luma Ray 2 + Ray 3.2, Seedance 2.5, Kling 3.0 / Omni / Turbo, Grok Imagine Video 1.5, Gemini Omni 1.1 Flash, Pruna P-Video / Replace / Avatar / Animate, **LTX-2.5** (API + local), **Hailuo 2.3**, **MiniMax H3 / H3 Max** (API + local H3 + **Fal H3 Max** + **Relight**), **Wan** (API + **3.0** + local 2.2), **Runway Gen-4.5**, **NVIDIA Cosmos 3** (API + local) |
-| **Other** | BEN2 background removal, garment/human preprocessing, fashion datasets, planner agent (registry `invoke_model`) |
-
-## Four ways to use it
-
-1. **CLI** — `opentryon <service> --model <model> [params...]`
-2. **MCP server** — expose every registry model as tools for Claude, Cursor, or [TryOn Studio](https://tryonlabs.github.io/opentryon/getting-started/tryon-studio). Guide: [MCP Server](https://tryonlabs.github.io/opentryon/getting-started/mcp) · [`mcp-server/README.md`](mcp-server/README.md)
-3. **TryOn Studio** — Next.js UI (Agent, Connect, Image, VTON, Understand, Video, BG Remove) over MCP HTTP. Setup: [TryOn Studio](https://tryonlabs.github.io/opentryon/getting-started/tryon-studio)
-4. **Python** — `from tryon.api import ...` (and `tryon.cli.runner.invoke_model`)
-
-## Install
-
-```bash
-git clone https://github.com/tryonlabs/opentryon.git
-cd opentryon
-conda env create -f environment.yml
-conda activate opentryon
-pip install -e .
-# Optional local/GPU models: pip install -e ".[local]"
-```
-
-Or with pip: `pip install -r requirements.txt && pip install -e .`
-
-```bash
-cp env.template .env   # add the API keys you need
-```
-
-Details: [Installation](https://tryonlabs.github.io/opentryon/docs/getting-started/installation) · [Configuration](https://tryonlabs.github.io/opentryon/docs/getting-started/configuration)
-
-## Quick start
-
-```bash
-# Dry-run (no API call) — verifies CLI + registry wiring
-opentryon vton --model flux-vto \
-  --person-image data/model-1.jpg --garment-image data/garment.png --dry-run
-
-# Real call (needs BFL_API_KEY in .env)
-opentryon vton --model flux-vto \
-  --person-image data/model-1.jpg --garment-image data/garment.png \
-  --garment-description "olive green bomber jacket"
-
-# Multimodal understanding (needs MOONSHOT_API_KEY)
-opentryon understand --model kimi-k3 --image data/model-1.jpg \
-  --prompt "Describe this outfit for a product listing." --reasoning-effort high
-```
-
-```python
-from tryon.api import KimiUnderstandAdapter
-
-adapter = KimiUnderstandAdapter(model="kimi-k3")
-result = adapter.understand_image(
-    "data/model-1.jpg",
-    prompt="Describe this outfit.",
-    reasoning_effort="high",
-)
-print(result["text"])
-```
-
-More examples: [Quickstart](https://tryonlabs.github.io/opentryon/docs/getting-started/quickstart) · [CLI](https://tryonlabs.github.io/opentryon/docs/getting-started/cli) · [API Reference](https://tryonlabs.github.io/opentryon/docs/api-reference/overview)
-
-## CLI services
-
-```bash
-opentryon <service> --model <model> [params...]
-opentryon understand --help                    # list models
-opentryon understand --model kimi-k3 --help    # list that model's flags
-```
-
-| Service | Purpose | Example models |
-|---|---|---|
-| `vton` | Virtual try-on | `flux-vto`, `p-image-tryon`, `fashn-tryon-max`, … |
-| `generate` | Text-to-image | `nano-banana-pro`, `flux2-pro`, `gpt-image-2.5`, … |
-| `edit` | Image editing | `nano-banana-2`, `flux2-flex`, `gpt-image-2.5-sunburst`, … |
-| `understand` | Image/video understanding | `kimi-k2.6`, `kimi-k3`, `kimi-vl`, … |
-| `video-generate` | Text/image-to-video | `veo`, `sora`, `flux3-video`, … |
-| `audio-to-video` | Lip-sync / dubbing | `nvidia-lipsync` |
-| `generate-3d` | Image or text to a mesh | `trellis` |
-| `bg-remove` | Background removal | `ben2` |
-| `tts` | Text-to-speech | `eleven-v4`, `eleven-v4-turbo` |
-| `decide` | Calibrated yes/no, choice, score decisions | `jev`, `d1-3b`, `d1-omni-600m` |
-| `classify` | Try-on safety gating (fixed-label classifier) | `tryon-safety-classifier` |
-| `embed` | Multimodal embeddings (`.npz`) | `gemini-embedding-2`, `embeddinggemma-2`, … |
-| `measure` | ISO 8559-1 body measurements | `clad-body-photo`, `clad-body-questionnaire`, `clad-body-local` |
-| `detect` | Open-vocabulary boxes, points, SVG masks | `moondream-3.1`, `moondream-3-preview` |
-
-Models marked local need `pip install opentryon[local]`. Full table and flags: [Unified CLI](https://tryonlabs.github.io/opentryon/docs/getting-started/cli).
-
-## MCP server
-
-```bash
-cd mcp-server
-pip install -r requirements.txt
-python server.py                                    # stdio (Claude Desktop / Cursor)
-python server.py --transport http --host 127.0.0.1 --port 8000   # TryOn Studio
-```
-
-Tools are generated from `tryon/cli/registry.py` — the same registry as the CLI. Guide: [MCP Server](https://tryonlabs.github.io/opentryon/getting-started/mcp) · full tool table: [`mcp-server/README.md`](mcp-server/README.md). Web UI: [TryOn Studio](https://tryonlabs.github.io/opentryon/getting-started/tryon-studio).
-
-## Demos & notebooks
-
-This package ships **Gradio** demos and **Jupyter** notebooks only:
-
-```bash
-python run_demo.py --name extract_garment   # also: model_swap, outfit_generator
-```
-
-Notebooks: [`notebooks/`](notebooks/). Web UI: [TryOn Studio](https://tryonlabs.github.io/opentryon/getting-started/tryon-studio).
-
-## Layout
-
-```
-opentryon/
-├── tryon/           # Package: api/, cli/, models/, agents/, datasets/, preprocessing/
-├── tryondiffusion/  # Research diffusion training / inference
-├── mcp-server/      # FastMCP server (registry → tools)
-├── openapi/         # OpenAPI / Swagger snapshot (upstream media APIs)
-├── postman/         # Postman collection for media providers
-├── demo/            # Gradio demos
-├── notebooks/       # Jupyter examples
-├── docs/            # Docusaurus documentation site
-├── tests/           # CLI / adapter smoke checks
-└── env.template     # API key template
-```
-
-## Documentation map
-
-| Topic | Where |
-|---|---|
-| Install & config | [Getting Started](https://tryonlabs.github.io/opentryon/docs/getting-started/installation) |
-| CLI | [CLI guide](https://tryonlabs.github.io/opentryon/docs/getting-started/cli) |
-| MCP | [MCP server](https://tryonlabs.github.io/opentryon/getting-started/mcp) · [`mcp-server/README.md`](mcp-server/README.md) |
-| TryOn Studio | [Setup and screens](https://tryonlabs.github.io/opentryon/getting-started/tryon-studio) · [`tryon-studio`](https://github.com/tryonlabs/tryon-studio) |
-| OpenAPI / Postman | [Swagger guide](https://tryonlabs.github.io/opentryon/docs/getting-started/openapi-swagger) · [`openapi/`](openapi/) · [`postman/`](postman/) |
-| Per-provider APIs | [API Reference](https://tryonlabs.github.io/opentryon/docs/api-reference/overview) |
-| Local / GPU models | [Local Models](https://tryonlabs.github.io/opentryon/docs/local-models/overview) |
-| Agents | [Agents](https://tryonlabs.github.io/opentryon/docs/agents/vton-agent) |
-| Roadmap | [Roadmap](https://tryonlabs.github.io/opentryon/docs/community/roadmap) · [`ROADMAP.md`](ROADMAP.md) |
-| Add a new model | [New model checklist](https://tryonlabs.github.io/opentryon/docs/advanced/new-model-checklist) |
-| TryOnDiffusion | [Overview](https://tryonlabs.github.io/opentryon/docs/tryondiffusion/overview) · [paper](https://arxiv.org/abs/2306.08276) |
-
-When contributing docs or APIs: put long tutorials in `docs/`, not this README. Keep README as the project front door only.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Open an issue before large changes; prefer PRs that update the registry, tests, and docs together.
-
-## License
-
-[Creative Commons BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Non-commercial use with attribution to [this repository](https://github.com/tryonlabs/opentryon); indicate any changes you make.
-
-## Star History
-
-[![Star History Chart](https://star-history.dera.page/svg?repos=tryonlabs/opentryon&type=date&legend=top-left)](https://star-history.dera.page/#tryonlabs/opentryon&type=date&legend=top-left)
+**ShaadiVastra** is a full-stack Indian ethnic and bridal virtual try-on platform built for **mobile shoppers**, **saree & bridal showrooms (vertical 9:16 Smart Mirror TVs)**, and **e-commerce partners**.
 
 ---
 
-Made with ❤️ by [TryOn Labs](https://www.tryonlabs.ai) · [Discord](https://discord.gg/T5mPpZHxkY)
+## How It Works
+
+ShaadiVastra runs on **one unified try-on engine and shared catalog**, exposed through **three specialized showroom experiences**:
+
+### 1. Shopper Virtual Try-On Studio (`/`, `/wedding`, `/daily`)
+- **Step 1 — Guest or Authentic Indian Model**: Shoppers either take a live full-body photo using the built-in camera silhouette guide (with a 3-second hands-free timer), upload a photo, or choose from **15 authentic Indian full-body studio models** across **Women (S–XL)**, **Men (38–44 broad build)**, **50+ Parents & 65+ Seniors (Dada/Dadi)**, and **Kids (8–11 yrs)**.
+- **Step 2 — Outfit or Folded Counter Fabric**: Select from 28 Indian couture & daily pieces (Kanjeevaram & Banarasi sarees, bridal lehengas, sherwanis, bandhgalas, daily kurtis, kids wear, and unopened folded counter packets) or scan/add a live showroom SKU.
+- **Step 3 — Regional Indian Drape & Tailoring**: Choose regional saree drapes (**Classic Nivi**, **Gujarati Seedha Pallu**, **Bengali Atpoure**, **Maharashtrian Nauvari**, **Open Floating Pallu**), blouse styling, unstitched salwar silhouettes, or fit scope (`Full Ensemble`, `Top Only`, `Bottom Only`).
+- **Virtual Showroom Mirror**: Renders identity-preserving try-on via server-side **Gemini Nano Banana (`gemini-3.1-flash-lite-image`)**, with an interactive Before/After wipe slider, 3-look side-by-side comparison, Lookbook saving, HD download, QR mobile handoff, and an optional **Gemini 4 Hydrogen** Master Stylist (English & Hindi).
+
+### 2. Showroom Kiosk TV Smart Mirror (`/kiosk`) + Salesman Remote (`/remote`)
+- Mount any **43"–55" vertical (9:16) TV or Smart Mirror** in a saree or bridal showroom and open `/kiosk` in fullscreen browser mode.
+- The TV automatically creates a live session (`POST /api/v1/kiosk/sessions`), opens a real-time Server-Sent Events stream (`GET /api/v1/kiosk/sessions/:code/stream`), and displays a **4-digit pairing code + QR code**.
+- A counter salesman scans the QR on their smartphone (`/remote?pair=XXXX`), snaps the customer or picks a body twin, selects a saree or counter packet, and pushes previews or live try-on renders straight onto the showroom TV.
+- **Showroom Privacy**: Guest photos remain ephemeral in session memory and wipe immediately on **Next Customer (Wipe Photo)** or after the 15-minute auto-expiry timer.
+
+### 3. Multi-Theme & Bilingual Architecture
+- **Royal Shaadi (`wedding`)** — Warm silk ivory, sindoor burgundy, and antique zari gold for bridal & wedding boutiques (`/wedding`).
+- **General Showroom (`general`)** — Clean gallery alabaster and indigo slate for everyday ethnic & officewear (`/daily`).
+- **Kiosk Mirror (`mirror`)** — High-contrast obsidian velvet & champagne gold engineered for vertical showroom TV lighting (`/kiosk`).
+- Full **English / हिंदी** bilingual toggle across navigation, studio workflows, models, and saree drapes.
+
+### 4. Database-Backed Login IDs, Showroom Admin (`/admin`) & Commercial Finishing
+- **Database-Backed Login ID & Password Auth (SQLite `node:sqlite`)**: Shoppers, staff, and showroom owners create their own custom Login ID & password (`POST /api/v1/auth/register`) and sign in directly without third-party Google sign-in. Passwords are salted and hashed server-side using `scrypt`, with HMAC-SHA256 signed Bearer sessions and server-side revocation on sign-out. The first Login ID registered automatically receives **Showroom Admin (Owner)** privileges; additional accounts default to **Member** and can be promoted inside **Team & Accounts**.
+- **White-Label Branding**: Showroom Admins customize Showroom Name, City, WhatsApp Business number, Default Theme, Shared Photo Watermark Ribbon, and Monthly Try-On Quota — propagating live across the Navbar, 9:16 Kiosk TV Mirror, WhatsApp links, and downloaded HD portraits.
+- **Counter SKU Persistence & Lead Export**: Upload compressed (`<210KB`) folded saree packets directly into SQLite, manage Buy / 3-Day Rent / Stitch booking statuses with owner PII isolation, and export formula-safe CSV lead sheets.
+- **DPDP Act Privacy & Indian Network Reliability**: Explicit guest photo consent gate before camera capture or upload, automatic on-device canvas JPEG compression, 1-tap WhatsApp family share, server-side sliding-window rate guardrails, and automatic transient Gemini retry.
+
+---
+
+## Architecture Overview
+
+```text
+├── server.ts                       # Express full-stack server (port 3000) + auth/rate limits + Vite middleware
+├── data/shaadivastra.db            # Local SQLite database (users, sessions, store_config, custom_outfits, bookings, usage_events)
+├── src/
+│   ├── App.tsx                     # Clean multi-route shell, auth state, theme switcher, EN/HI state
+│   ├── lib/apiClient.ts            # Typed REST API client keeping Bearer tokens strictly in JS memory
+│   ├── utils/imageTools.ts         # Client-side JPEG compression & showroom watermark compositor
+│   ├── data/catalog.ts             # 15 authentic Indian models + 28 couture/daily/packet SKUs
+│   ├── i18n/translations.ts        # Complete English & Hindi translations
+│   ├── server/
+│   │   ├── auth.ts                 # scrypt password hashing + timingSafeEqual + HMAC-SHA256 session tokens
+│   │   ├── db.ts                   # SQLite ShowroomDatabase repository with parameterized queries & role guards
+│   │   ├── db.test.ts              # Deterministic SQLite auth, role, SKU & booking isolation unit tests
+│   │   ├── pureLogic.ts            # Pure logic (filters, drapes, 7-day rental guard, CSV, WhatsApp, rate limiter)
+│   │   ├── pureLogic.test.ts       # Deterministic node:test unit tests
+│   │   ├── tryonService.ts         # Server-side @google/genai Nano Banana & Gemini 4 Hydrogen + retry
+│   │   └── kioskStore.ts           # Real-time 4-digit Kiosk TV pairing & SSE broadcast store
+│   └── components/
+│       ├── Navbar.tsx              # 3-zone responsive navigation with live white-label store brand
+│       ├── StudioView.tsx          # Unified Try-On Studio + DPDP consent + WhatsApp & watermarked download
+│       ├── CatalogView.tsx         # Buy / 3-Day Rent / Buy + Stitch catalog & reservation modal
+│       ├── KioskTvView.tsx         # 9:16 Showroom Smart Mirror + Split Demo
+│       ├── RemoteControllerView.tsx# Mobile Salesman Counter Controller
+│       ├── LookbookView.tsx        # Saved looks, shortlist, and confirmed bookings
+│       ├── AdminPortalView.tsx     # Login ID sign-in/register, Member Account, and 5-tab Showroom Admin Console
+│       ├── HowItWorksView.tsx      # In-app interactive guide for showroom owners & buyers
+│       ├── ErrorBoundary.tsx       # Showroom runtime error boundary
+│       ├── CameraModal.tsx         # Full-body silhouette camera + DPDP consent + 3s timer
+│       ├── CompareSlider.tsx       # Interactive Before/After comparison slider
+│       ├── AddSkuModal.tsx         # Live showroom counter SKU uploader with compression
+│       └── PartnerApiModal.tsx     # Showroom hardware & REST API guide
+└── static/                         # Catalog photography & studio model portraits
+```
+
+---
+
+## REST & Real-Time API Reference
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/health` | `GET` | Health check & server status |
+| `/api/v1/bootstrap` | `GET` | Initial public models, catalog, counter SKUs, branding & setup status |
+| `/api/v1/auth/register` | `POST` | Create a custom Login ID & password (first user becomes Showroom Admin) |
+| `/api/v1/auth/login` | `POST` | Authenticate with Login ID & password and issue a signed Bearer session token |
+| `/api/v1/auth/logout` | `POST` | Revoke the active server-side session token |
+| `/api/v1/admin/users` | `GET` / `PATCH` | List registered Login IDs and promote/demote showroom roles (Admin only) |
+| `/api/v1/store` | `GET` / `PUT` | Read or update white-label showroom branding & monthly quota (Admin write) |
+| `/api/v1/catalog` | `GET` | Filter catalog (`segment`, `gender`, `garmentType`, `onlyCounterPackets`, `search`) |
+| `/api/v1/catalog/custom` | `POST` / `DELETE` | Persist or remove counter saree / unstitched SKUs in SQLite |
+| `/api/v1/tryon` | `POST` | Run virtual try-on (JSON or `multipart/form-data`); logs anonymized usage events |
+| `/api/v1/stylist` | `POST` | Personalized Indian styling advice (EN / HI) |
+| `/api/v1/bookings` | `GET` / `POST` | Create Buy / 3-Day Rent / Stitch reservations; authenticated `GET` enforces owner/admin PII isolation |
+| `/api/v1/analytics` | `GET` | Fetch showroom try-on metering events & quota totals (Admin only) |
+| `/api/v1/kiosk/sessions` | `POST` | Create a Kiosk TV session with 4-digit code + QR data URL |
+| `/api/v1/kiosk/sessions/:code/stream` | `GET` | Server-Sent Events (SSE) live stream for vertical TV mirror |
+| `/api/v1/kiosk/sessions/:code/pair` | `POST` | Pair a salesman smartphone to a Kiosk TV |
+| `/api/v1/kiosk/sessions/:code/update` | `POST` | Push guest/garment preview or status to Kiosk TV |
+| `/api/v1/kiosk/sessions/:code/wipe` | `POST` | Immediate privacy wipe for next showroom customer |
+| `/api/v1/qr?text=...` | `GET` | Generate local QR code data URL |
+
+---
+
+## Local Development & Verification
+
+```bash
+npm install
+npm run test       # Run pure domain logic unit tests (node:test via tsx)
+npm run lint       # Strict TypeScript check (tsc --noEmit)
+npm run build      # Build production Vite bundle into dist/
+npm run dev        # Start Express + Vite dev server on http://0.0.0.0:3000
+```
+
+Configure `GEMINI_API_KEY` (billing-enabled for `gemini-3.1-flash-lite-image`) in `.env` or **Settings > Secrets** to enable live virtual try-on renders and AI styling.
+
+For self-hosted Ubuntu/Debian VPS deployment with **PostgreSQL** (`DATABASE_URL` + standalone SQL script at `database/schema.postgres.sql`), `systemd`, Nginx + Let's Encrypt HTTPS with Kiosk SSE support, and automated `pg_dump` backups, see **`DEPLOYMENT.md`**.

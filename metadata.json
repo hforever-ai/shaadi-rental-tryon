@@ -1,0 +1,10 @@
+{
+  "name": "ShaadiVastra",
+  "description": "Indian wedding and everyday ethnic virtual try-on studio with authentic Indian full-body models, regional saree draping, 9:16 Showroom Kiosk TV mirror, and paired salesman phone remote.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

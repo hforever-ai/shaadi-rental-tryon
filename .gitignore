@@ -180,3 +180,14 @@ social-media/
 .cursor/*
 !.cursor/skills/
 !.cursor/skills/**
+
+# Node.js / Vite / PWA / Test artifacts
+node_modules/
+dev-dist/
+.playwright-cli/
+.DS_Store
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+data/
