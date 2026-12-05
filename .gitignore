@@ -14,7 +14,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+/lib/
 lib64/
 parts/
 sdist/
@@ -165,7 +165,7 @@ u2net_segm.pth
 # Hugging Face / adapter downloads that land under the MCP cwd
 mcp-server/tryon/
 
-data
+/data
 outputs
 veo_test.py
 
@@ -190,4 +190,4 @@ dev-dist/
 !.env.example
 *.sqlite
 *.sqlite-*
-data/
+/data/
