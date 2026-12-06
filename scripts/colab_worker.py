@@ -22,6 +22,8 @@ from PIL import Image
 SHAADIVASTRA_SERVER = "https://shaadivastra.aarambhax.in"
 WEIGHTS_DIR = "/content/fashn_weights"
 TUNNEL_URL_FILE = "/content/tunnel_url.txt"
+TUNNEL_LOG_FILE = "/content/tunnel.log"
+CLOUDFLARED_BIN = "/usr/local/bin/cloudflared"
 SELF_PATH = os.path.abspath(__file__)
 BOOT_MTIME = os.path.getmtime(SELF_PATH) if os.path.exists(SELF_PATH) else 0.0
 GPU_LOCK = threading.Lock()
@@ -150,31 +152,89 @@ def run_tryon(payload: dict = Body(...)):
     return {"success": True, "image_b64": out_b64, "gpu_name": GPU_NAME}
 
 
-def start_cloudflared_tunnel():
-    proc = subprocess.Popen(
-        ["/usr/local/bin/cloudflared", "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:8000"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
+def ensure_cloudflared_binary():
+    if os.path.exists(CLOUDFLARED_BIN):
+        return
+    print("==> Downloading cloudflared binary...", flush=True)
+    subprocess.run(
+        f"wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O {CLOUDFLARED_BIN} && chmod +x {CLOUDFLARED_BIN}",
+        shell=True,
+        check=False,
     )
-    url = None
-    for line in proc.stdout:
-        m = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com", line)
-        if m:
-            url = m.group(0)
+
+
+def _launch_and_poll_tunnel(cmd, url_pattern: str, timeout_sec: int, label: str):
+    with open(TUNNEL_LOG_FILE, "w", encoding="utf-8") as log_w:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=log_w,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+        )
+    deadline = time.monotonic() + timeout_sec
+    regex = re.compile(url_pattern)
+    while time.monotonic() < deadline:
+        if os.path.exists(TUNNEL_LOG_FILE):
+            with open(TUNNEL_LOG_FILE, "r", encoding="utf-8", errors="replace") as log_r:
+                content = log_r.read()
+            m = regex.search(content)
+            if m:
+                return proc, m.group(0)
+        if proc.poll() is not None:
             break
-    if url:
+        time.sleep(0.5)
+
+    tail = ""
+    if os.path.exists(TUNNEL_LOG_FILE):
+        with open(TUNNEL_LOG_FILE, "r", encoding="utf-8", errors="replace") as log_r:
+            tail = log_r.read()[-400:].strip()
+    print(f"⚠ {label} tunnel did not yield URL within {timeout_sec}s. Log tail: {tail}", flush=True)
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    return None, None
+
+
+def start_public_tunnel():
+    ensure_cloudflared_binary()
+    if os.path.exists(CLOUDFLARED_BIN):
+        proc, url = _launch_and_poll_tunnel(
+            [CLOUDFLARED_BIN, "tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://127.0.0.1:8000"],
+            r"https://[a-zA-Z0-9-]+\.trycloudflare\.com",
+            timeout_sec=25,
+            label="cloudflared-http2",
+        )
+        if proc and url:
+            with open(TUNNEL_URL_FILE, "w", encoding="utf-8") as fh:
+                fh.write(url + "\n")
+            print(f"✓ Live Colab GPU Tunnel URL (cloudflared): {url}", flush=True)
+            return proc, url
+
+    # Fallback: localhost.run SSH tunnel over TCP 22/443 if Cloudflare Quick Tunnel is blocked/throttled
+    proc, url = _launch_and_poll_tunnel(
+        [
+            "ssh",
+            "-o", "StrictHostKeyChecking=no",
+            "-o", "UserKnownHostsFile=/dev/null",
+            "-o", "ExitOnForwardFailure=yes",
+            "-o", "ServerAliveInterval=30",
+            "-R", "80:127.0.0.1:8000",
+            "nokey@localhost.run",
+        ],
+        r"https://[a-zA-Z0-9-]+\.lhr\.life",
+        timeout_sec=20,
+        label="localhost.run",
+    )
+    if proc and url:
         with open(TUNNEL_URL_FILE, "w", encoding="utf-8") as fh:
             fh.write(url + "\n")
-        print(f"✓ Live Colab GPU Tunnel URL: {url}", flush=True)
-    return proc, url
+        print(f"✓ Live Colab GPU Tunnel URL (localhost.run): {url}", flush=True)
+        return proc, url
 
-
-def drain_tunnel_logs(proc):
-    if proc.stdout is None:
-        return
-    for _ in proc.stdout:
-        pass
+    return None, None
 
 
 def watch_self_reload(get_tunnel_proc):
@@ -195,40 +255,49 @@ def watch_self_reload(get_tunnel_proc):
 
 
 def main():
+    tunnel_proc = None
+    public_url = None
+
     threading.Thread(
         target=lambda: uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning"),
         daemon=True,
     ).start()
+    threading.Thread(target=watch_self_reload, args=(lambda: tunnel_proc,), daemon=True).start()
     time.sleep(2)
 
-    tunnel_proc, public_url = start_cloudflared_tunnel()
-    if tunnel_proc:
-        threading.Thread(target=drain_tunnel_logs, args=(tunnel_proc,), daemon=True).start()
-
-    threading.Thread(target=watch_self_reload, args=(lambda: tunnel_proc,), daemon=True).start()
+    tunnel_proc, public_url = start_public_tunnel()
 
     while True:
+        registered_ok = False
         try:
             if tunnel_proc is None or tunnel_proc.poll() is not None or not public_url:
-                print("==> Restarting cloudflared tunnel...", flush=True)
-                tunnel_proc, public_url = start_cloudflared_tunnel()
-                if tunnel_proc:
-                    threading.Thread(target=drain_tunnel_logs, args=(tunnel_proc,), daemon=True).start()
+                print("==> Restarting public tunnel...", flush=True)
+                if tunnel_proc is not None and tunnel_proc.poll() is None:
+                    tunnel_proc.terminate()
+                tunnel_proc, public_url = start_public_tunnel()
 
             warmup_gpu()
             if public_url:
                 reg = requests.post(
                     f"{SHAADIVASTRA_SERVER}/api/v1/colab-worker/register",
                     json={"url": public_url, "gpu_name": GPU_NAME},
+                    headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) ShaadiVastraColabWorker/2.0"},
                     timeout=15,
                 )
-                print(
-                    f"[{datetime.now().strftime('%H:%M:%S')}] ♥ Heartbeat & CUDA Warmup OK -> Registered with {SHAADIVASTRA_SERVER} ({reg.status_code})",
-                    flush=True,
-                )
+                if reg.ok:
+                    registered_ok = True
+                    print(
+                        f"[{datetime.now().strftime('%H:%M:%S')}] ♥ Heartbeat & CUDA Warmup OK -> Registered with {SHAADIVASTRA_SERVER} ({reg.status_code})",
+                        flush=True,
+                    )
+                else:
+                    print(
+                        f"⚠ Register failed HTTP {reg.status_code}: {reg.text[:200]}",
+                        flush=True,
+                    )
         except Exception as e:
             print(f"Heartbeat warning: {e}", flush=True)
-        time.sleep(300)
+        time.sleep(240 if registered_ok else 15)
 
 
 if __name__ == "__main__":
