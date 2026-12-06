@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { Globe, Loader2, Palette, ShieldCheck, Tv } from 'lucide-react';
+import { Globe, Loader2, Palette } from 'lucide-react';
 import { INITIAL_CATALOG, STUDIO_MODELS } from './data/catalog';
 import type {
   AppLang,
@@ -583,32 +583,6 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
-              <div className="hidden lg:block">
-                <PWAInstallButton lang={lang} onOpenTvMirror={handleOpenTvFullscreenMirror} />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => navigateTab('kiosk')}
-                aria-current={activeTab === 'kiosk' ? 'page' : undefined}
-                className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap transition-colors"
-                style={{ color: activeTab === 'kiosk' ? 'var(--accent)' : 'var(--text-secondary)' }}
-              >
-                <Tv className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
-                {t(lang, 'navKiosk')}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigateTab('admin')}
-                aria-current={activeTab === 'admin' ? 'page' : undefined}
-                className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap transition-colors"
-                style={{ color: activeTab === 'admin' ? 'var(--accent)' : 'var(--text-secondary)' }}
-              >
-                <ShieldCheck className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
-                {accountButtonLabel}
-              </button>
-
               <div className="flex items-center gap-1.5">
                 <Globe className="hidden sm:block h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
                 <div className="inline-flex border p-0.5" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-canvas)' }}>
@@ -865,29 +839,11 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => navigateTab('how-it-works', { guideSection: 'production' })}
-                className="font-medium underline-offset-4 hover:underline whitespace-nowrap"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {lang === 'hi' ? 'PostgreSQL व सेटअप गाइड' : 'Setup & PostgreSQL Guide'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setApiModalOpen(true)}
-                className="font-medium underline-offset-4 hover:underline whitespace-nowrap"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                Partner API
-              </button>
-
-              <button
-                type="button"
                 onClick={() => navigateTab('admin')}
                 className="font-medium underline-offset-4 hover:underline whitespace-nowrap"
                 style={{ color: 'var(--text-primary)' }}
               >
-                {accountButtonLabel}
+                {user ? accountButtonLabel : 'Store Admin'}
               </button>
             </div>
           </div>

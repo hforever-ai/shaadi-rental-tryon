@@ -33,7 +33,7 @@ const LIGHTING_PREVIEW_MODES: {
     labelEn: 'Mandap',
     labelHi: 'मंडप',
     filterCss: 'sepia(0.14) saturate(1.14) contrast(1.04) brightness(1.02)',
-    captionEn: 'Warm 3200K wedding mandap chandelier & diya luster on antique gold zari',
+    captionEn: 'Warm evening wedding mandap chandelier & diya luster on antique gold zari',
     captionHi: 'शादी के मंडप और झूमर की सुनहरी रोशनी में ज़री की असली चमक',
   },
   {
@@ -140,8 +140,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
               style={{ color: 'var(--royal-muted)' }}
             >
               {lang === 'hi'
-                ? 'चाहे आप अपनी शादी की शॉपिंग कर रहे परिवार हों या साड़ी व ब्राइडल शोरूम — अपनी फोटो या 15 भारतीय कद-काठी मॉडल्स पर 5 पारंपरिक ड्रेप, मंडप लाइटिंग और लाइव WhatsApp फैमिली वोट के साथ सही जोड़ा चुनें।'
-                : 'Designed for wedding families and Indian ethnic showrooms alike. Drape unopened counter sarees, bridal lehengas, and zardosi sherwanis onto your own photo or 15 authentic Indian body twins—complete with Mandap lighting preview and live WhatsApp family voting.'}
+                ? 'अपनी फोटो या 18 भारतीय मॉडल्स पर 5 पारंपरिक साड़ी ड्रेप, मंडप लाइटिंग और परिवार की WhatsApp वोटिंग के साथ सही जोड़ा चुनें।'
+                : 'Try any saree, bridal lehenga, sherwani, or even an unopened counter saree photo on yourself or 18 authentic Indian body twins—with Mandap lighting preview and family WhatsApp voting.'}
             </p>
 
             {/* Primary & Secondary Action Pair */}
@@ -180,13 +180,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
               className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-xs sm:text-sm border-t"
               style={{ borderColor: 'rgba(224, 183, 100, 0.18)', color: 'var(--royal-muted)' }}
             >
-              <span>{lang === 'hi' ? '15 भारतीय बॉडी-ट्विन मॉडल' : '15 Authentic Indian Body Twins'}</span>
+              <span>{lang === 'hi' ? `${models.length} भारतीय मॉडल` : `${models.length} Authentic Indian Body Twins`}</span>
               <span aria-hidden="true">·</span>
               <span>{lang === 'hi' ? '5 क्षेत्रीय साड़ी ड्रेप' : '5 Regional Saree Drapes'}</span>
               <span aria-hidden="true">·</span>
-              <span>{lang === 'hi' ? 'बंद साड़ी बॉक्स अनफोल्ड AI' : 'Unopened Saree Box Unfold'}</span>
+              <span>{lang === 'hi' ? 'अपनी साड़ी फोटो अपलोड' : 'Upload Any Saree Photo'}</span>
               <span aria-hidden="true">·</span>
-              <span>{lang === 'hi' ? 'DPDP प्राइवेसी सुरक्षित' : 'DPDP Privacy-Safe'}</span>
+              <span>{lang === 'hi' ? '100% प्राइवेट · 1-क्लिक डिलीट' : '100% Private · Auto-Delete'}</span>
             </div>
           </div>
 
@@ -380,12 +380,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   {lang === 'hi' ? '03. बड़े ब्राइडल शोरूम और मॉल' : '03. For Flagship Bridal Showrooms'}
                 </p>
                 <h3 className="font-display text-2xl font-semibold" style={{ color: 'var(--text-primary)' }}>
-                  {lang === 'hi' ? '9:16 टीवी स्मार्ट मिरर और सेल्समैन रिमोट' : '9:16 TV Smart Mirror & Phone Remote'}
+                  {lang === 'hi' ? 'बड़े शोरूम स्मार्ट मिरर' : 'Flagship Showroom Smart Mirror'}
                 </h3>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                   {lang === 'hi'
-                    ? 'किसी भी 43–55 इंच वर्टिकल टीवी को स्मार्ट मिरर बनाएँ। सेल्समैन अपने फोन से 4-अंकों का कोड जोड़कर ग्राहक को बड़े पर्दे पर लहंगे और साड़ियाँ दिखा सकता है।'
-                    : 'Turn any vertical 43–55 inch display into a full-length luxury mirror controlled from your salesman’s phone via instant 4-digit QR pairing.'}
+                    ? 'शोरूम के बड़े स्क्रीन को स्मार्ट मिरर की तरह चलाएँ — सेल्समैन फोन से तुरंत लहंगे और साड़ियाँ स्क्रीन पर दिखा सकते हैं।'
+                    : 'Show full-length lehenga and saree previews on a vertical showroom display controlled right from a salesman’s phone.'}
                 </p>
               </div>
             </div>
@@ -486,9 +486,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     <span className="font-mono-tabular text-base font-semibold" style={{ color: 'var(--accent)' }}>
                       ₹{item.buyPrice.toLocaleString('en-IN')}
                     </span>
-                    <span className="font-mono-tabular text-xs" style={{ color: 'var(--text-muted)' }}>
-                      {lang === 'hi' ? `किराया ₹${item.rentPrice.toLocaleString('en-IN')}` : `Rent ₹${item.rentPrice.toLocaleString('en-IN')}`}
-                    </span>
+                    {item.rentPrice > 0 && (
+                      <span className="font-mono-tabular text-xs" style={{ color: 'var(--text-muted)' }}>
+                        {lang === 'hi' ? `किराया ₹${item.rentPrice.toLocaleString('en-IN')}` : `Rent ₹${item.rentPrice.toLocaleString('en-IN')}`}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -546,7 +548,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider whitespace-nowrap"
             style={{ color: 'var(--accent)' }}
           >
-            {lang === 'hi' ? 'सभी 15 मॉडल देखें' : 'View All 15 Studio Models'}
+            {lang === 'hi' ? `सभी ${models.length} मॉडल देखें` : `View All ${models.length} Studio Models`}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>

@@ -27,7 +27,6 @@ import { buildDigitalParchiWhatsAppUrl, getShowroomWorldData } from '../server/p
 import { createFamilyPollApi } from '../lib/apiClient';
 import { CameraModal } from './CameraModal';
 import { MasterjiCardModal } from './MasterjiCardModal';
-import { ConnectorSelect } from './ConnectorSelect';
 
 interface CounterModeViewProps {
   models: StudioModel[];
@@ -511,8 +510,6 @@ export const CounterModeView: React.FC<CounterModeViewProps> = ({
               </div>
             </div>
 
-            <ConnectorSelect value={connector} onChange={setConnector} compact />
-
             {error && (
               <p role="alert" className="border px-3 py-2 text-xs" style={{ borderColor: 'var(--accent)', backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}>
                 {error}
@@ -566,67 +563,81 @@ export const CounterModeView: React.FC<CounterModeViewProps> = ({
             )}
 
             {/* Customer WhatsApp Digital Parchi Box */}
-            <div className="space-y-3 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
-              <div>
-                <label htmlFor="cm-cust-wa" className="block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                  {lang === 'hi' ? 'ग्राहक का व्हाट्सएप नंबर (वैकल्पिक)' : 'Customer WhatsApp Number (Optional)'}
-                </label>
-                <input
-                  id="cm-cust-wa"
-                  type="tel"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="919876543210"
-                  className="mt-1 w-full rounded-sm border px-3 py-2 font-mono-tabular text-sm"
-                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
-                />
-              </div>
+            {result ? (
+              <div className="space-y-3 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
+                <div>
+                  <label htmlFor="cm-cust-wa" className="block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                    {lang === 'hi' ? 'ग्राहक का व्हाट्सएप नंबर (वैकल्पिक)' : 'Customer WhatsApp Number (Optional)'}
+                  </label>
+                  <input
+                    id="cm-cust-wa"
+                    type="tel"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="919876543210"
+                    className="mt-1 w-full rounded-sm border px-3 py-2 font-mono-tabular text-sm"
+                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
+                  />
+                </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <a
-                  href={parchiWaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-sm px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
-                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
-                >
-                  <MessageCircle className="h-3.5 w-3.5" />
-                  {lang === 'hi' ? 'व्हाट्सएप पर्ची भेजें' : 'Send WhatsApp Parchi'}
-                </a>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <a
+                    href={parchiWaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-sm px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    {lang === 'hi' ? 'व्हाट्सएप पर्ची भेजें' : 'Send WhatsApp Parchi'}
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => setMasterjiOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-sm border px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
+                    style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                  >
+                    <Scissors className="h-3.5 w-3.5" />
+                    {lang === 'hi' ? 'मास्टरजी स्लिप' : 'Masterji Slip'}
+                  </button>
+                </div>
 
                 <button
                   type="button"
-                  onClick={() => setMasterjiOpen(true)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-sm border px-4 py-2.5 text-xs font-semibold uppercase tracking-wider"
-                  style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                  onClick={() => void handleStartFamilyVoteFromCounter()}
+                  disabled={pollCreating}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-sm border px-4 py-2.5 text-xs font-semibold uppercase tracking-wider disabled:opacity-50"
+                  style={{ borderColor: 'var(--gold)', color: 'var(--text-primary)' }}
                 >
-                  <Scissors className="h-3.5 w-3.5" />
-                  {lang === 'hi' ? 'मास्टरजी स्लिप' : 'Masterji Slip'}
+                  <Users className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
+                  {pollCreating
+                    ? lang === 'hi'
+                      ? 'परिवार वोट बन रहा है...'
+                      : 'Creating Family Vote...'
+                    : shortlist.length >= 2
+                      ? lang === 'hi'
+                        ? `परिवार वोट शुरू करें (${shortlist.length} लुक)`
+                        : `Start Family Vote (${shortlist.length} Tried Looks)`
+                      : lang === 'hi'
+                        ? 'काउंटर स्टॉक से परिवार वोट शुरू करें'
+                        : 'Start Family Vote Poll from Counter Stock'}
                 </button>
+
+                {shortlist.length > 0 && (
+                  <p className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    <Check className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
+                    {shortlist.length} counter preview{shortlist.length > 1 ? 's' : ''} ready for Family Vote comparison.
+                  </p>
+                )}
               </div>
-
-              <button
-                type="button"
-                onClick={() => void handleStartFamilyVoteFromCounter()}
-                disabled={pollCreating}
-                className="flex w-full items-center justify-center gap-1.5 rounded-sm border px-4 py-2.5 text-xs font-semibold uppercase tracking-wider disabled:opacity-50"
-                style={{ borderColor: 'var(--gold)', color: 'var(--text-primary)' }}
-              >
-                <Users className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
-                {pollCreating
-                  ? 'Creating Family Vote...'
-                  : shortlist.length >= 2
-                    ? `Start Family Vote (${shortlist.length} Tried Looks)`
-                    : 'Start Family Vote Poll from Counter Stock'}
-              </button>
-
-              {shortlist.length > 0 && (
-                <p className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  <Check className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
-                  {shortlist.length} counter preview{shortlist.length > 1 ? 's' : ''} ready for Family Vote comparison.
-                </p>
-              )}
-            </div>
+            ) : (
+              <p className="border-t pt-3 text-xs leading-relaxed" style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}>
+                {lang === 'hi'
+                  ? 'ग्राहक को ड्रेप दिखाने और WhatsApp पर्ची भेजने के लिए बाईं ओर "अभी पहनाकर दिखाएं" दबाएँ।'
+                  : 'First tap "Generate Instant Counter Preview" on the left to drape this saree onto the selected body-twin model.'}
+              </p>
+            )}
           </div>
         </div>
       </div>

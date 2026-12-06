@@ -91,17 +91,19 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Zone 3: Single Primary Action */}
         <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleSelect('studio')}
-            className="hidden sm:inline-flex items-center justify-center rounded-sm px-4 py-2 text-xs font-semibold uppercase tracking-wider whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-            style={{
-              backgroundColor: 'var(--accent)',
-              color: 'var(--accent-ink)',
-            }}
-          >
-            {t(lang, 'startTryOn')}
-          </button>
+          {activeTab !== 'studio' && (
+            <button
+              type="button"
+              onClick={() => handleSelect('studio')}
+              className="hidden sm:inline-flex items-center justify-center rounded-sm px-4 py-2 text-xs font-semibold uppercase tracking-wider whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{
+                backgroundColor: 'var(--accent)',
+                color: 'var(--accent-ink)',
+              }}
+            >
+              {t(lang, 'startTryOn')}
+            </button>
+          )}
 
           <button
             type="button"
@@ -199,14 +201,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => handleSelect('studio')}
-              className="rounded-sm px-4 py-2 text-xs font-semibold uppercase tracking-wider"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
-            >
-              {t(lang, 'startTryOn')}
-            </button>
+            {activeTab !== 'studio' && (
+              <button
+                type="button"
+                onClick={() => handleSelect('studio')}
+                className="rounded-sm px-4 py-2 text-xs font-semibold uppercase tracking-wider"
+                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
+              >
+                {t(lang, 'startTryOn')}
+              </button>
+            )}
           </div>
         </div>
       )}

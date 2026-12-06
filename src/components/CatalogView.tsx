@@ -67,7 +67,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
   const openBooking = (item: OutfitItem) => {
     setBookingOutfit(item);
-    setBookingMode(item.shoppingSegment === 'wedding_couture' ? 'rent' : 'buy');
+    setBookingMode(item.rentPrice > 0 ? 'rent' : 'buy');
     setSelectedSize(item.sizes[0] || 'Free Size');
     setBookingError(null);
     setBookingSuccess(null);
@@ -243,7 +243,17 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               className="text-xs font-medium"
               style={{ color: gender === g ? 'var(--accent)' : 'var(--text-secondary)' }}
             >
-              {g === 'all' ? 'All Genders' : g}
+              {g === 'all'
+                ? lang === 'hi'
+                  ? 'सभी'
+                  : 'All Genders'
+                : g === 'Women'
+                  ? lang === 'hi'
+                    ? 'महिलाएं'
+                    : 'Women'
+                  : lang === 'hi'
+                    ? 'पुरुष'
+                    : 'Men'}
             </button>
           ))}
         </div>
@@ -254,7 +264,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
             checked={onlyPackets}
             onChange={(e) => setOnlyPackets(e.target.checked)}
           />
-          Folded Counter Packets Only
+          {lang === 'hi' ? 'सिर्फ फोल्डेड साड़ी / थान' : 'Folded Counter Packets Only'}
         </label>
       </div>
 
@@ -307,9 +317,11 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                     <span style={{ color: 'var(--text-primary)' }}>
                       {t(lang, 'buyLabel')} <strong>₹{item.buyPrice.toLocaleString('en-IN')}</strong>
                     </span>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {t(lang, 'rentLabel')} ₹{item.rentPrice.toLocaleString('en-IN')}
-                    </span>
+                    {item.rentPrice > 0 && (
+                      <span style={{ color: 'var(--text-secondary)' }}>
+                        {t(lang, 'rentLabel')} ₹{item.rentPrice.toLocaleString('en-IN')}
+                      </span>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -320,7 +332,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                       style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      Try On
+                      {lang === 'hi' ? 'पहनकर देखें' : 'Try On'}
                     </button>
                     <button
                       type="button"
@@ -328,7 +340,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                       className="rounded-sm border px-3 py-2 text-xs font-semibold uppercase tracking-wider"
                       style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
                     >
-                      Reserve / Buy
+                      {lang === 'hi' ? 'बुक / खरीदें' : 'Reserve / Buy'}
                     </button>
                   </div>
                 </div>
@@ -386,19 +398,21 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
             </div>
 
             <form onSubmit={handleSubmitBooking} className="space-y-4 p-5">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="flex flex-wrap gap-2">
                 {(
                   [
                     ['buy', t(lang, 'buyLabel')],
-                    ['rent', t(lang, 'rentLabel')],
-                    ['stitch', t(lang, 'stitchLabel')],
+                    ...(bookingOutfit.rentPrice > 0 ? [['rent', t(lang, 'rentLabel')] as const] : []),
+                    ...(bookingOutfit.stitchingPrice > 0 || bookingOutfit.garmentPhotoType !== 'standard'
+                      ? [['stitch', t(lang, 'stitchLabel')] as const]
+                      : []),
                   ] as ['buy' | 'rent' | 'stitch', string][]
                 ).map(([m, label]) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setBookingMode(m)}
-                    className="rounded-sm border px-2 py-2 text-xs font-semibold"
+                    className="flex-1 rounded-sm border px-3 py-2 text-xs font-semibold"
                     style={{
                       borderColor: bookingMode === m ? 'var(--accent)' : 'var(--border)',
                       backgroundColor: bookingMode === m ? 'var(--accent-soft)' : 'transparent',

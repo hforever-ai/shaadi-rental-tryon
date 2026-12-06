@@ -591,20 +591,26 @@ export function escapeHtmlMeta(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
-const WEDDING_MODEL_IDS = ['f4', 'f2', 'f3', 'm2'] as const;
-const DAILY_MODEL_IDS = ['f1', 'm1', 'm3', 'm4'] as const;
+const WEDDING_MODEL_IDS = ['f4', 'f5', 'f2', 'f6', 'f3', 'm2'] as const;
+const DAILY_MODEL_IDS = ['f1', 'f7', 'm1', 'm3', 'm4'] as const;
 const FAMILY_MODEL_IDS = ['s3', 's4', 's1', 's2', 'k3', 'k1', 'k2'] as const;
 
 const WEDDING_OUTFIT_IDS = [
   'SV-110',
+  'SV-129',
   'SV-102',
+  'SV-133',
   'SV-101',
   'SV-117',
+  'SV-130',
   'SV-113',
   'SV-114',
+  'SV-135',
+  'SV-136',
   'SV-106',
   'SV-103',
   'SV-108',
+  'SV-138',
   'SV-104',
   'SV-109',
   'SV-111',
@@ -613,6 +619,7 @@ const WEDDING_OUTFIT_IDS = [
 const DAILY_OUTFIT_IDS = [
   'SV-125',
   'SV-126',
+  'SV-131',
   'SV-127',
   'SV-115',
   'SV-116',
@@ -624,7 +631,10 @@ const DAILY_OUTFIT_IDS = [
 
 const FAMILY_OUTFIT_IDS = [
   'SV-124',
+  'SV-132',
   'SV-123',
+  'SV-134',
+  'SV-137',
   'SV-120',
   'SV-121',
   'SV-122',

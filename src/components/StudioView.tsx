@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
   Camera,
+  ChevronDown,
+  ChevronUp,
   Columns2,
-  Crown,
   Download,
   Loader2,
   MessageCircle,
-  Plus,
   QrCode,
   Scissors,
   ShieldCheck,
@@ -35,9 +35,7 @@ import type {
 import { t } from '../i18n/translations';
 import { CompareSlider } from './CompareSlider';
 import { CameraModal } from './CameraModal';
-import { AddSkuModal } from './AddSkuModal';
 import { MasterjiCardModal } from './MasterjiCardModal';
-import { ConnectorSelect } from './ConnectorSelect';
 import { applyShowroomWatermark, readAndCompressFile } from '../utils/imageTools';
 import { buildWhatsAppShareUrl, getShowroomWorldData } from '../server/pureLogic';
 import { createFamilyPollApi } from '../lib/apiClient';
@@ -63,8 +61,6 @@ interface StudioViewProps {
   onOpenPoll: (pollId: string) => void;
 }
 
-const PALACE_COUPLE_BANNER = '/src/assets/images/royal_couple_palace_banner_1796415638200.jpg';
-
 const DRAPE_OPTIONS: { id: SareeDrapeStyle; label: string; labelHi: string }[] = [
   { id: 'nivi', label: 'Classic Nivi', labelHi: 'क्लासिक निवी' },
   { id: 'gujarati-seedha', label: 'Gujarati Seedha Pallu', labelHi: 'गुजराती सीधा पल्लू' },
@@ -73,11 +69,11 @@ const DRAPE_OPTIONS: { id: SareeDrapeStyle; label: string; labelHi: string }[] =
   { id: 'open-pallu', label: 'Open Floating Pallu', labelHi: 'ओपन पल्लू' },
 ];
 
-const BLOUSE_OPTIONS: { id: BlouseStyle; label: string }[] = [
-  { id: 'matching-elbow', label: 'Matching Elbow Sleeve' },
-  { id: 'contrast-zari', label: 'Contrast Zari Brocade' },
-  { id: 'sleeveless-modern', label: 'Modern Sleeveless' },
-  { id: 'high-neck-bridal', label: 'High-Neck Bridal' },
+const BLOUSE_OPTIONS: { id: BlouseStyle; label: string; labelHi: string }[] = [
+  { id: 'matching-elbow', label: 'Matching Elbow Sleeve', labelHi: 'मैचिंग कोहनी बाजू ब्लाउज़' },
+  { id: 'contrast-zari', label: 'Contrast Zari Brocade', labelHi: 'कंट्रास्ट ज़री ब्रोकेड ब्लाउज़' },
+  { id: 'sleeveless-modern', label: 'Modern Sleeveless', labelHi: 'मॉडर्न स्लीवलेस ब्लाउज़' },
+  { id: 'high-neck-bridal', label: 'High-Neck Bridal', labelHi: 'हाई-नेक ब्राइडल ब्लाउज़' },
 ];
 
 const VENUE_LIGHTING_OPTIONS: { id: VenueLighting; label: string; labelHi: string }[] = [
@@ -186,9 +182,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
     customGarmentPhoto ? 'upload' : 'catalog',
   );
   const [uploadedGarmentKind, setUploadedGarmentKind] = useState<UploadedGarmentKind>('saree-draped');
+  const [showStylingOptions, setShowStylingOptions] = useState(false);
 
   const [cameraMode, setCameraMode] = useState<'customer' | 'garment' | null>(null);
-  const [addSkuOpen, setAddSkuOpen] = useState(false);
   const [masterjiOpen, setMasterjiOpen] = useState(false);
   const [creatingPoll, setCreatingPoll] = useState(false);
   const [uploadConsentGranted, setUploadConsentGranted] = useState(true);
@@ -231,90 +227,73 @@ export const StudioView: React.FC<StudioViewProps> = ({
     if (customGarmentPhoto) setGarmentSourceTab('upload');
   }, [customGarmentPhoto]);
 
+  const allOrderedModels = useMemo(() => {
+    const primaryIds = new Set(worldData.models.map((m) => m.id));
+    return [...worldData.models, ...models.filter((m) => !primaryIds.has(m.id))];
+  }, [worldData.models, models]);
+
+  const allOrderedOutfits = useMemo(() => {
+    const primaryIds = new Set(worldData.outfits.map((o) => o.id));
+    return [...worldData.outfits, ...catalog.filter((o) => !primaryIds.has(o.id))];
+  }, [worldData.outfits, catalog]);
+
   const activeModel = useMemo(
-    () => worldData.models.find((m) => m.id === selectedModelId) ?? worldData.models[0] ?? models[0],
-    [worldData.models, models, selectedModelId],
+    () => allOrderedModels.find((m) => m.id === selectedModelId) ?? allOrderedModels[0] ?? models[0],
+    [allOrderedModels, models, selectedModelId],
   );
 
   const activeOutfit = useMemo(
-    () => worldData.outfits.find((o) => o.id === selectedOutfitId) ?? worldData.outfits[0] ?? catalog[0],
-    [worldData.outfits, catalog, selectedOutfitId],
+    () => allOrderedOutfits.find((o) => o.id === selectedOutfitId) ?? allOrderedOutfits[0] ?? catalog[0],
+    [allOrderedOutfits, catalog, selectedOutfitId],
   );
 
-  const modelSubTabs = useMemo(() => {
-    if (theme === 'general') {
-      return [
-        { id: 'all', label: lang === 'hi' ? 'सभी डेली व फॉर्मल' : 'All Daily & Formal' },
-        { id: 'women', label: t(lang, 'areaWomen') },
-        { id: 'men', label: t(lang, 'areaMen') },
-      ];
-    }
-    if (theme === 'mirror') {
-      return [
-        { id: 'all', label: lang === 'hi' ? 'पूरा परिवार' : 'All Family' },
-        { id: 'seniors', label: t(lang, 'areaSeniors') },
-        { id: 'kids', label: t(lang, 'areaKids') },
-      ];
-    }
-    return [
-      { id: 'all', label: lang === 'hi' ? 'दुल्हन व दूल्हा' : 'Bride & Groom' },
-      { id: 'bride', label: lang === 'hi' ? 'दुल्हन' : 'Brides' },
-      { id: 'groom', label: lang === 'hi' ? 'दूल्हा' : 'Grooms' },
-    ];
-  }, [theme, lang]);
+  const modelSubTabs = useMemo(
+    () => [
+      { id: 'all', label: lang === 'hi' ? `सभी (${allOrderedModels.length})` : `All (${allOrderedModels.length})` },
+      { id: 'women', label: lang === 'hi' ? 'महिलाएं' : 'Women' },
+      { id: 'men', label: lang === 'hi' ? 'पुरुष' : 'Men' },
+      { id: 'seniors', label: lang === 'hi' ? '50+ बुज़ुर्ग' : '50+ Elders' },
+      { id: 'kids', label: lang === 'hi' ? 'बच्चे' : 'Kids' },
+    ],
+    [lang, allOrderedModels.length],
+  );
 
   const filteredModels = useMemo(() => {
-    return worldData.models.filter((m) => {
+    return allOrderedModels.filter((m) => {
       if (modelSubFilter === 'all') return true;
-      if (modelSubFilter === 'bride' || modelSubFilter === 'women') return m.gender === 'Women';
-      if (modelSubFilter === 'groom' || modelSubFilter === 'men') return m.gender === 'Men';
+      if (modelSubFilter === 'women') return m.gender === 'Women' && m.modelArea !== 'Kids' && m.modelArea !== '50+ & Seniors';
+      if (modelSubFilter === 'men') return m.gender === 'Men' && m.modelArea !== 'Kids' && m.modelArea !== '50+ & Seniors';
       if (modelSubFilter === 'seniors') return m.modelArea === '50+ & Seniors';
       if (modelSubFilter === 'kids') return m.modelArea === 'Kids';
       return true;
     });
-  }, [worldData.models, modelSubFilter]);
+  }, [allOrderedModels, modelSubFilter]);
 
-  const garmentSubTabs = useMemo(() => {
-    if (theme === 'general') {
-      return [
-        { id: 'all', label: lang === 'hi' ? 'सभी डेली कलेक्शन' : 'All Daily & Formal' },
-        { id: 'WomenDaily', label: lang === 'hi' ? 'कुर्ती व कॉटन साड़ी' : 'Kurtis & Cotton Sarees' },
-        { id: 'MenFormal', label: lang === 'hi' ? 'शर्ट-पैंट व सूट' : 'Shirts & Suits' },
-        { id: 'Counter', label: lang === 'hi' ? 'अनस्टिच्ड थान' : 'Unstitched Thaans' },
-      ];
-    }
-    if (theme === 'mirror') {
-      return [
-        { id: 'all', label: lang === 'hi' ? 'सभी परिवार व किड्स' : 'All Family & Kids' },
-        { id: 'Elders', label: lang === 'hi' ? 'बड़े-बुज़ुर्ग' : 'Elders Sarees & Kurtas' },
-        { id: 'Kids', label: lang === 'hi' ? 'बच्चों के कपड़े' : 'Kids Festive' },
-        { id: 'Haldi', label: lang === 'hi' ? 'हल्दी व मेहंदी' : 'Haldi & Mehendi' },
-      ];
-    }
-    return [
-      { id: 'all', label: lang === 'hi' ? 'सभी शादी जोड़े' : 'All Wedding Couture' },
-      { id: 'Saree', label: lang === 'hi' ? 'शाही साड़ियां' : 'Bridal Sarees' },
-      { id: 'Lehenga', label: lang === 'hi' ? 'लहंगे व गाउन' : 'Lehengas & Gowns' },
-      { id: 'Sherwani', label: lang === 'hi' ? 'शेरवानी व बंदगला' : 'Sherwani & Groom' },
-      { id: 'Counter', label: lang === 'hi' ? 'फोल्डेड पैकेट' : 'Folded Counter' },
-    ];
-  }, [theme, lang]);
+  const garmentSubTabs = useMemo(
+    () => [
+      { id: 'all', label: lang === 'hi' ? 'इस विभाग के' : 'Featured' },
+      { id: 'Saree', label: lang === 'hi' ? 'साड़ियाँ' : 'Sarees' },
+      { id: 'Counter', label: lang === 'hi' ? 'तह की हुई साड़ी / थान' : 'Folded Boxes' },
+      { id: 'Lehenga', label: lang === 'hi' ? 'लहंगे, सूट व कुर्ती' : 'Lehengas & Suits' },
+      { id: 'MenWear', label: lang === 'hi' ? 'पुरुष परिधान' : "Men's Wear" },
+      { id: 'Kids', label: lang === 'hi' ? 'बच्चों के कपड़े' : 'Kids' },
+    ],
+    [lang],
+  );
 
   const filteredOutfits = useMemo(() => {
-    return worldData.outfits.filter((item) => {
-      if (garmentFilter === 'all') return true;
+    if (garmentFilter === 'all') return worldData.outfits;
+    return allOrderedOutfits.filter((item) => {
       if (garmentFilter === 'Saree') return item.garmentType === 'Saree';
-      if (garmentFilter === 'Lehenga') return item.garmentType === 'Lehenga' || item.garmentType === 'Gown';
-      if (garmentFilter === 'Sherwani') return ['Sherwani', 'Bandhgala', 'Suit & Tuxedo'].includes(item.garmentType);
-      if (garmentFilter === 'WomenDaily') return item.gender === 'Women';
-      if (garmentFilter === 'MenFormal') return item.gender === 'Men';
-      if (garmentFilter === 'Elders') return ['SV-124', 'SV-123', 'SV-120'].includes(item.id) || !item.garmentType.includes('Kids');
-      if (garmentFilter === 'Kids') return item.garmentType.includes('Kids');
-      if (garmentFilter === 'Haldi') return ['SV-107', 'SV-105'].includes(item.id) || item.occasion.toLowerCase().includes('haldi');
       if (garmentFilter === 'Counter') return item.garmentPhotoType !== 'standard';
+      if (garmentFilter === 'Lehenga') {
+        return ['Lehenga', 'Gown', 'Anarkali', 'Salwar Suit', 'Daily Kurti'].includes(item.garmentType);
+      }
+      if (garmentFilter === 'MenWear') return item.gender === 'Men' && !item.garmentType.includes('Kids');
+      if (garmentFilter === 'Kids') return item.garmentType.includes('Kids');
       return true;
     });
-  }, [worldData.outfits, garmentFilter]);
+  }, [worldData.outfits, allOrderedOutfits, garmentFilter]);
 
   const uploadedKindMeta = useMemo(
     () => UPLOADED_GARMENT_KINDS.find((k) => k.id === uploadedGarmentKind) ?? UPLOADED_GARMENT_KINDS[0],
@@ -547,135 +526,44 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const isSaved = Boolean(activeResult && savedLooks.some((l) => l.id === activeResult.id));
 
   return (
-    <div className="space-y-8">
-      {/* Showroom Department Stage Header: Grand Royal Velvet for Wedding | Clean Daylight for Daily & Formal | Heritage Gold Frame for Family & Kids */}
-      {theme === 'wedding' ? (
-        <section
-          className="royal-velvet-stage relative overflow-hidden border p-6 sm:p-8"
-          style={{ borderColor: 'var(--gold)' }}
+    <div className="space-y-5">
+      {/* Ultra-Clean 1-Line Showroom Header so Step 1 starts immediately above the fold */}
+      <section
+        className={`flex flex-wrap items-center justify-between gap-2 border px-4 py-3 ${
+          theme === 'wedding' ? 'royal-velvet-stage' : ''
+        }`}
+        style={{
+          borderColor: theme === 'wedding' ? 'var(--gold)' : 'var(--border)',
+          backgroundColor: theme === 'wedding' ? undefined : 'var(--bg-surface)',
+        }}
+      >
+        <div className="min-w-0">
+          <h1
+            className="font-display text-2xl font-semibold leading-tight sm:text-3xl"
+            style={{ color: theme === 'wedding' ? 'var(--royal-ink)' : 'var(--text-primary)' }}
+          >
+            {theme === 'wedding'
+              ? lang === 'hi'
+                ? 'रॉयल शादी वर्चुअल मिरर'
+                : 'Royal Shaadi Virtual Fitting'
+              : theme === 'mirror'
+                ? lang === 'hi'
+                  ? 'परिवार व किड्स वर्चुअल मिरर'
+                  : 'Family & Kids Virtual Fitting'
+                : lang === 'hi'
+                  ? 'डेली व फॉर्मल ट्राई-ऑन'
+                  : 'Daily & Formal Try-On'}
+          </h1>
+        </div>
+        <p
+          className="text-xs font-medium"
+          style={{ color: theme === 'wedding' ? 'var(--gold-bright)' : 'var(--text-secondary)' }}
         >
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
-            <div className="space-y-3 lg:col-span-8">
-              <p
-                className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em]"
-                style={{ color: 'var(--gold-bright)' }}
-              >
-                <Crown className="h-3.5 w-3.5" />
-                {t(lang, 'heroEyebrowWedding')}
-              </p>
-              <h1
-                className="font-display text-4xl font-semibold leading-[1.06] tracking-tight text-balance sm:text-5xl"
-                style={{ color: 'var(--royal-ink)' }}
-              >
-                {t(lang, 'heroTitleWedding')}
-              </h1>
-              <p className="max-w-2xl text-sm leading-relaxed sm:text-base" style={{ color: 'var(--royal-muted)' }}>
-                {t(lang, 'heroSubtitle')}
-              </p>
-              <div
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs"
-                style={{ color: 'var(--gold-bright)' }}
-              >
-                <span>{worldData.outfits.length} {lang === 'hi' ? 'शाही शादी जोड़े' : 'Royal Wedding Couture Pieces'}</span>
-                <span aria-hidden="true">·</span>
-                <span>{worldData.models.length} {lang === 'hi' ? 'दुल्हन व दूल्हा मॉडल' : 'Bride & Groom Models'}</span>
-                <span aria-hidden="true">·</span>
-                <span>{lang === 'hi' ? 'मंडप गोल्ड लाइटिंग' : 'Mandap Chandelier Lighting'}</span>
-              </div>
-            </div>
-
-            <div className="lg:col-span-4">
-              <div className="overflow-hidden border" style={{ borderColor: 'var(--gold)', backgroundColor: 'var(--royal-velvet-surface)' }}>
-                <img
-                  src={PALACE_COUPLE_BANNER}
-                  alt="Royal Indian bride and groom in Kanjeevaram silk and ivory zardosi sherwani"
-                  referrerPolicy="no-referrer"
-                  className="aspect-[16/10] w-full object-cover object-top"
-                />
-                <div
-                  className="flex items-center justify-between border-t px-3.5 py-2 text-[11px]"
-                  style={{ borderColor: 'var(--royal-velvet-border)', color: 'var(--royal-muted)' }}
-                >
-                  <span>{lang === 'hi' ? 'कांजीवरम · ब्राइडल लहंगा · शेरवानी' : 'Kanjeevaram · Bridal Lehenga · Sherwani'}</span>
-                  <span style={{ color: 'var(--gold-bright)' }}>Royal Edit</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      ) : theme === 'mirror' ? (
-        <section
-          className="relative overflow-hidden border p-6 sm:p-7"
-          style={{ borderColor: 'var(--gold)', backgroundColor: 'var(--bg-elevated)' }}
-        >
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl space-y-2">
-              <p
-                className="text-[11px] font-semibold uppercase tracking-[0.2em]"
-                style={{ color: 'var(--gold)' }}
-              >
-                {t(lang, 'heroEyebrowMirror')}
-              </p>
-              <h1
-                className="font-display text-4xl font-semibold leading-[1.08] tracking-tight text-balance sm:text-5xl"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {t(lang, 'heroTitleMirror')}
-              </h1>
-              <p className="max-w-2xl text-sm leading-relaxed sm:text-base" style={{ color: 'var(--text-secondary)' }}>
-                {t(lang, 'heroSubtitleMirror')}
-              </p>
-            </div>
-
-            <div
-              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              <span>{worldData.models.length} {lang === 'hi' ? 'परिवार व किड्स मॉडल' : 'Elders & Kids Models'}</span>
-              <span aria-hidden="true">·</span>
-              <span>{worldData.outfits.length} {lang === 'hi' ? 'पारिवारिक परिधान' : 'Family & Kids Pieces'}</span>
-              <span aria-hidden="true">·</span>
-              <span>{lang === 'hi' ? 'व्हाट्सएप फैमिली वोट' : 'Joint-Family Ready'}</span>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <section
-          className="relative overflow-hidden border-b pb-6 pt-1"
-          style={{ borderColor: 'var(--border)' }}
-        >
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl space-y-2">
-              <p
-                className="text-[11px] font-semibold uppercase tracking-[0.2em]"
-                style={{ color: 'var(--gold)' }}
-              >
-                {t(lang, 'heroEyebrowGeneral')}
-              </p>
-              <h1
-                className="font-display text-4xl font-semibold leading-[1.08] tracking-tight text-balance sm:text-5xl"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {t(lang, 'heroTitleGeneral')}
-              </h1>
-              <p className="max-w-2xl text-sm leading-relaxed sm:text-base" style={{ color: 'var(--text-secondary)' }}>
-                {t(lang, 'heroSubtitleGeneral')}
-              </p>
-            </div>
-
-            <div
-              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              <span>{worldData.outfits.length} {lang === 'hi' ? 'डेली व फॉर्मल कपड़े' : 'Daily & Formal Pieces'}</span>
-              <span aria-hidden="true">·</span>
-              <span>{worldData.models.length} {lang === 'hi' ? 'डेली मॉडल' : 'Everyday & Formal Models'}</span>
-              <span aria-hidden="true">·</span>
-              <span>{lang === 'hi' ? 'सामान्य शोरूम लाइट' : 'Daylight Showroom View'}</span>
-            </div>
-          </div>
-        </section>
-      )}
+          {lang === 'hi'
+            ? '1. फोटो चुनें → 2. साड़ी / ड्रेस चुनें → 3. पहनकर देखें'
+            : '1. Pick Photo → 2. Pick Saree / Dress → 3. See Look'}
+        </p>
+      </section>
 
       {/* Main 2-Column Fitting Atelier */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
@@ -728,7 +616,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   }}
                 >
                   <Users className="h-3.5 w-3.5 shrink-0" />
-                  <span>{lang === 'hi' ? 'भारतीय मॉडल (15)' : 'Indian Models (15)'}</span>
+                  <span>{lang === 'hi' ? `भारतीय मॉडल (${allOrderedModels.length})` : `Indian Models (${allOrderedModels.length})`}</span>
                 </button>
               </div>
             </div>
@@ -894,12 +782,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </button>
                 </div>
 
-                {/* Showroom-Specific Model Sub-Tabs */}
+                {/* Wrapping Model Category Filter Pills */}
                 <div
                   role="tablist"
-                  aria-label="Showroom department models"
-                  className="mt-3 flex gap-4 overflow-x-auto border-b thin-scroll"
-                  style={{ borderColor: 'var(--border)' }}
+                  aria-label="Filter studio models"
+                  className="mt-3 flex flex-wrap gap-1.5"
                 >
                   {modelSubTabs.map((tabItem) => {
                     const selected = modelSubFilter === tabItem.id;
@@ -910,18 +797,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         aria-selected={selected}
                         type="button"
                         onClick={() => setModelSubFilter(tabItem.id)}
-                        className="relative pb-2.5 text-xs font-semibold whitespace-nowrap transition-colors shrink-0"
+                        className="rounded-sm border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors"
                         style={{
+                          borderColor: selected ? 'var(--accent)' : 'var(--border)',
+                          backgroundColor: selected ? 'var(--accent-soft)' : 'transparent',
                           color: selected ? 'var(--accent)' : 'var(--text-secondary)',
                         }}
                       >
                         {tabItem.label}
-                        {selected && (
-                          <span
-                            className="absolute inset-x-0 bottom-0 h-0.5"
-                            style={{ backgroundColor: 'var(--accent)' }}
-                          />
-                        )}
                       </button>
                     );
                   })}
@@ -1178,8 +1061,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </button>
                 </div>
 
-                {/* Department Garment Category Filter */}
-                <div className="mt-3 flex gap-3 overflow-x-auto border-b pb-2 thin-scroll" style={{ borderColor: 'var(--border)' }}>
+                {/* Wrapping Garment Category Pills (Zero Clipping / Zero Scrollbar) */}
+                <div className="mt-3 flex flex-wrap gap-1.5">
                   {garmentSubTabs.map((f) => {
                     const active = garmentFilter === f.id;
                     return (
@@ -1187,8 +1070,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         key={f.id}
                         type="button"
                         onClick={() => setGarmentFilter(f.id)}
-                        className="whitespace-nowrap shrink-0 text-xs font-semibold transition-colors"
-                        style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}
+                        className="rounded-sm border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors"
+                        style={{
+                          borderColor: active ? 'var(--accent)' : 'var(--border)',
+                          backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
+                          color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                        }}
                       >
                         {f.label}
                       </button>
@@ -1196,8 +1083,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   })}
                 </div>
 
-                {/* Scrollable Garment Grid */}
-                <div className="mt-3 grid max-h-[300px] grid-cols-3 gap-2.5 overflow-y-auto pr-1 thin-scroll">
+                {/* Clean 3-Column Garment Picker */}
+                <div className="mt-3 grid max-h-[340px] grid-cols-3 gap-2.5 overflow-y-auto pr-1 thin-scroll">
                   {filteredOutfits.map((outfit) => {
                     const isSelected = !customGarmentPhoto && activeOutfit?.id === outfit.id;
                     return (
@@ -1239,23 +1126,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     );
                   })}
                 </div>
-
-                <div className="mt-3 flex items-center justify-end border-t pt-2.5" style={{ borderColor: 'var(--border)' }}>
-                  <button
-                    type="button"
-                    onClick={() => setAddSkuOpen(true)}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium underline underline-offset-2"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    <Plus className="h-3 w-3" />
-                    {lang === 'hi' ? 'दुकानदार? नया SKU जोड़ें' : `Shopkeeper? ${t(lang, 'addCounterSku')}`}
-                  </button>
-                </div>
               </>
             )}
           </section>
 
-          {/* STEP 3: Regional Indian Drape & Tailoring Options */}
+          {/* STEP 3: Primary Try-On CTA + Clean Collapsible Styling Options */}
           <section
             className="border p-5 space-y-4"
             style={{
@@ -1264,156 +1139,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
               boxShadow: 'var(--shadow-card)',
             }}
           >
-            <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>
-              {t(lang, 'step3Title')}
-            </h2>
-
-            {isSareeSelected ? (
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                    Regional Saree Drape Style
-                  </label>
-                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {DRAPE_OPTIONS.map((opt) => {
-                      const active = drapeStyle === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setDrapeStyle(opt.id)}
-                          aria-pressed={active}
-                          className="rounded-sm border px-2.5 py-2 text-left text-xs font-medium transition-colors"
-                          style={{
-                            borderColor: active ? 'var(--accent)' : 'var(--border)',
-                            backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
-                            color: active ? 'var(--accent)' : 'var(--text-primary)',
-                          }}
-                        >
-                          {lang === 'hi' ? opt.labelHi : opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="blouse-select" className="block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                    Blouse Tailoring
-                  </label>
-                  <select
-                    id="blouse-select"
-                    value={blouseStyle}
-                    onChange={(e) => setBlouseStyle(e.target.value as BlouseStyle)}
-                    className="mt-1.5 w-full rounded-sm border px-3 py-2 text-sm"
-                    style={{
-                      borderColor: 'var(--border)',
-                      backgroundColor: 'var(--bg-canvas)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    {BLOUSE_OPTIONS.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            ) : isUnstitchedSalwar ? (
-              <div>
-                <label htmlFor="unstitched-style" className="block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                  Unstitched Thaan Tailoring Silhouette
-                </label>
-                <select
-                  id="unstitched-style"
-                  value={unstitchedStyle}
-                  onChange={(e) => setUnstitchedStyle(e.target.value)}
-                  className="mt-1.5 w-full rounded-sm border px-3 py-2 text-sm"
-                  style={{
-                    borderColor: 'var(--border)',
-                    backgroundColor: 'var(--bg-canvas)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <option value="Straight Salwar Kameez with Dupatta">Straight Salwar Kameez + Dupatta</option>
-                  <option value="Flared Anarkali Suit with Dupatta">Flared Anarkali + Dupatta</option>
-                  <option value="A-Line Kurti with Wide Palazzo">A-Line Kurti + Wide Palazzo</option>
-                  <option value="Patiala Suit with Pleated Salwar">Punjabi Patiala Suit</option>
-                </select>
-              </div>
-            ) : (
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                  Try-On Fit Scope
-                </label>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      ['full-outfit', 'Full Ensemble'],
-                      ['top-only', 'Top / Kurta Only'],
-                      ['bottom-only', 'Bottom Only'],
-                    ] as [FitScope, string][]
-                  ).map(([scopeId, label]) => {
-                    const active = fitScope === scopeId;
-                    return (
-                      <button
-                        key={scopeId}
-                        type="button"
-                        onClick={() => setFitScope(scopeId)}
-                        className="rounded-sm border px-2.5 py-2 text-xs font-medium"
-                        style={{
-                          borderColor: active ? 'var(--accent)' : 'var(--border)',
-                          backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
-                          color: active ? 'var(--accent)' : 'var(--text-primary)',
-                        }}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Venue Lighting Simulator */}
-            <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                <Sun className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
-                Venue Lighting Check
-              </label>
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
-                {VENUE_LIGHTING_OPTIONS.map((v) => {
-                  const active = venueLighting === v.id;
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => setVenueLighting(v.id)}
-                      aria-pressed={active}
-                      className="rounded-sm border px-2.5 py-2 text-left text-xs font-medium transition-colors"
-                      style={{
-                        borderColor: active ? 'var(--gold)' : 'var(--border)',
-                        backgroundColor: active ? 'var(--gold-soft)' : 'transparent',
-                        color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-                      }}
-                    >
-                      {lang === 'hi' ? v.labelHi : v.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Pluggable AI Connector Selector (Collapsible so first-time users stay focused) */}
-            <ConnectorSelect value={connector} onChange={setConnector} collapsible />
-
-            {/* Primary CTA */}
+            {/* Primary CTA Right Upfront */}
             <button
               type="button"
               onClick={handleRunTryOn}
               disabled={loadingTryOn}
-              className="flex w-full items-center justify-center gap-2 rounded-sm px-6 py-3.5 text-sm font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-sm px-6 py-4 text-sm font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-60"
               style={{
                 backgroundColor: 'var(--accent)',
                 color: 'var(--accent-ink)',
@@ -1432,9 +1163,179 @@ export const StudioView: React.FC<StudioViewProps> = ({
               )}
             </button>
 
+            <button
+              type="button"
+              onClick={() => setShowStylingOptions((prev) => !prev)}
+              aria-expanded={showStylingOptions}
+              className="flex w-full items-center justify-between gap-2 rounded-sm border px-3 py-2 text-xs font-medium"
+              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Sun className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
+                {isSareeSelected
+                  ? lang === 'hi'
+                    ? 'साड़ी ड्रेप, ब्लाउज़ व लाइट बदलें (ऐच्छिक)'
+                    : 'Change Saree Drape, Blouse & Lighting (Optional)'
+                  : lang === 'hi'
+                    ? 'फिट व लाइट बदलें (ऐच्छिक)'
+                    : 'Change Fit & Lighting (Optional)'}
+              </span>
+              {showStylingOptions ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+
+            {showStylingOptions && (
+              <div className="space-y-4 border-t pt-3" style={{ borderColor: 'var(--border)' }}>
+                {isSareeSelected ? (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                        {lang === 'hi' ? 'साड़ी पहनने का अंदाज़ (ड्रेप)' : 'Saree Drape Style'}
+                      </label>
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {DRAPE_OPTIONS.map((opt) => {
+                          const active = drapeStyle === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setDrapeStyle(opt.id)}
+                              aria-pressed={active}
+                              className="rounded-sm border px-2.5 py-2 text-left text-xs font-medium transition-colors"
+                              style={{
+                                borderColor: active ? 'var(--accent)' : 'var(--border)',
+                                backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
+                                color: active ? 'var(--accent)' : 'var(--text-primary)',
+                              }}
+                            >
+                              {lang === 'hi' ? opt.labelHi : opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="blouse-select" className="block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                        {lang === 'hi' ? 'ब्लाउज़ स्टाइल' : 'Blouse Style'}
+                      </label>
+                      <select
+                        id="blouse-select"
+                        value={blouseStyle}
+                        onChange={(e) => setBlouseStyle(e.target.value as BlouseStyle)}
+                        className="mt-1.5 w-full rounded-sm border px-3 py-2 text-sm"
+                        style={{
+                          borderColor: 'var(--border)',
+                          backgroundColor: 'var(--bg-canvas)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {BLOUSE_OPTIONS.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {lang === 'hi' ? b.labelHi : b.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ) : isUnstitchedSalwar ? (
+                  <div>
+                    <label htmlFor="unstitched-style" className="block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                      {lang === 'hi' ? 'सिलाई का डिज़ाइन चुनें' : 'Suit Stitching Style'}
+                    </label>
+                    <select
+                      id="unstitched-style"
+                      value={unstitchedStyle}
+                      onChange={(e) => setUnstitchedStyle(e.target.value)}
+                      className="mt-1.5 w-full rounded-sm border px-3 py-2 text-sm"
+                      style={{
+                        borderColor: 'var(--border)',
+                        backgroundColor: 'var(--bg-canvas)',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <option value="Straight Salwar Kameez with Dupatta">
+                        {lang === 'hi' ? 'सीधा सलवार सूट व दुपट्टा' : 'Straight Salwar Kameez + Dupatta'}
+                      </option>
+                      <option value="Flared Anarkali Suit with Dupatta">
+                        {lang === 'hi' ? 'घेरदार अनारकली व दुपट्टा' : 'Flared Anarkali + Dupatta'}
+                      </option>
+                      <option value="A-Line Kurti with Wide Palazzo">
+                        {lang === 'hi' ? 'ए-लाइन कुर्ती व पलाज़ो' : 'A-Line Kurti + Wide Palazzo'}
+                      </option>
+                      <option value="Patiala Suit with Pleated Salwar">
+                        {lang === 'hi' ? 'पंजाबी पटियाला सूट' : 'Punjabi Patiala Suit'}
+                      </option>
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                      {lang === 'hi' ? 'कपड़ा फिट करने का तरीका' : 'Fit Scope'}
+                    </label>
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          ['full-outfit', lang === 'hi' ? 'पूरा सेट' : 'Full Outfit'],
+                          ['top-only', lang === 'hi' ? 'सिर्फ टॉप / कुर्ता' : 'Top Only'],
+                          ['bottom-only', lang === 'hi' ? 'सिर्फ बॉटम' : 'Bottom Only'],
+                        ] as [FitScope, string][]
+                      ).map(([scopeId, label]) => {
+                        const active = fitScope === scopeId;
+                        return (
+                          <button
+                            key={scopeId}
+                            type="button"
+                            onClick={() => setFitScope(scopeId)}
+                            className="rounded-sm border px-2.5 py-2 text-xs font-medium"
+                            style={{
+                              borderColor: active ? 'var(--accent)' : 'var(--border)',
+                              backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
+                              color: active ? 'var(--accent)' : 'var(--text-primary)',
+                            }}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                    <Sun className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
+                    {lang === 'hi' ? 'फंक्शन लाइटिंग देखें' : 'Event Lighting'}
+                  </label>
+                  <div className="mt-2 grid grid-cols-2 gap-1.5">
+                    {VENUE_LIGHTING_OPTIONS.map((v) => {
+                      const active = venueLighting === v.id;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => setVenueLighting(v.id)}
+                          aria-pressed={active}
+                          className="rounded-sm border px-2.5 py-2 text-left text-xs font-medium transition-colors"
+                          style={{
+                            borderColor: active ? 'var(--gold)' : 'var(--border)',
+                            backgroundColor: active ? 'var(--gold-soft)' : 'transparent',
+                            color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                          }}
+                        >
+                          {lang === 'hi' ? v.labelHi : v.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <p className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--gold)' }} />
-              Identity-locked try-on preserves face, skin tone, and natural Indian proportions.
+              {lang === 'hi'
+                ? 'आपका असली चेहरा, रंग और कद-काठी बिल्कुल वैसी ही रहती है।'
+                : 'Keeps your real face, skin tone, and natural body proportions intact.'}
             </p>
           </section>
         </div>
@@ -1510,7 +1411,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                               : 'var(--text-secondary)',
                       }}
                     >
-                      Before / After
+                      {lang === 'hi' ? 'पहले / बाद में' : 'Before / After'}
                     </button>
                     <button
                       type="button"
@@ -1535,7 +1436,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                               : 'var(--text-secondary)',
                       }}
                     >
-                      Full Look
+                      {lang === 'hi' ? 'पूरा लुक' : 'Full Look'}
                     </button>
                     {comparePins.length > 0 && (
                       <button
@@ -1572,7 +1473,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   type="button"
                   onClick={handleRunTryOn}
                   disabled={loadingTryOn}
-                  className="inline-flex items-center gap-1.5 rounded-sm px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-colors disabled:opacity-60"
+                  className="hidden lg:inline-flex items-center gap-1.5 rounded-sm px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-colors disabled:opacity-60"
                   style={{
                     backgroundColor: 'var(--accent)',
                     color: 'var(--accent-ink)',
@@ -1706,7 +1607,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       </div>
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                          {customGuestPhoto ? 'Your Photo' : activeModel?.name}
+                          {customGuestPhoto ? (lang === 'hi' ? 'आपकी फोटो' : 'Your Photo') : lang === 'hi' ? activeModel?.nameHi : activeModel?.name}
                         </span>
                         {!customGuestPhoto && activeModel && (
                           <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
@@ -1758,87 +1659,85 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
               )}
 
-              {/* Action Bar Below Mirror */}
-              <div
-                className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4"
-                style={{ borderColor: 'var(--border)' }}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleAskStylist}
-                    disabled={stylistLoading}
-                    className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium"
-                    style={{ borderColor: 'var(--gold)', color: 'var(--text-primary)' }}
-                  >
-                    {stylistLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                    {t(lang, 'askStylist')}
-                  </button>
+              {/* Action Bar Below Mirror — Revealed cleanly only after a try-on result renders */}
+              {activeResult && (
+                <div
+                  className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4"
+                  style={{ borderColor: 'var(--border)' }}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleAskStylist}
+                      disabled={stylistLoading}
+                      className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium"
+                      style={{ borderColor: 'var(--gold)', color: 'var(--text-primary)' }}
+                    >
+                      {stylistLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                      {t(lang, 'askStylist')}
+                    </button>
 
-                  {activeResult && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handlePinCompare}
-                        className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium"
-                        style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-                      >
-                        <Columns2 className="h-3.5 w-3.5" />
-                        {t(lang, 'pinToCompare')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onSaveLook(activeResult)}
-                        disabled={isSaved}
-                        className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium disabled:opacity-60"
-                        style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-                      >
-                        <Bookmark className="h-3.5 w-3.5" />
-                        {isSaved ? 'Saved' : t(lang, 'saveLookbook')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleDownload}
-                        className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium"
-                        style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        {t(lang, 'downloadHd')}
-                      </button>
-                    </>
-                  )}
+                    <button
+                      type="button"
+                      onClick={handlePinCompare}
+                      className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium"
+                      style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                    >
+                      <Columns2 className="h-3.5 w-3.5" />
+                      {t(lang, 'pinToCompare')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSaveLook(activeResult)}
+                      disabled={isSaved}
+                      className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium disabled:opacity-60"
+                      style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                    >
+                      <Bookmark className="h-3.5 w-3.5" />
+                      {isSaved ? (lang === 'hi' ? 'सेव्ड' : 'Saved') : t(lang, 'saveLookbook')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownload}
+                      className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium"
+                      style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      {t(lang, 'downloadHd')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMasterjiOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium"
+                      style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                    >
+                      <Scissors className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
+                      {lang === 'hi' ? 'मास्टरजी नाप पर्ची' : 'Masterji Slip'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleStartFamilyVote}
+                      disabled={creatingPoll}
+                      className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium disabled:opacity-60"
+                      style={{ borderColor: 'var(--gold)', color: 'var(--text-primary)' }}
+                    >
+                      {creatingPoll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />}
+                      {lang === 'hi' ? 'परिवार वोट' : 'Family Vote'}
+                    </button>
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => setMasterjiOpen(true)}
+                    onClick={handleOpenShareQr}
                     className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium"
                     style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
                   >
-                    <Scissors className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
-                    Masterji Slip
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleStartFamilyVote}
-                    disabled={creatingPoll}
-                    className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium disabled:opacity-60"
-                    style={{ borderColor: 'var(--gold)', color: 'var(--text-primary)' }}
-                  >
-                    {creatingPoll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />}
-                    Family Vote
+                    <QrCode className="h-3.5 w-3.5" />
+                    {t(lang, 'shareWhatsApp')}
                   </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleOpenShareQr}
-                  className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-medium"
-                  style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-                >
-                  <QrCode className="h-3.5 w-3.5" />
-                  {t(lang, 'shareWhatsApp')}
-                </button>
-              </div>
+              )}
 
               {/* AI Master Stylist Advice Drawer */}
               {(stylistAdvice || stylistError) && (
@@ -1919,16 +1818,6 @@ export const StudioView: React.FC<StudioViewProps> = ({
         onCapture={(dataUrl) => {
           if (cameraMode === 'customer') onSetCustomGuestPhoto(dataUrl);
           else onSetCustomGarmentPhoto(dataUrl);
-        }}
-      />
-
-      <AddSkuModal
-        open={addSkuOpen}
-        onClose={() => setAddSkuOpen(false)}
-        onCreated={(item) => {
-          onAddCustomSku(item);
-          onSetCustomGarmentPhoto(null);
-          onSelectOutfitId(item.id);
         }}
       />
 
