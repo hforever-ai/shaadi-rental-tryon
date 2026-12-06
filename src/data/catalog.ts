@@ -64,7 +64,7 @@ export const STUDIO_MODELS: StudioModel[] = [
     height: '5\'5"',
     complexionLabel: 'Warm Wheatish',
     complexionHex: '#D69F78',
-    url: '/static/models/model_female_1.jpg',
+    url: '/static/models/model_female_1.jpg?v=2',
   },
 
   {
@@ -179,7 +179,7 @@ export const STUDIO_MODELS: StudioModel[] = [
     height: '5\'11"',
     complexionLabel: 'Golden Tan',
     complexionHex: '#C68C62',
-    url: '/static/models/model_male_4.jpg',
+    url: '/static/models/model_male_4.jpg?v=2',
   },
 
   // 50+ Active & 65+ Seniors (Dada / Dadi / Parents)
@@ -345,7 +345,7 @@ export const INITIAL_CATALOG: OutfitItem[] = [
     sizes: ['XS (32)', 'S (34)', 'M (36)', 'L (38)', 'XL (40)'],
     rating: 5.0,
     reviews: 214,
-    imageUrl: '/static/catalog/SV-102.jpg',
+    imageUrl: '/static/catalog/SV-102.jpg?v=2',
     recommendedModelId: 'f4',
   },
   {
@@ -441,7 +441,7 @@ export const INITIAL_CATALOG: OutfitItem[] = [
     sizes: ['Free Size (S–XXL Blouse)'],
     rating: 4.8,
     reviews: 92,
-    imageUrl: '/static/catalog/SV-114.jpg',
+    imageUrl: '/static/catalog/SV-114.jpg?v=2',
     recommendedModelId: 'f2',
   },
   {
@@ -561,7 +561,7 @@ export const INITIAL_CATALOG: OutfitItem[] = [
     sizes: ['S (34)', 'M (36)', 'L (38)'],
     rating: 4.8,
     reviews: 89,
-    imageUrl: '/static/catalog/SV-103.jpg',
+    imageUrl: '/static/catalog/SV-103.jpg?v=2',
     recommendedModelId: 'f2',
   },
   {
