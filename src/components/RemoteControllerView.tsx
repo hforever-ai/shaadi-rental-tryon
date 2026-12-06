@@ -17,6 +17,7 @@ import type {
   TryOnConnectorId,
 } from '../types';
 import { t } from '../i18n/translations';
+import { readAndCompressFile } from '../utils/imageTools';
 import { CameraModal } from './CameraModal';
 import { ConnectorSelect } from './ConnectorSelect';
 
@@ -36,6 +37,7 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
   compact = false,
 }) => {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const garmentFileRef = useRef<HTMLInputElement | null>(null);
   const [pairCode, setPairCode] = useState(initialPairCode);
   const [pairedCode, setPairedCode] = useState<string | null>(initialPairCode || null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -44,6 +46,7 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
   const [selectedModelId, setSelectedModelId] = useState<string>(models[0]?.id || 'f4');
   const [customGuestPhoto, setCustomGuestPhoto] = useState<string | null>(null);
   const [selectedOutfitId, setSelectedOutfitId] = useState<string>(catalog[0]?.id || 'SV-110');
+  const [customGarmentPhoto, setCustomGarmentPhoto] = useState<string | null>(null);
   const [drapeStyle, setDrapeStyle] = useState<SareeDrapeStyle>('nivi');
   const [connector, setConnector] = useState<TryOnConnectorId>('auto');
   const [pinToCompare, setPinToCompare] = useState(false);
@@ -97,9 +100,9 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
           status: 'ready',
           customerLabel: customGuestPhoto ? 'Showroom Guest' : activeModel?.name || 'Guest',
           customerImageUrl: customGuestPhoto || activeModel?.url || null,
-          selectedOutfitId: activeOutfit?.id || null,
-          selectedOutfitTitle: activeOutfit?.title || null,
-          garmentImageUrl: activeOutfit?.imageUrl || null,
+          selectedOutfitId: customGarmentPhoto ? null : activeOutfit?.id || null,
+          selectedOutfitTitle: customGarmentPhoto ? 'Uploaded Saree / Dress' : activeOutfit?.title || null,
+          garmentImageUrl: customGarmentPhoto || activeOutfit?.imageUrl || null,
           errorMessage: null,
         }),
       });
@@ -130,7 +133,11 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
           modelId: customGuestPhoto ? undefined : activeModel?.id,
           customerImageBase64: customGuestPhoto || undefined,
           customerLabel: customGuestPhoto ? 'Showroom Guest' : activeModel?.name,
-          outfitId: activeOutfit?.id,
+          outfitId: customGarmentPhoto ? undefined : activeOutfit?.id,
+          garmentImageBase64: customGarmentPhoto || undefined,
+          outfitTitle: customGarmentPhoto ? 'Uploaded Saree / Dress' : activeOutfit?.title,
+          garmentType: customGarmentPhoto ? 'Saree' : activeOutfit?.garmentType,
+          garmentPhotoType: customGarmentPhoto ? 'standard' : activeOutfit?.garmentPhotoType,
           drapeStyle,
           blouseStyle: 'matching-elbow',
           fitScope: 'full-outfit',
@@ -285,13 +292,56 @@ export const RemoteControllerView: React.FC<RemoteControllerViewProps> = ({
 
       {/* Step B: Garment & Drape */}
       <div className="mt-4 space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-          2. Counter Outfit &amp; Saree Drape
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+            2. Counter Outfit &amp; Saree Photo
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => garmentFileRef.current?.click()}
+              className="inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] font-medium"
+              style={{ borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+            >
+              <Upload className="h-3 w-3" />
+              {lang === 'hi' ? 'साड़ी फोटो' : 'Upload Saree'}
+            </button>
+            {customGarmentPhoto && (
+              <button
+                type="button"
+                onClick={() => setCustomGarmentPhoto(null)}
+                className="text-[11px] font-semibold underline"
+                style={{ color: 'var(--accent)' }}
+              >
+                Clear
+              </button>
+            )}
+            <input
+              ref={garmentFileRef}
+              type="file"
+              accept="image/*"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                try {
+                  const compressed = await readAndCompressFile(file, { maxDimension: 1200, quality: 0.85 });
+                  setCustomGarmentPhoto(compressed);
+                } catch {
+                  setError('Could not read uploaded saree image.');
+                }
+              }}
+              className="hidden"
+            />
+          </div>
+        </div>
         <select
           aria-label="Select garment for Kiosk TV"
           value={selectedOutfitId}
-          onChange={(e) => setSelectedOutfitId(e.target.value)}
+          onChange={(e) => {
+            setCustomGarmentPhoto(null);
+            setSelectedOutfitId(e.target.value);
+          }}
           className="w-full rounded-sm border px-3 py-2 text-sm"
           style={{
             borderColor: 'var(--border)',

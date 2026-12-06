@@ -7,6 +7,7 @@ interface ConnectorSelectProps {
   value: TryOnConnectorId;
   onChange: (next: TryOnConnectorId) => void;
   compact?: boolean;
+  collapsible?: boolean;
 }
 
 const FALLBACK_OPTIONS: Array<{
@@ -24,9 +25,15 @@ const FALLBACK_OPTIONS: Array<{
   { id: 'nano-banana', label: 'Gemini Nano Banana (Explicit Opt-In)', costHint: '~₹2.85' },
 ];
 
-export const ConnectorSelect: React.FC<ConnectorSelectProps> = ({ value, onChange, compact = false }) => {
+export const ConnectorSelect: React.FC<ConnectorSelectProps> = ({
+  value,
+  onChange,
+  compact = false,
+  collapsible = false,
+}) => {
   const [connectors, setConnectors] = useState<TryOnConnectorStatus[]>([]);
   const [allowBananaFallback, setAllowBananaFallback] = useState(false);
+  const [expanded, setExpanded] = useState(!collapsible);
 
   useEffect(() => {
     let active = true;
@@ -55,6 +62,39 @@ export const ConnectorSelect: React.FC<ConnectorSelectProps> = ({ value, onChang
       }));
 
   const liveCount = items.filter((c) => !c.isPaidGemini && c.online).length;
+  const selectedItem = value === 'auto' ? null : items.find((c) => c.id === value);
+
+  if (collapsible && !expanded) {
+    return (
+      <div
+        className="flex items-center justify-between gap-2 rounded-sm border px-3 py-2 text-xs"
+        style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: liveCount > 0 ? '#16a34a' : '#d97706' }}
+            aria-hidden="true"
+          />
+          <span className="truncate font-medium" style={{ color: 'var(--text-primary)' }}>
+            {selectedItem
+              ? `${selectedItem.label}`
+              : liveCount > 0
+                ? 'AI Fitting: Auto (Free GPU Ready)'
+                : 'AI Fitting: Auto (GPU Waking / Cached Ready)'}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="shrink-0 text-[11px] font-semibold underline underline-offset-2"
+          style={{ color: 'var(--accent)' }}
+        >
+          Advanced Engine
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -66,9 +106,21 @@ export const ConnectorSelect: React.FC<ConnectorSelectProps> = ({ value, onChang
           <Cpu className="h-3.5 w-3.5" style={{ color: 'var(--gold)' }} />
           {compact ? 'AI Connector' : 'Try-On AI Connector'}
         </label>
-        <span className="text-[10px] font-medium" style={{ color: liveCount > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>
-          {liveCount > 0 ? `${liveCount} Live Free/Cheap` : allowBananaFallback ? 'Chain Active' : 'No Banana Fallback'}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-medium" style={{ color: liveCount > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>
+            {liveCount > 0 ? `${liveCount} Live Free/Cheap` : allowBananaFallback ? 'Chain Active' : 'No Banana Fallback'}
+          </span>
+          {collapsible && (
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              className="text-[11px] font-medium underline"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              Hide
+            </button>
+          )}
+        </div>
       </div>
       <select
         aria-label="Select Virtual Try-On AI Connector"

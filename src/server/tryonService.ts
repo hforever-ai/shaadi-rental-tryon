@@ -341,8 +341,8 @@ export async function routeConnectorExecution(
     ? ''
     : ' Auto fallback to paid Gemini Nano Banana is disabled (ALLOW_NANO_BANANA_FALLBACK=false).';
   const detail = attemptedErrors.length
-    ? `Attempts failed -> ${attemptedErrors.join(' | ')}.`
-    : 'No free/low-cost connector is online or configured yet (start Colab GPU worker or add Pruna / BytePlus / Novita / Modal API keys).';
+    ? `Live fitting GPU is temporarily busy or restarting (${attemptedErrors[0]}). Previously tried showroom looks remain instant from cache; showroom admin can wake the Colab GPU worker or pick another connector.`
+    : 'Live fitting GPU is currently sleeping. Previously generated showroom looks still open instantly; showroom admin can start the Colab GPU worker (or configure Pruna / BytePlus / Novita / Modal).';
 
   throw new TryOnServiceError(
     `${detail}${bananaNote}`,

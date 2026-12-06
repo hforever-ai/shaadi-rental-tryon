@@ -85,6 +85,7 @@ export const CounterModeView: React.FC<CounterModeViewProps> = ({
     foldedPackets[0]?.id || worldData.defaultOutfitId,
   );
   const [scannedBoxPhoto, setScannedBoxPhoto] = useState<string | null>(null);
+  const [uploadedPhotoKind, setUploadedPhotoKind] = useState<'folded-saree' | 'standard'>('folded-saree');
   const [counterTitle, setCounterTitle] = useState('Counter Box Saree #108');
   const [counterPrice, setCounterPrice] = useState('6500');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -140,7 +141,7 @@ export const CounterModeView: React.FC<CounterModeViewProps> = ({
           garmentImageBase64: scannedBoxPhoto || undefined,
           outfitTitle: scannedBoxPhoto ? counterTitle.trim() || 'Counter Box Saree' : activeOutfit?.title,
           garmentType: scannedBoxPhoto ? 'Saree' : activeOutfit?.garmentType,
-          garmentPhotoType: scannedBoxPhoto ? 'folded-saree' : activeOutfit?.garmentPhotoType,
+          garmentPhotoType: scannedBoxPhoto ? uploadedPhotoKind : activeOutfit?.garmentPhotoType,
           drapeStyle,
           blouseStyle: 'matching-elbow',
           fitScope: 'full-outfit',
@@ -295,26 +296,26 @@ export const CounterModeView: React.FC<CounterModeViewProps> = ({
           <div className="border p-5 space-y-4" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-surface)' }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>
-                {lang === 'hi' ? '1. फोल्डेड साड़ी / थान चुनें या फोटो खींचें' : '1. Snap Folded Box or Pick Counter Stock'}
+                {lang === 'hi' ? '1. साड़ी / ड्रेस की फोटो अपलोड करें या स्टॉक चुनें' : '1. Upload Saree / Dress Photo or Pick Stock'}
               </h2>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCameraOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold uppercase tracking-wider"
-                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
-                >
-                  <Camera className="h-3.5 w-3.5" />
-                  {lang === 'hi' ? 'बॉक्स फोटो खींचें' : 'Snap Box Camera'}
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => boxUploadRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold uppercase tracking-wider"
+                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {lang === 'hi' ? 'साड़ी / ड्रेस फोटो अपलोड' : 'Upload Saree / Dress Photo'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCameraOpen(true)}
                   className="inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider"
                   style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
                 >
-                  <Upload className="h-3.5 w-3.5" />
-                  {lang === 'hi' ? 'गैलरी से लें' : 'Upload Box'}
+                  <Camera className="h-3.5 w-3.5" />
+                  {lang === 'hi' ? 'कैमरा से खींचें' : 'Camera Photo'}
                 </button>
                 <input ref={boxUploadRef} type="file" accept="image/*" onChange={handleBoxUpload} className="hidden" />
               </div>
@@ -322,11 +323,11 @@ export const CounterModeView: React.FC<CounterModeViewProps> = ({
 
             {scannedBoxPhoto && (
               <div className="grid grid-cols-1 gap-3 border p-3 sm:grid-cols-12" style={{ borderColor: 'var(--gold)', backgroundColor: 'var(--gold-soft)' }}>
-                <img src={scannedBoxPhoto} alt="Scanned folded counter box" className="h-20 w-16 object-cover border sm:col-span-2" />
+                <img src={scannedBoxPhoto} alt="Uploaded saree or counter garment" className="h-20 w-16 object-cover border sm:col-span-2" />
                 <div className="grid grid-cols-1 gap-2 sm:col-span-8 sm:grid-cols-2">
                   <div>
                     <label htmlFor="cm-title" className="block text-[11px] font-semibold uppercase" style={{ color: 'var(--text-secondary)' }}>
-                      Counter Piece Name
+                      {lang === 'hi' ? 'साड़ी / पोशाक का नाम' : 'Saree / Outfit Name'}
                     </label>
                     <input
                       id="cm-title"
@@ -349,6 +350,31 @@ export const CounterModeView: React.FC<CounterModeViewProps> = ({
                       className="mt-0.5 w-full rounded-sm border px-2.5 py-1.5 font-mono-tabular text-xs"
                       style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
                     />
+                  </div>
+                  <div className="sm:col-span-2 flex flex-wrap gap-1.5 pt-1">
+                    {(
+                      [
+                        ['folded-saree', lang === 'hi' ? 'तह की हुई साड़ी / बॉक्स' : 'Folded Saree / Box'],
+                        ['standard', lang === 'hi' ? 'पूरी खुली साड़ी / मॉडल फोटो' : 'Full Saree / Dress Photo'],
+                      ] as const
+                    ).map(([kindId, label]) => {
+                      const active = uploadedPhotoKind === kindId;
+                      return (
+                        <button
+                          key={kindId}
+                          type="button"
+                          onClick={() => setUploadedPhotoKind(kindId)}
+                          className="rounded-sm border px-2.5 py-1 text-[11px] font-medium"
+                          style={{
+                            borderColor: active ? 'var(--accent)' : 'var(--border)',
+                            backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                            color: active ? 'var(--accent)' : 'var(--text-primary)',
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
                 <div className="flex items-center justify-end sm:col-span-2">

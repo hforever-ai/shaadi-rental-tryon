@@ -23,6 +23,7 @@ import type {
   AppTheme,
   BlouseStyle,
   FitScope,
+  GarmentPhotoType,
   OutfitItem,
   SareeDrapeStyle,
   StoreConfig,
@@ -86,6 +87,63 @@ const VENUE_LIGHTING_OPTIONS: { id: VenueLighting; label: string; labelHi: strin
   { id: 'reception-spotlight', label: 'Reception Night', labelHi: 'रिसेप्शन नाइट' },
 ];
 
+type UploadedGarmentKind =
+  | 'saree-draped'
+  | 'saree-folded'
+  | 'lehenga-dress'
+  | 'kurta-sherwani'
+  | 'unstitched-suit';
+
+const UPLOADED_GARMENT_KINDS: {
+  id: UploadedGarmentKind;
+  label: string;
+  labelHi: string;
+  garmentType: string;
+  garmentPhotoType: GarmentPhotoType;
+  titleFallback: string;
+}[] = [
+  {
+    id: 'saree-draped',
+    label: 'Saree Photo (Model / Open)',
+    labelHi: 'साड़ी फोटो (मॉडल / खुली हुई)',
+    garmentType: 'Saree',
+    garmentPhotoType: 'standard',
+    titleFallback: 'Uploaded Saree Photo',
+  },
+  {
+    id: 'saree-folded',
+    label: 'Folded Saree / Shop Box',
+    labelHi: 'तह की हुई साड़ी / बॉक्स',
+    garmentType: 'Saree',
+    garmentPhotoType: 'folded-saree',
+    titleFallback: 'Folded Counter Saree',
+  },
+  {
+    id: 'lehenga-dress',
+    label: 'Lehenga / Gown / Anarkali',
+    labelHi: 'लहंगा / गाउन / अनारकली',
+    garmentType: 'Lehenga',
+    garmentPhotoType: 'standard',
+    titleFallback: 'Uploaded Lehenga / Gown',
+  },
+  {
+    id: 'kurta-sherwani',
+    label: 'Kurti / Suit / Sherwani',
+    labelHi: 'कुर्ती / सूट / शेरवानी',
+    garmentType: 'Kurta Set',
+    garmentPhotoType: 'standard',
+    titleFallback: 'Uploaded Kurta / Sherwani',
+  },
+  {
+    id: 'unstitched-suit',
+    label: 'Unstitched Suit Cloth',
+    labelHi: 'अनस्टिच्ड सूट थान',
+    garmentType: 'Salwar Suit',
+    garmentPhotoType: 'folded-salwar',
+    titleFallback: 'Uploaded Unstitched Suit',
+  },
+];
+
 export const StudioView: React.FC<StudioViewProps> = ({
   models,
   catalog,
@@ -121,12 +179,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
   );
   const [unstitchedStyle, setUnstitchedStyle] = useState('Straight Salwar Kameez with Dupatta');
 
+  const [personSourceTab, setPersonSourceTab] = useState<'model' | 'self'>(() =>
+    customGuestPhoto ? 'self' : 'model',
+  );
+  const [garmentSourceTab, setGarmentSourceTab] = useState<'catalog' | 'upload'>(() =>
+    customGarmentPhoto ? 'upload' : 'catalog',
+  );
+  const [uploadedGarmentKind, setUploadedGarmentKind] = useState<UploadedGarmentKind>('saree-draped');
+
   const [cameraMode, setCameraMode] = useState<'customer' | 'garment' | null>(null);
   const [addSkuOpen, setAddSkuOpen] = useState(false);
   const [masterjiOpen, setMasterjiOpen] = useState(false);
   const [creatingPoll, setCreatingPoll] = useState(false);
-  const [uploadConsentPrompt, setUploadConsentPrompt] = useState(false);
-  const [uploadConsentGranted, setUploadConsentGranted] = useState(false);
+  const [uploadConsentGranted, setUploadConsentGranted] = useState(true);
 
   const [loadingTryOn, setLoadingTryOn] = useState(false);
   const [tryOnError, setTryOnError] = useState<string | null>(null);
@@ -157,6 +222,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
       theme === 'general' ? 'showroom-neutral' : theme === 'mirror' ? 'haldi-daylight' : 'mandap-gold',
     );
   }, [theme]);
+
+  useEffect(() => {
+    if (customGuestPhoto) setPersonSourceTab('self');
+  }, [customGuestPhoto]);
+
+  useEffect(() => {
+    if (customGarmentPhoto) setGarmentSourceTab('upload');
+  }, [customGarmentPhoto]);
 
   const activeModel = useMemo(
     () => worldData.models.find((m) => m.id === selectedModelId) ?? worldData.models[0] ?? models[0],
@@ -243,13 +316,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
     });
   }, [worldData.outfits, garmentFilter]);
 
-  const isSareeSelected =
-    Boolean(customGarmentPhoto) ||
-    activeOutfit?.garmentType.toLowerCase().includes('saree') ||
-    activeOutfit?.garmentPhotoType === 'folded-saree';
+  const uploadedKindMeta = useMemo(
+    () => UPLOADED_GARMENT_KINDS.find((k) => k.id === uploadedGarmentKind) ?? UPLOADED_GARMENT_KINDS[0],
+    [uploadedGarmentKind],
+  );
 
-  const isUnstitchedSalwar =
-    !customGarmentPhoto && activeOutfit?.garmentPhotoType === 'folded-salwar';
+  const isSareeSelected = customGarmentPhoto
+    ? uploadedKindMeta.garmentType === 'Saree'
+    : activeOutfit?.garmentType.toLowerCase().includes('saree') ||
+      activeOutfit?.garmentPhotoType === 'folded-saree';
+
+  const isUnstitchedSalwar = customGarmentPhoto
+    ? uploadedKindMeta.garmentPhotoType === 'folded-salwar'
+    : activeOutfit?.garmentPhotoType === 'folded-salwar';
 
   const currentGuestPreview = customGuestPhoto || activeModel?.url || '';
   const currentGarmentPreview = customGarmentPhoto || activeOutfit?.imageUrl || '';
@@ -265,9 +344,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
   const handleTriggerGuestUpload = () => {
     if (!uploadConsentGranted) {
-      setUploadConsentPrompt(true);
+      setTryOnError(
+        lang === 'hi'
+          ? 'कृपया अपनी फोटो अपलोड करने से पहले DPDP प्राइवेसी सहमति बॉक्स को टिक करें।'
+          : 'Please tick the DPDP privacy assurance checkbox before uploading your photo.',
+      );
       return;
     }
+    setTryOnError(null);
     guestUploadRef.current?.click();
   };
 
@@ -291,9 +375,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
           customerLabel: customGuestPhoto ? 'Showroom Guest' : activeModel?.name,
           outfitId: customGarmentPhoto ? undefined : activeOutfit?.id,
           garmentImageBase64: customGarmentPhoto || undefined,
-          outfitTitle: customGarmentPhoto ? 'Counter Scanned Saree / Fabric' : activeOutfit?.title,
-          garmentType: customGarmentPhoto ? 'Saree' : activeOutfit?.garmentType,
-          garmentPhotoType: customGarmentPhoto ? 'folded-saree' : activeOutfit?.garmentPhotoType,
+          outfitTitle: customGarmentPhoto ? uploadedKindMeta.titleFallback : activeOutfit?.title,
+          garmentType: customGarmentPhoto ? uploadedKindMeta.garmentType : activeOutfit?.garmentType,
+          garmentPhotoType: customGarmentPhoto
+            ? uploadedKindMeta.garmentPhotoType
+            : activeOutfit?.garmentPhotoType,
           drapeStyle,
           blouseStyle,
           fitScope,
@@ -595,7 +681,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
         {/* LEFT COLUMN (5 cols): Customer Model + Garment + Indian Drape Controls */}
         <div className="space-y-6 lg:col-span-5">
-          {/* STEP 1: Guest Photo or Authentic Indian Full-Body Models */}
+          {/* STEP 1: My Own Photo or Authentic Indian Full-Body Models */}
           <section
             className="border p-5"
             style={{
@@ -604,189 +690,300 @@ export const StudioView: React.FC<StudioViewProps> = ({
               boxShadow: 'var(--shadow-card)',
             }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-3">
               <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>
                 {t(lang, 'step1Title')}
               </h2>
-              <div className="flex items-center gap-1.5">
+
+              {/* Prominent 2-Tab Mode Switcher: Model vs My Own Photo */}
+              <div
+                className="grid grid-cols-2 gap-2 rounded-sm p-1 border"
+                style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                role="tablist"
+                aria-label={lang === 'hi' ? 'अपनी फोटो या मॉडल चुनें' : 'Choose your photo or an Indian model'}
+              >
                 <button
                   type="button"
-                  onClick={() => setCameraMode('customer')}
-                  className="inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-xs font-medium transition-colors"
-                  style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-                >
-                  <Camera className="h-3.5 w-3.5" />
-                  {t(lang, 'takePhoto')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleTriggerGuestUpload}
-                  className="inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-xs font-medium transition-colors"
-                  style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  {t(lang, 'uploadPhoto')}
-                </button>
-                <input
-                  ref={guestUploadRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void handleCompressedFileUpload(file, (url) => onSetCustomGuestPhoto(url));
+                  role="tab"
+                  aria-selected={personSourceTab === 'self'}
+                  onClick={() => setPersonSourceTab('self')}
+                  className="flex items-center justify-center gap-1.5 rounded-sm px-3 py-2 text-xs font-semibold transition-colors"
+                  style={{
+                    backgroundColor: personSourceTab === 'self' ? 'var(--accent)' : 'transparent',
+                    color: personSourceTab === 'self' ? 'var(--accent-ink)' : 'var(--text-primary)',
                   }}
-                  className="hidden"
-                />
+                >
+                  <Upload className="h-3.5 w-3.5 shrink-0" />
+                  <span>{lang === 'hi' ? 'मेरी खुद की फोटो' : 'My Own Photo'}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={personSourceTab === 'model'}
+                  onClick={() => setPersonSourceTab('model')}
+                  className="flex items-center justify-center gap-1.5 rounded-sm px-3 py-2 text-xs font-semibold transition-colors"
+                  style={{
+                    backgroundColor: personSourceTab === 'model' ? 'var(--accent)' : 'transparent',
+                    color: personSourceTab === 'model' ? 'var(--accent-ink)' : 'var(--text-primary)',
+                  }}
+                >
+                  <Users className="h-3.5 w-3.5 shrink-0" />
+                  <span>{lang === 'hi' ? 'भारतीय मॉडल (15)' : 'Indian Models (15)'}</span>
+                </button>
               </div>
             </div>
 
-            {uploadConsentPrompt && !uploadConsentGranted && (
-              <div
-                className="mt-3 space-y-2.5 border p-3"
-                style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--gold)' }}
-              >
-                <label className="flex items-start gap-2 text-xs leading-relaxed cursor-pointer" style={{ color: 'var(--text-primary)' }}>
-                  <input
-                    type="checkbox"
-                    checked={uploadConsentGranted}
-                    onChange={(e) => {
-                      const next = e.target.checked;
-                      setUploadConsentGranted(next);
-                      if (next) {
-                        setUploadConsentPrompt(false);
-                        guestUploadRef.current?.click();
-                      }
-                    }}
-                    className="mt-0.5 shrink-0"
-                  />
-                  <span>
-                    <strong style={{ color: 'var(--accent)' }}>DPDP Privacy Consent:</strong> I consent to temporary try-on processing of my uploaded photo. It stays compressed &amp; ephemeral in this browser session and is never stored in the database.
-                  </span>
-                </label>
-              </div>
-            )}
+            <input
+              ref={guestUploadRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) {
+                  void handleCompressedFileUpload(file, (url) => {
+                    onSetCustomGuestPhoto(url);
+                    setPersonSourceTab('self');
+                  });
+                }
+              }}
+              className="hidden"
+            />
 
             {customGuestPhoto && (
               <div
-                className="mt-3 flex items-center justify-between border px-3 py-2"
-                style={{ backgroundColor: 'var(--accent-soft)', borderColor: 'var(--border)' }}
+                className="mt-3 flex items-center justify-between border px-3 py-2.5"
+                style={{ backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent)' }}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <img
                     src={customGuestPhoto}
                     alt="Uploaded guest full-body photo"
-                    className="h-12 w-9 object-cover object-top border"
+                    className="h-14 w-11 shrink-0 object-cover object-top border"
                     style={{ borderColor: 'var(--border)' }}
                   />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
-                      Personal Full-Body Photo Active
+                      {lang === 'hi' ? 'आपकी फोटो तैयार है' : 'Your Photo Is Active'}
                     </p>
                     <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                      Stored only in your active browser session
+                      {lang === 'hi'
+                        ? 'सिर्फ इसी ब्राउज़र सेशन में — डेटाबेस में सेव नहीं होती'
+                        : 'Private to this browser session — never stored in DB'}
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onSetCustomGuestPhoto(null)}
-                  className="inline-flex items-center gap-1 rounded-sm border px-2.5 py-1 text-xs font-medium"
-                  style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}
-                >
-                  <Trash2 className="h-3 w-3" />
-                  {t(lang, 'clearPrivacy')}
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleTriggerGuestUpload}
+                    className="rounded-sm border px-2 py-1 text-[11px] font-medium"
+                    style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                  >
+                    {lang === 'hi' ? 'बदलें' : 'Change'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSetCustomGuestPhoto(null)}
+                    className="inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] font-medium"
+                    style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    {t(lang, 'clearPrivacy')}
+                  </button>
+                </div>
               </div>
             )}
 
-            {/* Showroom-Specific Model Sub-Tabs */}
-            <div
-              role="tablist"
-              aria-label="Showroom department models"
-              className="mt-4 flex gap-4 overflow-x-auto border-b thin-scroll"
-              style={{ borderColor: 'var(--border)' }}
-            >
-              {modelSubTabs.map((tabItem) => {
-                const selected = modelSubFilter === tabItem.id;
-                return (
-                  <button
-                    key={tabItem.id}
-                    role="tab"
-                    aria-selected={selected}
-                    type="button"
-                    onClick={() => setModelSubFilter(tabItem.id)}
-                    className="relative pb-2.5 text-xs font-semibold whitespace-nowrap transition-colors shrink-0"
-                    style={{
-                      color: selected ? 'var(--accent)' : 'var(--text-secondary)',
-                    }}
-                  >
-                    {tabItem.label}
-                    {selected && (
-                      <span
-                        className="absolute inset-x-0 bottom-0 h-0.5"
-                        style={{ backgroundColor: 'var(--accent)' }}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            {personSourceTab === 'self' ? (
+              <div
+                className="mt-4 space-y-3 border-2 border-dashed p-4 text-center"
+                style={{ borderColor: 'var(--gold)', backgroundColor: 'var(--bg-elevated)' }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (!uploadConsentGranted) {
+                    handleTriggerGuestUpload();
+                    return;
+                  }
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) {
+                    void handleCompressedFileUpload(file, (url) => {
+                      onSetCustomGuestPhoto(url);
+                      setPersonSourceTab('self');
+                    });
+                  }
+                }}
+              >
+                <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  {lang === 'hi'
+                    ? 'अपनी सीधी खड़ी फुल-लेंथ फोटो डालें या ड्रैग करें'
+                    : 'Upload or drop a clear front-facing photo of yourself'}
+                </p>
 
-            {/* Clean 3:4 Full-Body Portrait Grid */}
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
-              {filteredModels.map((model) => {
-                const isSelected = !customGuestPhoto && activeModel?.id === model.id;
-                return (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
-                    key={model.id}
                     type="button"
-                    onClick={() => {
-                      onSetCustomGuestPhoto(null);
-                      onSelectModelId(model.id);
-                    }}
-                    className="group text-left transition-all focus:outline-none"
-                    aria-pressed={isSelected}
+                    onClick={handleTriggerGuestUpload}
+                    className="inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2.5 text-xs font-semibold uppercase tracking-wider"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
                   >
-                    <div
-                      className="relative aspect-[3/4] w-full overflow-hidden border transition-all"
-                      style={{
-                        borderColor: isSelected ? 'var(--accent)' : 'var(--border)',
-                        boxShadow: isSelected ? '0 0 0 2px var(--accent)' : 'none',
-                        backgroundColor: 'var(--bg-subtle)',
-                      }}
-                    >
-                      <img
-                        src={model.url}
-                        alt={`${model.name} — ${model.bodyType}`}
-                        className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
-                        loading="lazy"
-                      />
-                    </div>
-                    <div className="mt-2 space-y-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-black/15"
-                          style={{ backgroundColor: model.complexionHex }}
-                          aria-hidden="true"
-                        />
-                        <span
-                          className="truncate text-xs font-semibold"
-                          style={{ color: isSelected ? 'var(--accent)' : 'var(--text-primary)' }}
-                        >
-                          {lang === 'hi' ? model.nameHi : model.name}
-                        </span>
-                      </div>
-                      <p className="truncate text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                        {model.size} · {model.height}
-                      </p>
-                    </div>
+                    <Upload className="h-4 w-4" />
+                    {t(lang, 'uploadPhoto')}
                   </button>
-                );
-              })}
-            </div>
+                  <button
+                    type="button"
+                    onClick={() => setCameraMode('customer')}
+                    className="inline-flex items-center justify-center gap-2 rounded-sm border px-3 py-2.5 text-xs font-semibold uppercase tracking-wider"
+                    style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                  >
+                    <Camera className="h-4 w-4" />
+                    {t(lang, 'takePhoto')}
+                  </button>
+                </div>
+
+                <ul className="space-y-1 text-left text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  <li>
+                    •{' '}
+                    {lang === 'hi'
+                      ? 'सीधे सामने देखकर घुटने या पैर तक की साफ़ फोटो लें'
+                      : 'Best result: straight front-facing full-length or knee-length photo'}
+                  </li>
+                  <li>
+                    •{' '}
+                    {lang === 'hi'
+                      ? 'अच्छी रोशनी रखें और फोटो में केवल 1 व्यक्ति हो'
+                      : 'Good room or daylight lighting with a single person in frame'}
+                  </li>
+                </ul>
+
+                <label
+                  className="flex items-start gap-2 border-t pt-2.5 text-left text-[11px] leading-relaxed cursor-pointer"
+                  style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={uploadConsentGranted}
+                    onChange={(e) => setUploadConsentGranted(e.target.checked)}
+                    className="mt-0.5 shrink-0"
+                  />
+                  <span>
+                    <strong style={{ color: 'var(--accent)' }}>DPDP Privacy:</strong>{' '}
+                    {lang === 'hi'
+                      ? 'मेरी फोटो केवल अस्थायी ट्राई-ऑन के लिए उपयोग होगी और डेटाबेस में सेव नहीं होगी।'
+                      : 'Temporary try-on only. Photo stays compressed in session, never saved to database, 1-tap delete anytime.'}
+                  </span>
+                </label>
+              </div>
+            ) : (
+              <>
+                <div
+                  className="mt-3 flex items-center justify-between gap-2 border px-3 py-2 text-[11px]"
+                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                >
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    {lang === 'hi' ? 'खुद पर ट्राई करना है?' : 'Want to see it on yourself?'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPersonSourceTab('self')}
+                    className="font-semibold underline underline-offset-2"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    {lang === 'hi' ? 'अपनी फोटो अपलोड करें →' : 'Upload My Photo →'}
+                  </button>
+                </div>
+
+                {/* Showroom-Specific Model Sub-Tabs */}
+                <div
+                  role="tablist"
+                  aria-label="Showroom department models"
+                  className="mt-3 flex gap-4 overflow-x-auto border-b thin-scroll"
+                  style={{ borderColor: 'var(--border)' }}
+                >
+                  {modelSubTabs.map((tabItem) => {
+                    const selected = modelSubFilter === tabItem.id;
+                    return (
+                      <button
+                        key={tabItem.id}
+                        role="tab"
+                        aria-selected={selected}
+                        type="button"
+                        onClick={() => setModelSubFilter(tabItem.id)}
+                        className="relative pb-2.5 text-xs font-semibold whitespace-nowrap transition-colors shrink-0"
+                        style={{
+                          color: selected ? 'var(--accent)' : 'var(--text-secondary)',
+                        }}
+                      >
+                        {tabItem.label}
+                        {selected && (
+                          <span
+                            className="absolute inset-x-0 bottom-0 h-0.5"
+                            style={{ backgroundColor: 'var(--accent)' }}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Clean 3:4 Full-Body Portrait Grid */}
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+                  {filteredModels.map((model) => {
+                    const isSelected = !customGuestPhoto && activeModel?.id === model.id;
+                    return (
+                      <button
+                        key={model.id}
+                        type="button"
+                        onClick={() => {
+                          onSetCustomGuestPhoto(null);
+                          onSelectModelId(model.id);
+                        }}
+                        className="group text-left transition-all focus:outline-none"
+                        aria-pressed={isSelected}
+                      >
+                        <div
+                          className="relative aspect-[3/4] w-full overflow-hidden border transition-all"
+                          style={{
+                            borderColor: isSelected ? 'var(--accent)' : 'var(--border)',
+                            boxShadow: isSelected ? '0 0 0 2px var(--accent)' : 'none',
+                            backgroundColor: 'var(--bg-subtle)',
+                          }}
+                        >
+                          <img
+                            src={model.url}
+                            alt={`${model.name} — ${model.bodyType}`}
+                            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                            loading="lazy"
+                          />
+                        </div>
+                        <div className="mt-2 space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-black/15"
+                              style={{ backgroundColor: model.complexionHex }}
+                              aria-hidden="true"
+                            />
+                            <span
+                              className="truncate text-xs font-semibold"
+                              style={{ color: isSelected ? 'var(--accent)' : 'var(--text-primary)' }}
+                            >
+                              {lang === 'hi' ? model.nameHi : model.name}
+                            </span>
+                          </div>
+                          <p className="truncate text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                            {model.size} · {model.height}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </section>
 
-          {/* STEP 2: Garment Picker or Counter Scan */}
+          {/* STEP 2: Choose Outfit or Upload Saree / Dress Photo */}
           <section
             className="border p-5"
             style={{
@@ -795,135 +992,267 @@ export const StudioView: React.FC<StudioViewProps> = ({
               boxShadow: 'var(--shadow-card)',
             }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-3">
               <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>
                 {t(lang, 'step2Title')}
               </h2>
-              <div className="flex items-center gap-1.5">
+
+              {/* Prominent 2-Tab Switcher: Showroom Collection vs Upload Any Saree / Dress Photo */}
+              <div
+                className="grid grid-cols-2 gap-2 rounded-sm p-1 border"
+                style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                role="tablist"
+                aria-label={lang === 'hi' ? 'कलेक्शन या साड़ी फोटो अपलोड' : 'Showroom collection or upload saree photo'}
+              >
                 <button
                   type="button"
-                  onClick={() => garmentUploadRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-xs font-medium"
-                  style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  {t(lang, 'scanGarment')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAddSkuOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-sm border px-2.5 py-1.5 text-xs font-medium"
-                  style={{ borderColor: 'var(--gold)', color: 'var(--text-primary)' }}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  {t(lang, 'addCounterSku')}
-                </button>
-                <input
-                  ref={garmentUploadRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void handleCompressedFileUpload(file, (url) => onSetCustomGarmentPhoto(url));
+                  role="tab"
+                  aria-selected={garmentSourceTab === 'catalog'}
+                  onClick={() => setGarmentSourceTab('catalog')}
+                  className="flex items-center justify-center gap-1.5 rounded-sm px-3 py-2 text-xs font-semibold transition-colors"
+                  style={{
+                    backgroundColor: garmentSourceTab === 'catalog' ? 'var(--accent)' : 'transparent',
+                    color: garmentSourceTab === 'catalog' ? 'var(--accent-ink)' : 'var(--text-primary)',
                   }}
-                  className="hidden"
-                />
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span>{lang === 'hi' ? 'शोरूम ड्रेसेस' : 'Showroom Dresses'}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={garmentSourceTab === 'upload'}
+                  onClick={() => setGarmentSourceTab('upload')}
+                  className="flex items-center justify-center gap-1.5 rounded-sm px-3 py-2 text-xs font-semibold transition-colors"
+                  style={{
+                    backgroundColor: garmentSourceTab === 'upload' ? 'var(--accent)' : 'transparent',
+                    color: garmentSourceTab === 'upload' ? 'var(--accent-ink)' : 'var(--text-primary)',
+                  }}
+                >
+                  <Upload className="h-3.5 w-3.5 shrink-0" />
+                  <span>{lang === 'hi' ? 'साड़ी / ड्रेस फोटो अपलोड' : 'Upload Saree / Dress'}</span>
+                </button>
               </div>
             </div>
 
+            <input
+              ref={garmentUploadRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) {
+                  void handleCompressedFileUpload(file, (url) => {
+                    onSetCustomGarmentPhoto(url);
+                    setGarmentSourceTab('upload');
+                  });
+                }
+              }}
+              className="hidden"
+            />
+
             {customGarmentPhoto && (
               <div
-                className="mt-3 flex items-center justify-between border px-3 py-2"
-                style={{ backgroundColor: 'var(--gold-soft)', borderColor: 'var(--border)' }}
+                className="mt-3 flex items-center justify-between border px-3 py-2.5"
+                style={{ backgroundColor: 'var(--gold-soft)', borderColor: 'var(--gold)' }}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <img
                     src={customGarmentPhoto}
-                    alt="Scanned counter saree or garment"
-                    className="h-12 w-9 object-cover border"
+                    alt="Uploaded saree or outfit photo"
+                    className="h-14 w-11 shrink-0 object-cover border"
                     style={{ borderColor: 'var(--border)' }}
                   />
-                  <div>
-                    <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                      Counter Scanned Garment Active
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                      {lang === 'hi' ? uploadedKindMeta.labelHi : uploadedKindMeta.label}
                     </p>
                     <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                      Unfolds &amp; drapes automatically onto selected model
+                      {lang === 'hi'
+                        ? 'नीचे "पहनकर देखें" दबाकर इसे तुरंत ट्राई करें'
+                        : 'Tap Try On This Look to drape it automatically'}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => onSetCustomGarmentPhoto(null)}
-                  className="text-xs font-semibold underline"
+                  className="shrink-0 text-xs font-semibold underline"
                   style={{ color: 'var(--accent)' }}
                 >
-                  Clear
+                  {lang === 'hi' ? 'हटाएँ' : 'Clear'}
                 </button>
               </div>
             )}
 
-            {/* Department Garment Category Filter */}
-            <div className="mt-4 flex gap-3 overflow-x-auto border-b pb-2 thin-scroll" style={{ borderColor: 'var(--border)' }}>
-              {garmentSubTabs.map((f) => {
-                const active = garmentFilter === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setGarmentFilter(f.id)}
-                    className="whitespace-nowrap shrink-0 text-xs font-semibold transition-colors"
-                    style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}
-                  >
-                    {f.label}
-                  </button>
-                );
-              })}
-            </div>
+            {garmentSourceTab === 'upload' ? (
+              <div
+                className="mt-4 space-y-3 border-2 border-dashed p-4"
+                style={{ borderColor: 'var(--gold)', backgroundColor: 'var(--bg-elevated)' }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) {
+                    void handleCompressedFileUpload(file, (url) => {
+                      onSetCustomGarmentPhoto(url);
+                      setGarmentSourceTab('upload');
+                    });
+                  }
+                }}
+              >
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-primary)' }}>
+                  {lang === 'hi'
+                    ? 'व्हाट्सएप, शॉपिंग ऐप स्क्रीनशॉट, अलमारी या दुकान की तह की हुई किसी भी साड़ी, लहंगे या सूट की फोटो अपलोड करें:'
+                    : 'Upload any Saree, Lehenga, Suit, Kurti, or Sherwani photo — from WhatsApp, shopping screenshots, your wardrobe, or a folded shop packet:'}
+                </p>
 
-            {/* Scrollable Garment Grid */}
-            <div className="mt-3 grid max-h-[300px] grid-cols-3 gap-2.5 overflow-y-auto pr-1 thin-scroll">
-              {filteredOutfits.map((outfit) => {
-                const isSelected = !customGarmentPhoto && activeOutfit?.id === outfit.id;
-                return (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
-                    key={outfit.id}
                     type="button"
-                    onClick={() => {
-                      onSetCustomGarmentPhoto(null);
-                      onSelectOutfitId(outfit.id);
-                    }}
-                    aria-pressed={isSelected}
-                    className="group text-left focus:outline-none"
+                    onClick={() => garmentUploadRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-2 rounded-sm px-3 py-2.5 text-xs font-semibold uppercase tracking-wider"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
                   >
-                    <div
-                      className="relative aspect-[3/4] w-full overflow-hidden border"
-                      style={{
-                        borderColor: isSelected ? 'var(--accent)' : 'var(--border)',
-                        boxShadow: isSelected ? '0 0 0 2px var(--accent)' : 'none',
-                        backgroundColor: 'var(--bg-subtle)',
-                      }}
-                    >
-                      <img
-                        src={outfit.imageUrl}
-                        alt={outfit.title}
-                        className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
-                        loading="lazy"
-                      />
-                    </div>
-                    <p
-                      className="mt-1.5 line-clamp-1 text-xs font-medium"
-                      style={{ color: isSelected ? 'var(--accent)' : 'var(--text-primary)' }}
-                    >
-                      {outfit.title}
-                    </p>
-                    <p className="font-mono-tabular text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                      ₹{outfit.buyPrice.toLocaleString('en-IN')}
-                    </p>
+                    <Upload className="h-4 w-4" />
+                    {t(lang, 'scanGarment')}
                   </button>
-                );
-              })}
-            </div>
+                  <button
+                    type="button"
+                    onClick={() => setCameraMode('garment')}
+                    className="inline-flex items-center justify-center gap-2 rounded-sm border px-3 py-2.5 text-xs font-semibold uppercase tracking-wider"
+                    style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                  >
+                    <Camera className="h-4 w-4" />
+                    {lang === 'hi' ? 'कैमरे से फोटो लें' : 'Camera Photo'}
+                  </button>
+                </div>
+
+                <div>
+                  <p
+                    className="text-[11px] font-semibold uppercase tracking-wider"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    {lang === 'hi' ? 'आपकी फोटो किस तरह की है?' : 'What did you upload?'}
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {UPLOADED_GARMENT_KINDS.map((kind) => {
+                      const active = uploadedGarmentKind === kind.id;
+                      return (
+                        <button
+                          key={kind.id}
+                          type="button"
+                          onClick={() => setUploadedGarmentKind(kind.id)}
+                          aria-pressed={active}
+                          className="rounded-sm border px-2.5 py-1.5 text-[11px] font-medium transition-colors"
+                          style={{
+                            borderColor: active ? 'var(--accent)' : 'var(--border)',
+                            backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                            color: active ? 'var(--accent)' : 'var(--text-primary)',
+                          }}
+                        >
+                          {lang === 'hi' ? kind.labelHi : kind.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div
+                  className="mt-3 flex items-center justify-between gap-2 border px-3 py-2 text-[11px]"
+                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                >
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    {lang === 'hi' ? 'अपनी साड़ी या ड्रेस की फोटो है?' : 'Have your own saree or dress photo?'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setGarmentSourceTab('upload')}
+                    className="font-semibold underline underline-offset-2"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    {lang === 'hi' ? 'फोटो अपलोड करें →' : 'Upload Saree Photo →'}
+                  </button>
+                </div>
+
+                {/* Department Garment Category Filter */}
+                <div className="mt-3 flex gap-3 overflow-x-auto border-b pb-2 thin-scroll" style={{ borderColor: 'var(--border)' }}>
+                  {garmentSubTabs.map((f) => {
+                    const active = garmentFilter === f.id;
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setGarmentFilter(f.id)}
+                        className="whitespace-nowrap shrink-0 text-xs font-semibold transition-colors"
+                        style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}
+                      >
+                        {f.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Scrollable Garment Grid */}
+                <div className="mt-3 grid max-h-[300px] grid-cols-3 gap-2.5 overflow-y-auto pr-1 thin-scroll">
+                  {filteredOutfits.map((outfit) => {
+                    const isSelected = !customGarmentPhoto && activeOutfit?.id === outfit.id;
+                    return (
+                      <button
+                        key={outfit.id}
+                        type="button"
+                        onClick={() => {
+                          onSetCustomGarmentPhoto(null);
+                          onSelectOutfitId(outfit.id);
+                        }}
+                        aria-pressed={isSelected}
+                        className="group text-left focus:outline-none"
+                      >
+                        <div
+                          className="relative aspect-[3/4] w-full overflow-hidden border"
+                          style={{
+                            borderColor: isSelected ? 'var(--accent)' : 'var(--border)',
+                            boxShadow: isSelected ? '0 0 0 2px var(--accent)' : 'none',
+                            backgroundColor: 'var(--bg-subtle)',
+                          }}
+                        >
+                          <img
+                            src={outfit.imageUrl}
+                            alt={outfit.title}
+                            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                            loading="lazy"
+                          />
+                        </div>
+                        <p
+                          className="mt-1.5 line-clamp-1 text-xs font-medium"
+                          style={{ color: isSelected ? 'var(--accent)' : 'var(--text-primary)' }}
+                        >
+                          {outfit.title}
+                        </p>
+                        <p className="font-mono-tabular text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                          ₹{outfit.buyPrice.toLocaleString('en-IN')}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-3 flex items-center justify-end border-t pt-2.5" style={{ borderColor: 'var(--border)' }}>
+                  <button
+                    type="button"
+                    onClick={() => setAddSkuOpen(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium underline underline-offset-2"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <Plus className="h-3 w-3" />
+                    {lang === 'hi' ? 'दुकानदार? नया SKU जोड़ें' : `Shopkeeper? ${t(lang, 'addCounterSku')}`}
+                  </button>
+                </div>
+              </>
+            )}
           </section>
 
           {/* STEP 3: Regional Indian Drape & Tailoring Options */}
@@ -1076,8 +1405,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             </div>
 
-            {/* Pluggable AI Connector Selector */}
-            <ConnectorSelect value={connector} onChange={setConnector} />
+            {/* Pluggable AI Connector Selector (Collapsible so first-time users stay focused) */}
+            <ConnectorSelect value={connector} onChange={setConnector} collapsible />
 
             {/* Primary CTA */}
             <button
@@ -1150,8 +1479,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   className="truncate text-sm font-semibold"
                   style={{ color: theme === 'wedding' ? 'var(--royal-ink)' : 'var(--text-primary)' }}
                 >
-                  {customGuestPhoto ? 'Showroom Guest' : lang === 'hi' ? activeModel?.nameHi : activeModel?.name} ·{' '}
-                  {customGarmentPhoto ? 'Counter Scanned Garment' : activeOutfit?.title}
+                  {customGuestPhoto ? (lang === 'hi' ? 'आपकी फोटो' : 'Your Photo') : lang === 'hi' ? activeModel?.nameHi : activeModel?.name} ·{' '}
+                  {customGarmentPhoto ? (lang === 'hi' ? uploadedKindMeta.labelHi : uploadedKindMeta.titleFallback) : activeOutfit?.title}
                 </p>
               </div>
 
@@ -1400,7 +1729,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       </div>
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                          {customGarmentPhoto ? 'Scanned Counter Garment' : activeOutfit?.title}
+                          {customGarmentPhoto
+                            ? lang === 'hi'
+                              ? uploadedKindMeta.labelHi
+                              : uploadedKindMeta.titleFallback
+                            : activeOutfit?.title}
                         </span>
                         {!customGarmentPhoto && activeOutfit && (
                           <span className="font-mono-tabular shrink-0 text-[11px]" style={{ color: 'var(--gold)' }}>
